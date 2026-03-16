@@ -24,16 +24,16 @@ $fullName = $_SESSION['full_name'] ?? 'User';
 
 <body class="background">
     <!-- navbar with logout button ONLY (13/3/26, JUN) -->
-    <nav class="navbar navbar-expand-md navbar-dark" style="background-color: #000000;">
+    <nav class="navbar navbar-expand-md navbar-dark main-navbar">
     <div class="container-fluid">
-        <a class="navbar-brand" href="main.php" style="font-family: 'Times New Roman', serif; font-weight: bold; font-size: 26px;">
-            DIB Group 11
+        <a class="navbar-brand navbar-home" href="main.php">
+            Home
         </a>
 
         <div class="collapse navbar-collapse" id="navbar">
             <ul class="navbar-nav ms-auto mt-2">
                 <li class="nav-item">
-                    <a class="nav-link" href="logout.php" style="font-family: 'Times New Roman', serif; font-weight: bold; font-size: 26px; color: #DAA520;">
+                    <a class="nav-link navbar-logout" href="logout.php">
                         Log Out
                     </a>
                 </li>
@@ -59,12 +59,12 @@ $fullName = $_SESSION['full_name'] ?? 'User';
             }
         ?>
         <form action="<?php echo htmlspecialchars($dashboard); ?>" method="get">
-            <button class="main-redirect">Start your job here!</button>
+            <button class="main-redirect">Click HERE to start your job!</button>
         </form>
     </div>
 
     <div class="main-bridge">
-        <img src="/static/bridge.png" class="center-bridge" alt="Bridge Image">
+        <img src="Static/bridge.png" class="center-bridge" alt="Bridge Image">
     </div>
 </body>
 </html>

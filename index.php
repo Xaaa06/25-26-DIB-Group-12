@@ -45,7 +45,7 @@ $conn->close();
     <title>University Internship Result Management Portal</title>
     <style>
         body {
-            background: url("/static/homepageBackground.jpg");
+            background: url("static/homepageBackground.jpg");
             background-size: cover;
             background-position: center;
             background-repeat: no-repeat;

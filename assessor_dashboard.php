@@ -25,28 +25,28 @@ if (strtolower($_SESSION['role'] ?? '') !== 'assessor') {
 
 <body class="background">
 <!-- navbar with logout button ONLY (currently 13/3/26, JUN) -->
-    <nav class="navbar navbar-expand-md navbar-dark" style="background-color: #000000;">
-        <div class="container-fluid">
-            <a class="navbar-brand" href="main.php" style="font-family: 'Times New Roman', serif; font-weight: bold; font-size: 26px;">
-                DIB Group 11
-            </a>
+    <nav class="navbar navbar-expand-md navbar-dark main-navbar">
+    <div class="container-fluid">
+        <a class="navbar-brand navbar-home" href="main.php">
+            Home
+        </a>
 
-            <div class="collapse navbar-collapse" id="navbar">
-                <ul class="navbar-nav ms-auto mt-2">
-                    <li class="nav-item">
-                        <a class="nav-link" href="logout.php" style="font-family: 'Times New Roman', serif; font-weight: bold; font-size: 26px; color: #DAA520;">
-                            Log Out
-                        </a>
-                    </li>
-                </ul>
-            </div>
+        <div class="collapse navbar-collapse" id="navbar">
+            <ul class="navbar-nav ms-auto mt-2">
+                <li class="nav-item">
+                    <a class="nav-link navbar-logout" href="logout.php">
+                        Log Out
+                    </a>
+                </li>
+            </ul>
         </div>
+    </div>
     </nav>
     <h1 class=admin-role> Role: <?php echo htmlspecialchars(ucfirst(strtolower($_SESSION['role'] ?? 'user'))); ?> </h1>
     <table class="dashboard-table">
         <tr>
             <td class = "dashboard-td">
-                <a href="assigned.php" style="text-decoration: none;">
+                <a href="assigned.php" class="dashboard-link">
                     <div class="dashboard-box">My Assigned Students</div>
                 </a>
             </td>

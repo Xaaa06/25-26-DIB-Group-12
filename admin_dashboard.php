@@ -51,28 +51,24 @@ if (strtolower($_SESSION['role'] ?? '') !== 'admin') {
                     <div class="dashboard-box">Manage Students</div>
                 </a>
             </td>
-
             <td class="dashboard-td">
                 <a href="assessors.php" style="text-decoration: none;">
                     <div class="dashboard-box">Manage Assessors</div>
                 </a>
             </td>
-
-            <td class="dashboard-td">
-                <a href="results.php" style="text-decoration: none;">
-                    <div class="dashboard-box">View Internship Results</div>
-                </a>
-            </td>
-
         </tr>
         <tr>
             <td class="dashboard-td">
                 <a href="internships.php" style="text-decoration: none;">
                     <div class="dashboard-box">Manage Internships</div>
                 </a>
-            </td>
-        </tr>
-    </table>
-
+        </td>
+        <td class="dashboard-td">
+            <a href="results.php" style="text-decoration: none;">
+                <div class="dashboard-box">View Internship Results</div>
+            </a>
+        </td>
+    </tr>
+</table>
 </body>
 </html>
