@@ -1,4 +1,12 @@
 <?php
+
+// 1. Enable error reporting so you can see the exact line causing trouble
+ini_set('display_errors', 1);
+error_reporting(E_ALL);
+
+// 2. Start session MUST be the first thing
+session_start();
+
 include 'config.php'; // Use config.php as it matches your other files' DB name
 
 // Logic to ADD user
