@@ -7,7 +7,7 @@ error_reporting(E_ALL);
 // 2. Start session MUST be the first thing
 session_start();
 
-include 'config.php'; // Use config.php as it matches your other files' DB name
+include 'connection.php'; // Use connection.php as it matches your other files' DB name
 
 // Logic to ADD user
 if (isset($_POST['add_user'])) {
