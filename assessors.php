@@ -1,36 +1,32 @@
 <?php
-include 'config.php'; // Use config.php as it matches your other files' DB name
+include 'config.php'; 
 
-// Logic to ADD user
-if (isset($_POST['add_user'])) {
-    // Collect and sanitize
+// Logic to ADD Assessor
+if (isset($_POST['add_assessor'])) {
     $uid   = mysqli_real_escape_string($conn, $_POST['user_id']);
     $name  = mysqli_real_escape_string($conn, $_POST['full_name']);
     $email = mysqli_real_escape_string($conn, $_POST['email']);
     $pass  = mysqli_real_escape_string($conn, $_POST['password']);
-    $role  = mysqli_real_escape_string($conn, $_POST['role']);
-    $prog  = mysqli_real_escape_string($conn, $_POST['programme']);
+    $dept  = mysqli_real_escape_string($conn, $_POST['department']);
+    $role  = 'assessor'; // Force the role to assessor
 
-    // Since your index.php currently uses plain text, I will use plain text here 
-    // to keep your login working. (Hash it later when you update index.php)
     $sql = "INSERT INTO users (user_id, full_name, email, password, role, programme) 
-            VALUES ('$uid', '$name', '$email', '$pass', '$role', '$prog')";
+            VALUES ('$uid', '$name', '$email', '$pass', '$role', '$dept')";
     
     if (mysqli_query($conn, $sql)) {
-        echo "<script>alert('User added successfully'); window.location='user_management.php';</script>";
+        echo "<script>alert('Assessor added successfully'); window.location='assessor.php';</script>";
     } else {
         echo "Error: " . mysqli_error($conn);
     }
 }
 
-// Logic to DELETE a user
-if (isset($_GET['delete_user'])) {
-    $user_id = mysqli_real_escape_string($conn, $_GET['delete_user']);
-    // Changed 'id' to 'user_id' to match your other files
-    $sql = "DELETE FROM users WHERE user_id='$user_id'";
+// Logic to DELETE an Assessor
+if (isset($_GET['delete_assessor'])) {
+    $user_id = mysqli_real_escape_string($conn, $_GET['delete_assessor']);
+    $sql = "DELETE FROM users WHERE user_id='$user_id' AND role='assessor'"; 
     
     if (mysqli_query($conn, $sql)) {
-        echo "<script>alert('User deleted successfully'); window.location='user_management.php';</script>";
+        echo "<script>alert('Assessor deleted successfully'); window.location='assessor.php';</script>";
     } else {
         echo "Error: " . mysqli_error($conn);
     }
@@ -41,7 +37,7 @@ if (isset($_GET['delete_user'])) {
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>User Management - Admin</title>
+    <title>Manage Assessors - Admin</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
@@ -58,11 +54,11 @@ if (isset($_GET['delete_user'])) {
 
 <div class="container mt-5">
     <div class="card p-4 shadow-sm mb-5">
-        <h2 class="mb-4">Add New Student or Assessor</h2>
+        <h2 class="mb-4">Add New Assessor (Staff)</h2>
         <form method="POST" class="row g-3">
             <div class="col-md-4">
-                <label class="form-label">User ID (Student/Staff ID)</label>
-                <input type="text" name="user_id" class="form-control" placeholder="e.g. ST123" required>
+                <label class="form-label">Staff ID</label>
+                <input type="text" name="user_id" class="form-control" placeholder="e.g. STF999" required>
             </div>
             <div class="col-md-4">
                 <label class="form-label">Full Name</label>
@@ -72,54 +68,46 @@ if (isset($_GET['delete_user'])) {
                 <label class="form-label">Email Address</label>
                 <input type="email" name="email" class="form-control" required>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-6">
                 <label class="form-label">Password</label>
                 <input type="password" name="password" class="form-control" required>
             </div>
-            <div class="col-md-4">
-                <label class="form-label">Role</label>
-                <select name="role" class="form-select">
-                    <option value="student">Student</option>
-                    <option value="assessor">Assessor</option>
-                </select>
-            </div>
-            <div class="col-md-4">
-                <label class="form-label">Programme (Students Only)</label>
-                <input type="text" name="programme" class="form-control" placeholder="e.g. Computer Science">
+            <div class="col-md-6">
+                <label class="form-label">Department / Faculty</label>
+                <input type="text" name="department" class="form-control" placeholder="e.g. Faculty of Computing" required>
             </div>
             <div class="col-12 text-end">
-                <button type="submit" name="add_user" class="btn btn-primary px-5">Register User</button>
+                <button type="submit" name="add_assessor" class="btn btn-primary px-5">Register Assessor</button>
             </div>
         </form>
     </div>
 
     <div class="card p-4 shadow-sm">
-        <h2 class="mb-4">Current Users</h2>
+        <h2 class="mb-4">Active Assessors List</h2>
         <table class="table table-hover">
-            <thead class="table-dark">
+            <thead class="table-info">
                 <tr>
-                    <th>ID</th>
+                    <th>Staff ID</th>
                     <th>Name</th>
                     <th>Email</th>
-                    <th>Role</th>
-                    <th>Programme</th>
+                    <th>Department</th>
                     <th>Action</th>
                 </tr>
             </thead>
             <tbody>
                 <?php
-                $result = mysqli_query($conn, "SELECT * FROM users ORDER BY role DESC");
+                // Filter specifically for assessors
+                $result = mysqli_query($conn, "SELECT * FROM users WHERE role='assessor' ORDER BY full_name ASC");
                 while ($row = mysqli_fetch_assoc($result)) {
                     echo "<tr>
                             <td>{$row['user_id']}</td>
                             <td>{$row['full_name']}</td>
                             <td>{$row['email']}</td>
-                            <td>" . ucfirst($row['role']) . "</td>
-                            <td>" . ($row['programme'] ?: '-') . "</td>
+                            <td>" . ($row['programme'] ?: 'N/A') . "</td>
                             <td>
-                                <a href='user_management.php?delete_user={$row['user_id']}' 
-                                   class='btn btn-danger btn-sm' 
-                                   onclick=\"return confirm('Delete this user?')\">Delete</a>
+                                <a href='assessor.php?delete_assessor={$row['user_id']}' 
+                                   class='btn btn-outline-danger btn-sm' 
+                                   onclick=\"return confirm('Are you sure you want to remove this staff member?')\">Remove</a>
                             </td>
                           </tr>";
                 }
