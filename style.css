@@ -572,3 +572,8 @@ main == been used in main.php, if not just general (JUN) */
         transform: translate(0, 0) scale(1);
     }
 }
+
+.btn {
+    --bs-btn-bg: #040e1c !important;
+    --bs-btn-border-color: #040e1c;   
+}
