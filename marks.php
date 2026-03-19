@@ -1,6 +1,6 @@
 <?php
 session_start();
-
+//will fix the boundary bug soon (JAE)
 // Redirect if not logged in or not an assessor
 if (!isset($_SESSION['user_id']) || strtolower($_SESSION['role']) !== 'assessor') {
     header('Location: index.php');
@@ -15,41 +15,62 @@ if ($conn->connect_error) {
 
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $internship_id = $_POST['internship_id'];
-    $undertaking_tasks = floatval($_POST['undertaking_tasks']);
-    $health_safety = floatval($_POST['health_safety']);
-    $theory_use = floatval($_POST['theory_use']);
+    $internship_id       = $_POST['internship_id'];
+    $undertaking_tasks   = floatval($_POST['undertaking_tasks']);
+    $health_safety       = floatval($_POST['health_safety']);
+    $theory_use          = floatval($_POST['theory_use']);
     $report_presentation = floatval($_POST['report_presentation']);
-    $language_clarity = floatval($_POST['language_clarity']);
-    $lifelong_learning = floatval($_POST['lifelong_learning']);
-    $project_management = floatval($_POST['project_management']);
-    $time_management = floatval($_POST['time_management']);
-    $comments = $conn->real_escape_string($_POST['comments']);
+    $language_clarity    = floatval($_POST['language_clarity']);
+    $lifelong_learning   = floatval($_POST['lifelong_learning']);
+    $project_management  = floatval($_POST['project_management']);
+    $time_management     = floatval($_POST['time_management']);
+    $comments            = $conn->real_escape_string($_POST['comments']);
 
     // Weightages
     $weights = [
-        'undertaking_tasks' => 0.10,
-        'health_safety' => 0.10,
-        'theory_use' => 0.10,
+        'undertaking_tasks'   => 0.10,
+        'health_safety'       => 0.10,
+        'theory_use'          => 0.10,
         'report_presentation' => 0.15,
-        'language_clarity' => 0.10,
-        'lifelong_learning' => 0.15,
-        'project_management' => 0.15,
-        'time_management' => 0.15
+        'language_clarity'    => 0.10,
+        'lifelong_learning'   => 0.15,
+        'project_management'  => 0.15,
+        'time_management'     => 0.15
     ];
 
-    // Calculate final score
-    $final_score =
-        $undertaking_tasks * $weights['undertaking_tasks'] +
-        $health_safety * $weights['health_safety'] +
-        $theory_use * $weights['theory_use'] +
-        $report_presentation * $weights['report_presentation'] +
-        $language_clarity * $weights['language_clarity'] +
-        $lifelong_learning * $weights['lifelong_learning'] +
-        $project_management * $weights['project_management'] +
-        $time_management * $weights['time_management'];
+    $max_marks = [
+        'undertaking_tasks'   => 10,
+        'health_safety'       => 10,
+        'theory_use'          => 10,
+        'report_presentation' => 15,
+        'language_clarity'    => 10,
+        'lifelong_learning'   => 15,
+        'project_management'  => 15,
+        'time_management'     => 15
+    ];
 
-    // Check if an assessment already exists
+    //marks conversion
+    $undertaking_tasks   = $undertaking_tasks   / $max_marks['undertaking_tasks']   * 100;
+    $health_safety       = $health_safety       / $max_marks['health_safety']       * 100;
+    $theory_use          = $theory_use          / $max_marks['theory_use']          * 100;
+    $report_presentation = $report_presentation / $max_marks['report_presentation'] * 100;
+    $language_clarity    = $language_clarity    / $max_marks['language_clarity']    * 100;
+    $lifelong_learning   = $lifelong_learning   / $max_marks['lifelong_learning']   * 100;
+    $project_management  = $project_management  / $max_marks['project_management']  * 100;
+    $time_management     = $time_management     / $max_marks['time_management']     * 100;
+
+    $final_score = (
+        $undertaking_tasks   * $weights['undertaking_tasks'] +
+        $health_safety       * $weights['health_safety'] +
+        $theory_use          * $weights['theory_use'] +
+        $report_presentation * $weights['report_presentation'] +
+        $language_clarity    * $weights['language_clarity'] +
+        $lifelong_learning   * $weights['lifelong_learning'] +
+        $project_management  * $weights['project_management'] +
+        $time_management     * $weights['time_management']
+    );
+    $final_score = round($final_score, 2);
+
     $check = $conn->query("SELECT * FROM assessments WHERE internship_id = '$internship_id'");
     if ($check->num_rows > 0) {
         // Update existing
@@ -71,9 +92,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Insert new
         $conn->query("
             INSERT INTO assessments
-            (internship_id, undertaking_tasks, health_safety, theory_use, report_presentation, language_clarity, lifelong_learning, project_management, time_management, final_score, comments)
+                (internship_id, undertaking_tasks, health_safety, theory_use, report_presentation,
+                 language_clarity, lifelong_learning, project_management, time_management, final_score, comments)
             VALUES
-            ('$internship_id', '$undertaking_tasks', '$health_safety', '$theory_use', '$report_presentation', '$language_clarity', '$lifelong_learning', '$project_management', '$time_management', '$final_score', '$comments')
+                ('$internship_id', '$undertaking_tasks', '$health_safety', '$theory_use', '$report_presentation',
+                 '$language_clarity', '$lifelong_learning', '$project_management', '$time_management', '$final_score', '$comments')
         ");
     }
 
@@ -87,7 +110,6 @@ $students = $conn->query("
     JOIN internships i ON s.student_id = i.student_id
     WHERE i.assessor_id = '$assessor_id'
 ");
-
 ?>
 
 <!DOCTYPE html>
@@ -99,7 +121,6 @@ $students = $conn->query("
 </head>
 <body class="background">
 
-<!-- Navbar -->
 <nav class="navbar navbar-expand-md navbar-dark main-navbar">
     <div class="container-fluid">
         <a class="navbar-brand navbar-home" href="main.php">Home</a>
@@ -119,6 +140,7 @@ $students = $conn->query("
     <?php if(isset($message)) { echo "<div class='alert alert-success'>$message</div>"; } ?>
 
     <form method="POST" class="mt-4">
+        <!-- Select Student -->
         <div class="mb-3">
             <label for="internship_id" class="form-label">Select Student:</label>
             <select class="form-select" name="internship_id" required>
@@ -131,20 +153,24 @@ $students = $conn->query("
             </select>
         </div>
 
+        <!--Assessment Part-->
         <?php
         $components = [
-            'undertaking_tasks' => 'Undertaking Tasks/Projects (10%)',
-            'health_safety' => 'Health and Safety Requirements (10%)',
-            'theory_use' => 'Connectivity and Use of Theoretical Knowledge (10%)',
+            'undertaking_tasks'   => 'Undertaking Tasks/Projects (10%)',
+            'health_safety'       => 'Health and Safety Requirements (10%)',
+            'theory_use'          => 'Connectivity and Use of Theoretical Knowledge (10%)',
             'report_presentation' => 'Report Presentation (15%)',
-            'language_clarity' => 'Clarity of Language and Illustration (10%)',
-            'lifelong_learning' => 'Lifelong Learning Activities (15%)',
-            'project_management' => 'Project Management (15%)',
-            'time_management' => 'Time Management (15%)'
+            'language_clarity'    => 'Clarity of Language and Illustration (10%)',
+            'lifelong_learning'   => 'Lifelong Learning Activities (15%)',
+            'project_management'  => 'Project Management (15%)',
+            'time_management'     => 'Time Management (15%)'
         ];
+
         foreach($components as $key => $label) { ?>
             <div class="mb-3">
-                <label class="form-label"><?php echo $label; ?>:</label>
+                <label class="form-label">
+                    <?php echo $label; ?> <span style="color:red">*</span>
+                </label>
                 <input type="number" name="<?php echo $key; ?>" min="0" max="100" step="0.01" class="form-control" required>
             </div>
         <?php } ?>
