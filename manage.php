@@ -1,6 +1,15 @@
 <?php
 include 'config.php'; 
 
+// 1. Enable error reporting so you can see the exact line causing trouble
+ini_set('display_errors', 1);
+error_reporting(E_ALL);
+
+// 2. Start session MUST be the first thing
+session_start();
+
+include 'connection.php'; // Use connection.php as it matches your other files' DB name
+
 // Logic to ADD Student
 if (isset($_POST['add_student'])) {
     $uid   = mysqli_real_escape_string($conn, $_POST['user_id']);
