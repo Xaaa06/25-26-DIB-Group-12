@@ -2,7 +2,7 @@
 // Database configuration
 $servername = "localhost"; // Change if your database is on a different server
 $username = "root";
-$password = "";
+$password = "root";
 $dbname = "comp1044_database"; // Database name from your SQL file
 
 // Create connection
