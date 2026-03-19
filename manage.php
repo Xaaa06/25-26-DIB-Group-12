@@ -1,41 +1,49 @@
 <?php
+session_start();
 include 'config.php'; 
 
-// 1. Enable error reporting so you can see the exact line causing trouble
+// Enable error reporting
 ini_set('display_errors', 1);
 error_reporting(E_ALL);
 
-// 2. Start session MUST be the first thing
-session_start();
-
-include 'connection.php'; // Use connection.php as it matches your other files' DB name
+$message = ""; 
 
 // Logic to ADD Student
 if (isset($_POST['add_student'])) {
+    // Map form inputs to variables 
     $uid   = mysqli_real_escape_string($conn, $_POST['user_id']);
     $name  = mysqli_real_escape_string($conn, $_POST['full_name']);
     $email = mysqli_real_escape_string($conn, $_POST['email']);
-    $pass  = mysqli_real_escape_string($conn, $_POST['password']);
-    $prog  = mysqli_real_escape_string($conn, $_POST['programme']);
-    $role  = 'student'; // Force the role to student
+    // Note: Your 'students' table does not have a 'password' column 
+    $prog_id = mysqli_real_escape_string($conn, $_POST['programme_id']);
+    $year  = mysqli_real_escape_string($conn, $_POST['current_year']);
 
-    $sql = "INSERT INTO users (user_id, full_name, email, password, role, programme) 
-            VALUES ('$uid', '$name', '$email', '$pass', '$role', '$prog')";
+    // Check if Student ID already exists in the 'students' table 
+    $check = mysqli_query($conn, "SELECT * FROM students WHERE student_id = '$uid'");
     
-    if (mysqli_query($conn, $sql)) {
-        echo "<script>alert('Student added successfully'); window.location='student.php';</script>";
+    if (mysqli_num_rows($check) > 0) {
+        $message = "<div class='alert alert-danger'>Error: Student ID $uid already exists!</div>";
     } else {
-        echo "Error: " . mysqli_error($conn);
+        // Insert into the correct table 'students' with correct columns 
+        $sql = "INSERT INTO students (student_id, email, student_name, programme_id, current_year) 
+                VALUES ('$uid', '$email', '$name', '$prog_id', '$year')";
+        
+        if (mysqli_query($conn, $sql)) {
+            $message = "<div class='alert alert-success'>Student registered successfully!</div>";
+        } else {
+            $message = "<div class='alert alert-danger'>Database Error: " . mysqli_error($conn) . "</div>";
+        }
     }
 }
 
 // Logic to DELETE a Student
 if (isset($_GET['delete_student'])) {
-    $user_id = mysqli_real_escape_string($conn, $_GET['delete_student']);
-    $sql = "DELETE FROM users WHERE user_id='$user_id' AND role='student'"; // Security: only delete if they are a student
+    $student_id = mysqli_real_escape_string($conn, $_GET['delete_student']);
+    // Delete from 'students' table 
+    $sql = "DELETE FROM students WHERE student_id='$student_id'";
     
     if (mysqli_query($conn, $sql)) {
-        echo "<script>alert('Student deleted successfully'); window.location='student.php';</script>";
+        echo "<script>alert('Student deleted successfully'); window.location='manage.php';</script>";
     } else {
         echo "Error: " . mysqli_error($conn);
     }
@@ -62,12 +70,14 @@ if (isset($_GET['delete_student'])) {
 </nav>
 
 <div class="container mt-5">
+    <?php echo $message; ?>
+
     <div class="card p-4 shadow-sm mb-5">
         <h2 class="mb-4">Add New Student</h2>
-        <form method="POST" class="row g-3">
+        <form method="POST" action="manage.php" class="row g-3">
             <div class="col-md-4">
                 <label class="form-label">Student ID</label>
-                <input type="text" name="user_id" class="form-control" placeholder="e.g. 20xxxxxx" required>
+                <input type="text" name="user_id" class="form-control" placeholder="e.g. 20676720" required>
             </div>
             <div class="col-md-4">
                 <label class="form-label">Full Name</label>
@@ -78,15 +88,25 @@ if (isset($_GET['delete_student'])) {
                 <input type="email" name="email" class="form-control" required>
             </div>
             <div class="col-md-6">
-                <label class="form-label">Password</label>
-                <input type="password" name="password" class="form-control" required>
+                <label class="form-label">Programme</label>
+                <select name="programme_id" class="form-select" required>
+                    <option value="">-- Select Programme --</option>
+                    <?php
+                    // Fetch valid programme IDs from the 'programmes' table [cite: 112]
+                    $p_res = mysqli_query($conn, "SELECT * FROM programmes ORDER BY programme_name ASC");
+                    while($p_row = mysqli_fetch_assoc($p_res)) {
+                        echo "<option value='{$p_row['programme_id']}'>{$p_row['programme_name']}</option>";
+                    }
+                    ?>
+                </select>
             </div>
             <div class="col-md-6">
-                <label class="form-label">Programme</label>
-                <input type="text" name="programme" class="form-control" placeholder="e.g. Computer Science" required>
+                <label class="form-label">Current Year</label>
+                <input type="number" name="current_year" class="form-control" min="1" max="5" value="1" required>
             </div>
             <div class="col-12 text-end">
-<button type="submit" name="add_student" class="btn btn-primary px-5">Register Student</button>            </div>
+                <button type="submit" name="add_student" class="btn btn-primary px-5">Register Student</button>
+            </div>
         </form>
     </div>
 
@@ -99,21 +119,28 @@ if (isset($_GET['delete_student'])) {
                     <th>Name</th>
                     <th>Email</th>
                     <th>Programme</th>
+                    <th>Year</th>
                     <th>Action</th>
                 </tr>
             </thead>
             <tbody>
                 <?php
-                // We only pull users where role = 'student'
-                $result = mysqli_query($conn, "SELECT * FROM users WHERE role='student' ORDER BY user_id ASC");
+                // JOIN with 'programmes' to show the name instead of just the ID [cite: 112]
+                $query = "SELECT s.*, p.programme_name 
+                          FROM students s 
+                          JOIN programmes p ON s.programme_id = p.programme_id 
+                          ORDER BY s.student_id ASC";
+                $result = mysqli_query($conn, $query);
+                
                 while ($row = mysqli_fetch_assoc($result)) {
                     echo "<tr>
-                            <td>{$row['user_id']}</td>
-                            <td>{$row['full_name']}</td>
+                            <td>{$row['student_id']}</td>
+                            <td>{$row['student_name']}</td>
                             <td>{$row['email']}</td>
-                            <td>{$row['programme']}</td>
+                            <td>{$row['programme_name']}</td>
+                            <td>{$row['current_year']}</td>
                             <td>
-                                <a href='student.php?delete_student={$row['user_id']}' 
+                                <a href='manage.php?delete_student={$row['student_id']}' 
                                    class='btn btn-danger btn-sm' 
                                    onclick=\"return confirm('Delete this student?')\">Delete</a>
                             </td>
