@@ -1,22 +1,32 @@
 <?php
-include 'config.php'; 
+session_start();
+include 'config.php'; // Ensure $conn is defined here
+
+$message = "";
 
 // Logic to ADD Assessor
 if (isset($_POST['add_assessor'])) {
-    $uid   = mysqli_real_escape_string($conn, $_POST['user_id']);
-    $name  = mysqli_real_escape_string($conn, $_POST['full_name']);
+    $user  = mysqli_real_escape_string($conn, $_POST['user_id']);
     $email = mysqli_real_escape_string($conn, $_POST['email']);
     $pass  = mysqli_real_escape_string($conn, $_POST['password']);
-    $dept  = mysqli_real_escape_string($conn, $_POST['department']);
-    $role  = 'assessor'; // Force the role to assessor
+    $name  = mysqli_real_escape_string($conn, $_POST['full_name']);
+    $role  = 'assessor'; 
 
-    $sql = "INSERT INTO users (user_id, full_name, email, password, role, programme) 
-            VALUES ('$uid', '$name', '$email', '$pass', '$role', '$dept')";
+    // Check if Email already exists
+    $check = mysqli_query($conn, "SELECT * FROM users WHERE email = '$email'");
     
-    if (mysqli_query($conn, $sql)) {
-        echo "<script>alert('Assessor added successfully'); window.location='assessor.php';</script>";
+    if (mysqli_num_rows($check) > 0) {
+        $message = "<div class='alert alert-danger'>Error: Email $email is already registered!</div>";
     } else {
-        echo "Error: " . mysqli_error($conn);
+// Removed 'programme' column to match your specific database requirements
+        $sql = "INSERT INTO users (full_name, email, password, role) 
+                VALUES ('$name', '$email', '$pass', '$role')";
+        
+        if (mysqli_query($conn, $sql)) {
+            $message = "<div class='alert alert-success'>Assessor registered successfully!</div>";
+        } else {
+            $message = "<div class='alert alert-danger'>Database Error: " . mysqli_error($conn) . "</div>";
+        }
     }
 }
 
@@ -26,9 +36,8 @@ if (isset($_GET['delete_assessor'])) {
     $sql = "DELETE FROM users WHERE user_id='$user_id' AND role='assessor'"; 
     
     if (mysqli_query($conn, $sql)) {
-        echo "<script>alert('Assessor deleted successfully'); window.location='assessor.php';</script>";
-    } else {
-        echo "Error: " . mysqli_error($conn);
+        header("Location: " . basename(__FILE__) . "?msg=deleted");
+        exit();
     }
 }
 ?>
@@ -46,35 +55,28 @@ if (isset($_GET['delete_assessor'])) {
 <nav class="navbar navbar-expand-md navbar-dark bg-dark">
     <div class="container-fluid">
         <a class="navbar-brand" href="admin_dashboard.php">Admin Panel</a>
-        <div class="ms-auto">
-            <a class="btn btn-outline-warning" href="logout.php">Log Out</a>
-        </div>
+        <div class="ms-auto"><a class="btn btn-outline-warning btn-sm" href="logout.php">Log Out</a></div>
     </div>
 </nav>
 
 <div class="container mt-5">
-    <div class="card p-4 shadow-sm mb-5">
-        <h2 class="mb-4">Add New Assessor (Staff)</h2>
-        <form method="POST" class="row g-3">
+    <?php echo $message; ?>
+    <?php if(isset($_GET['msg'])) echo "<div class='alert alert-info'>Assessor removed successfully.</div>"; ?>
+
+    <div class="card p-4 shadow-sm mb-5 border-0">
+        <h2 class="mb-4" style="color: #070c2b;">Register New Assessor</h2>
+        <form method="POST" action="<?php echo basename(__FILE__); ?>" class="row g-3">
             <div class="col-md-4">
-                <label class="form-label">Staff ID</label>
-                <input type="text" name="user_id" class="form-control" placeholder="e.g. STF999" required>
+                <label class="form-label fw-bold">Full Name</label>
+                <input type="text" name="full_name" class="form-control" placeholder="e.g. Dr. Adam Smith" required>
             </div>
             <div class="col-md-4">
-                <label class="form-label">Full Name</label>
-                <input type="text" name="full_name" class="form-control" required>
-            </div>
-            <div class="col-md-4">
-                <label class="form-label">Email Address</label>
+                <label class="form-label fw-bold">Email Address</label>
                 <input type="email" name="email" class="form-control" required>
             </div>
-            <div class="col-md-6">
-                <label class="form-label">Password</label>
+            <div class="col-md-4">
+                <label class="form-label fw-bold">Password</label>
                 <input type="password" name="password" class="form-control" required>
-            </div>
-            <div class="col-md-6">
-                <label class="form-label">Department / Faculty</label>
-                <input type="text" name="department" class="form-control" placeholder="e.g. Faculty of Computing" required>
             </div>
             <div class="col-12 text-end">
                 <button type="submit" name="add_assessor" class="btn btn-primary px-5">Register Assessor</button>
@@ -82,32 +84,29 @@ if (isset($_GET['delete_assessor'])) {
         </form>
     </div>
 
-    <div class="card p-4 shadow-sm">
-        <h2 class="mb-4">Active Assessors List</h2>
-        <table class="table table-hover">
-            <thead class="table-info">
+    <div class="card p-4 shadow-sm border-0">
+        <h2 class="mb-4" style="color: #040e1c;">Current Assessors</h2>
+        <table class="table table-hover align-middle">
+            <thead class="table-dark">
                 <tr>
-                    <th>Staff ID</th>
+                    <th>ID</th>
                     <th>Name</th>
                     <th>Email</th>
-                    <th>Department</th>
                     <th>Action</th>
                 </tr>
             </thead>
             <tbody>
                 <?php
-                // Filter specifically for assessors
-                $result = mysqli_query($conn, "SELECT * FROM users WHERE role='assessor' ORDER BY full_name ASC");
+                $result = mysqli_query($conn, "SELECT * FROM users WHERE role='assessor' ORDER BY user_id ASC");
                 while ($row = mysqli_fetch_assoc($result)) {
                     echo "<tr>
-                            <td>{$row['user_id']}</td>
+                            <td>#{$row['user_id']}</td>
                             <td>{$row['full_name']}</td>
                             <td>{$row['email']}</td>
-                            <td>" . ($row['programme'] ?: 'N/A') . "</td>
                             <td>
-                                <a href='assessor.php?delete_assessor={$row['user_id']}' 
+                                <a href='" . basename(__FILE__) . "?delete_assessor={$row['user_id']}' 
                                    class='btn btn-outline-danger btn-sm' 
-                                   onclick=\"return confirm('Are you sure you want to remove this staff member?')\">Remove</a>
+                                   onclick=\"return confirm('Remove this staff member?')\">Delete</a>
                             </td>
                           </tr>";
                 }
