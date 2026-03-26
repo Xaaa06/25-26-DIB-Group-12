@@ -27,6 +27,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const table = document.querySelector('.assigned-table') || document.querySelector('.results-table');
     const tbody = table ? table.querySelector('tbody') : null;
     const sortableHeaders = table ? table.querySelectorAll('.sortable-mark-header') : [];
+    const companySequenceToggle = document.querySelector('#company-sequence-toggle');
 
     if (!table || !tbody) return;
 
@@ -144,6 +145,44 @@ document.addEventListener('DOMContentLoaded', function() {
         restripe();
     };
 
+    const sortCompanySequence = function(unassignedFirst) {
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+        const indexedRows = rows.map((row, index) => {
+            const companyText = row.querySelector('.company-col')?.textContent.trim().toLowerCase() || '';
+            const studentName = row.querySelector('.name-col')?.textContent.trim().toLowerCase() || '';
+            const isUnassigned = companyText === '' || companyText === 'not assigned';
+
+            return {
+                row,
+                isUnassigned,
+                studentName,
+                originalIndex: index
+            };
+        });
+
+        indexedRows.sort((a, b) => {
+            if (a.isUnassigned !== b.isUnassigned) {
+                if (unassignedFirst) {
+                    return a.isUnassigned ? -1 : 1;
+                }
+                return a.isUnassigned ? 1 : -1;
+            }
+
+            if (a.studentName !== b.studentName) {
+                return a.studentName.localeCompare(b.studentName);
+            }
+
+            return a.originalIndex - b.originalIndex;
+        });
+
+        indexedRows.forEach(item => tbody.appendChild(item.row));
+        clearActiveSort();
+        if (companySequenceToggle) {
+            companySequenceToggle.classList.add('active');
+        }
+        restripe();
+    };
+
     sortableHeaders.forEach(header => {
         const columnIndex = parseInt(header.dataset.sortCol, 10);
         const sortButtons = header.querySelectorAll('.sort-btn');
@@ -154,6 +193,23 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         });
     });
+
+    if (companySequenceToggle) {
+        companySequenceToggle.addEventListener('click', function() {
+            const currentlyUnassignedFirst = companySequenceToggle.dataset.unassignedFirst === 'true';
+            const nextUnassignedFirst = !currentlyUnassignedFirst;
+
+            companySequenceToggle.dataset.unassignedFirst = nextUnassignedFirst ? 'true' : 'false';
+            companySequenceToggle.setAttribute(
+                'aria-label',
+                nextUnassignedFirst
+                    ? 'Show assigned companies first'
+                    : 'Show unassigned companies first'
+            );
+
+            sortCompanySequence(nextUnassignedFirst);
+        });
+    }
 
     // Initial restripe
     restripe();

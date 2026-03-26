@@ -371,6 +371,38 @@ main == been used in main.php, if not just general (JUN) */
     background-color: #0b5ed7;
 }
 
+.import-note {
+    background-color: #f6f9ff;
+    border: 1px solid #c7d4e8;
+    border-radius: 6px;
+    color: #1f2d3d;
+    padding: 10px 12px;
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.csv-sample {
+    border: 1px solid #d8e2f0;
+    border-radius: 6px;
+    background-color: #fafcff;
+    padding: 10px 12px;
+}
+
+.csv-sample-title {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #4a5f7a;
+    margin-bottom: 6px;
+}
+
+.csv-sample code {
+    color: #0c3b71;
+    font-size: 13px;
+    word-break: break-word;
+}
+
 @media (max-width: 992px) {
     .filter-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));

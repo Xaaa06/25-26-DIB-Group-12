@@ -1,6 +1,6 @@
 <?php
 session_start();
-//will fix the boundary bug soon (JAE)
+// will fix the boundary bug soon (JAE)
 // Redirect if not logged in or not an assessor
 if (!isset($_SESSION['user_id']) || strtolower($_SESSION['role']) !== 'assessor') {
     header('Location: index.php');
@@ -38,15 +38,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'time_management'     => 0.15
     ];
 
+    // max marks should be > , else 10 = fail
+    // Also system should alert and not crash if value over/underbound
     $max_marks = [
-        'undertaking_tasks'   => 10,
-        'health_safety'       => 10,
-        'theory_use'          => 10,
-        'report_presentation' => 15,
-        'language_clarity'    => 10,
-        'lifelong_learning'   => 15,
-        'project_management'  => 15,
-        'time_management'     => 15
+        'undertaking_tasks'   > 10,
+        'health_safety'       > 10,
+        'theory_use'          > 10,
+        'report_presentation' > 15,
+        'language_clarity'    > 10,
+        'lifelong_learning'   > 15,
+        'project_management'  > 15,
+        'time_management'     > 15
     ];
 
     //marks conversion

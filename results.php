@@ -36,7 +36,12 @@ if ($role === 'admin') {
                 ON students.student_id = internships.student_id
             LEFT JOIN assessments
                 ON internships.internship_id = assessments.internship_id
-            ORDER BY students.student_name ASC";
+            ORDER BY
+                CASE
+                    WHEN internships.company_name IS NULL OR internships.company_name = '' THEN 1
+                    ELSE 0
+                END,
+                students.student_name ASC";
 
     $stmt = $conn->prepare($sql);
 } elseif ($role === 'assessor') {
@@ -65,7 +70,12 @@ if ($role === 'admin') {
             LEFT JOIN assessments
                 ON internships.internship_id = assessments.internship_id
             WHERE internships.assessor_id = ?
-            ORDER BY students.student_name ASC";
+            ORDER BY
+                CASE
+                    WHEN internships.company_name IS NULL OR internships.company_name = '' THEN 1
+                    ELSE 0
+                END,
+                students.student_name ASC";
 
     $stmt = $conn->prepare($sql);
     $stmt->bind_param("i", $user_id);
@@ -75,6 +85,18 @@ if ($role === 'admin') {
 
 $stmt->execute();
 $result = $stmt->get_result();
+
+// Define max marks for each component
+$max_marks = [
+    'undertaking_tasks'   => 10,
+    'health_safety'       => 10,
+    'theory_use'          => 10,
+    'report_presentation' => 15,
+    'language_clarity'    => 10,
+    'lifelong_learning'   => 15,
+    'project_management'  => 15,
+    'time_management'     => 15
+];
 ?>
 
 <!DOCTYPE html>
@@ -161,49 +183,60 @@ $result = $stmt->get_result();
                 <tr>
                     <th class="id-col">Student ID</th>
                     <th class="name-col">Student Name</th>
-                    <th class="company-col">Company</th>
+                    <th class="company-col">
+                        <span class="sort-label">Company</span>
+                        <button
+                            type="button"
+                            id="company-sequence-toggle"
+                            class="sort-btn"
+                            data-unassigned-first="false"
+                            aria-label="Toggle company sequence"
+                        >
+                            ⇅
+                        </button>
+                    </th>
                     <th class="num-col sortable-mark-header" data-sort-col="3">
-                        <span class="sort-label">Undertaking</span>
+                        <span class="sort-label">Undertaking (10%)</span>
                         <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort undertaking highest first">▲</button>
                         <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort undertaking lowest first">▼</button>
                     </th>
                     <th class="num-col sortable-mark-header" data-sort-col="4">
-                        <span class="sort-label">Health</span>
+                        <span class="sort-label">Health (10%)</span>
                         <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort health highest first">▲</button>
                         <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort health lowest first">▼</button>
                     </th>
                     <th class="num-col sortable-mark-header" data-sort-col="5">
-                        <span class="sort-label">Theory</span>
+                        <span class="sort-label">Theory (10%)</span>
                         <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort theory highest first">▲</button>
                         <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort theory lowest first">▼</button>
                     </th>
                     <th class="num-col sortable-mark-header" data-sort-col="6">
-                        <span class="sort-label">Report</span>
+                        <span class="sort-label">Report (15%)</span>
                         <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort report highest first">▲</button>
                         <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort report lowest first">▼</button>
                     </th>
                     <th class="num-col sortable-mark-header" data-sort-col="7">
-                        <span class="sort-label">Language</span>
+                        <span class="sort-label">Language (10%)</span>
                         <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort language highest first">▲</button>
                         <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort language lowest first">▼</button>
                     </th>
                     <th class="num-col sortable-mark-header" data-sort-col="8">
-                        <span class="sort-label">Lifelong</span>
+                        <span class="sort-label">Lifelong (15%)</span>
                         <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort lifelong highest first">▲</button>
                         <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort lifelong lowest first">▼</button>
                     </th>
                     <th class="num-col sortable-mark-header" data-sort-col="9">
-                        <span class="sort-label">Project</span>
+                        <span class="sort-label">Project (15%)</span>
                         <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort project highest first">▲</button>
                         <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort project lowest first">▼</button>
                     </th>
                     <th class="num-col sortable-mark-header" data-sort-col="10">
-                        <span class="sort-label">Time</span>
+                        <span class="sort-label">Time (15%)</span>
                         <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort time highest first">▲</button>
                         <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort time lowest first">▼</button>
                     </th>
                     <th class="num-col sortable-mark-header" data-sort-col="11">
-                        <span class="sort-label">Total</span>
+                        <span class="sort-label">Total (100%)</span>
                         <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort total highest first">▲</button>
                         <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort total lowest first">▼</button>
                     </th>
@@ -221,14 +254,94 @@ $result = $stmt->get_result();
                         </td>
                         <td class="company-col"><?php echo htmlspecialchars($row['company_name'] ?? 'Not assigned'); ?></td>
 
-                        <td class="num-col"><?php echo $isGraded ? htmlspecialchars($row['undertaking_tasks']) : '-'; ?></td>
-                        <td class="num-col"><?php echo $isGraded ? htmlspecialchars($row['health_safety']) : '-'; ?></td>
-                        <td class="num-col"><?php echo $isGraded ? htmlspecialchars($row['theory_use']) : '-'; ?></td>
-                        <td class="num-col"><?php echo $isGraded ? htmlspecialchars($row['report_presentation']) : '-'; ?></td>
-                        <td class="num-col"><?php echo $isGraded ? htmlspecialchars($row['language_clarity']) : '-'; ?></td>
-                        <td class="num-col"><?php echo $isGraded ? htmlspecialchars($row['lifelong_learning']) : '-'; ?></td>
-                        <td class="num-col"><?php echo $isGraded ? htmlspecialchars($row['project_management']) : '-'; ?></td>
-                        <td class="num-col"><?php echo $isGraded ? htmlspecialchars($row['time_management']) : '-'; ?></td>
+                        <td class="num-col">
+                            <?php 
+                            if ($isGraded) {
+                                $percentage = $row['undertaking_tasks'];
+                                $raw_value = ($percentage / 100) * $max_marks['undertaking_tasks'];
+                                echo htmlspecialchars(number_format($raw_value, 2));
+                            } else {
+                                echo '-';
+                            }
+                            ?>
+                        </td>
+                        <td class="num-col">
+                            <?php 
+                            if ($isGraded) {
+                                $percentage = $row['health_safety'];
+                                $raw_value = ($percentage / 100) * $max_marks['health_safety'];
+                                echo htmlspecialchars(number_format($raw_value, 2));
+                            } else {
+                                echo '-';
+                            }
+                            ?>
+                        </td>
+                        <td class="num-col">
+                            <?php 
+                            if ($isGraded) {
+                                $percentage = $row['theory_use'];
+                                $raw_value = ($percentage / 100) * $max_marks['theory_use'];
+                                echo htmlspecialchars(number_format($raw_value, 2));
+                            } else {
+                                echo '-';
+                            }
+                            ?>
+                        </td>
+                        <td class="num-col">
+                            <?php 
+                            if ($isGraded) {
+                                $percentage = $row['report_presentation'];
+                                $raw_value = ($percentage / 100) * $max_marks['report_presentation'];
+                                echo htmlspecialchars(number_format($raw_value, 2));
+                            } else {
+                                echo '-';
+                            }
+                            ?>
+                        </td>
+                        <td class="num-col">
+                            <?php 
+                            if ($isGraded) {
+                                $percentage = $row['language_clarity'];
+                                $raw_value = ($percentage / 100) * $max_marks['language_clarity'];
+                                echo htmlspecialchars(number_format($raw_value, 2));
+                            } else {
+                                echo '-';
+                            }
+                            ?>
+                        </td>
+                        <td class="num-col">
+                            <?php 
+                            if ($isGraded) {
+                                $percentage = $row['lifelong_learning'];
+                                $raw_value = ($percentage / 100) * $max_marks['lifelong_learning'];
+                                echo htmlspecialchars(number_format($raw_value, 2));
+                            } else {
+                                echo '-';
+                            }
+                            ?>
+                        </td>
+                        <td class="num-col">
+                            <?php 
+                            if ($isGraded) {
+                                $percentage = $row['project_management'];
+                                $raw_value = ($percentage / 100) * $max_marks['project_management'];
+                                echo htmlspecialchars(number_format($raw_value, 2));
+                            } else {
+                                echo '-';
+                            }
+                            ?>
+                        </td>
+                        <td class="num-col">
+                            <?php 
+                            if ($isGraded) {
+                                $percentage = $row['time_management'];
+                                $raw_value = ($percentage / 100) * $max_marks['time_management'];
+                                echo htmlspecialchars(number_format($raw_value, 2));
+                            } else {
+                                echo '-';
+                            }
+                            ?>
+                        </td>
 
                         <td class="num-col">
                             <?php echo $isGraded ? htmlspecialchars(number_format($row['final_score'], 2)) : '-'; ?>
