@@ -51,27 +51,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'time_management'     > 15
     ];
 
-    //marks conversion
-    $undertaking_tasks   = $undertaking_tasks   / $max_marks['undertaking_tasks']   * 100;
-    $health_safety       = $health_safety       / $max_marks['health_safety']       * 100;
-    $theory_use          = $theory_use          / $max_marks['theory_use']          * 100;
-    $report_presentation = $report_presentation / $max_marks['report_presentation'] * 100;
-    $language_clarity    = $language_clarity    / $max_marks['language_clarity']    * 100;
-    $lifelong_learning   = $lifelong_learning   / $max_marks['lifelong_learning']   * 100;
-    $project_management  = $project_management  / $max_marks['project_management']  * 100;
-    $time_management     = $time_management     / $max_marks['time_management']     * 100;
-
     $final_score = (
-        $undertaking_tasks   * $weights['undertaking_tasks'] +
-        $health_safety       * $weights['health_safety'] +
-        $theory_use          * $weights['theory_use'] +
-        $report_presentation * $weights['report_presentation'] +
-        $language_clarity    * $weights['language_clarity'] +
-        $lifelong_learning   * $weights['lifelong_learning'] +
-        $project_management  * $weights['project_management'] +
-        $time_management     * $weights['time_management']
+        ($undertaking_tasks / $max_marks['undertaking_tasks'])   * $weights['undertaking_tasks'] +
+        ($health_safety / $max_marks['health_safety'])           * $weights['health_safety'] +
+        ($theory_use / $max_marks['theory_use'])                * $weights['theory_use'] +
+        ($report_presentation / $max_marks['report_presentation'])* $weights['report_presentation'] +
+        ($language_clarity / $max_marks['language_clarity'])    * $weights['language_clarity'] +
+        ($lifelong_learning / $max_marks['lifelong_learning'])  * $weights['lifelong_learning'] +
+        ($project_management / $max_marks['project_management'])* $weights['project_management'] +
+        ($time_management / $max_marks['time_management'])      * $weights['time_management']
     );
-    $final_score = round($final_score, 2);
+
+$final_score = round($final_score * 100, 2); // as % out of 100
 
     $check = $conn->query("SELECT * FROM assessments WHERE internship_id = '$internship_id'");
     if ($check->num_rows > 0) {
