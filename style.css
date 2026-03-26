@@ -69,7 +69,7 @@ main == been used in main.php, if not just general (JUN) */
 }
 
 .admin-role {
-    color: white;
+    color: rgb(19, 18, 18);
     font-family: 'Times New Roman', serif;
     font-weight: bold;
     text-align: left;
