@@ -60,11 +60,11 @@ if (isset($_GET['delete_student'])) {
 </head>
 <body class="background">
 
-<nav class="navbar navbar-expand-md navbar-dark bg-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand" href="admin_dashboard.php">Admin Panel</a>
-        <div class="ms-auto">
-            <a class="btn btn-outline-warning" href="logout.php">Log Out</a>
+<nav class="main-nav">
+    <div class="nav-container">
+        <a class="navbar-logo" href="admin_dashboard.php">Admin Panel</a>
+        <div class="nav-right">
+            <a class="logout-btn" href="logout.php">Log Out</a>
         </div>
     </div>
 </nav>
@@ -112,43 +112,46 @@ if (isset($_GET['delete_student'])) {
 
     <div class="card p-4 shadow-sm">
         <h2 class="mb-4">Registered Students</h2>
-        <table class="table table-hover">
-            <thead class="table-dark">
-                <tr>
-                    <th>Student ID</th>
-                    <th>Name</th>
-                    <th>Email</th>
-                    <th>Programme</th>
-                    <th>Year</th>
-                    <th>Action</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php
-                // JOIN with 'programmes' to show the name instead of just the ID [cite: 112]
-                $query = "SELECT s.*, p.programme_name 
-                          FROM students s 
-                          JOIN programmes p ON s.programme_id = p.programme_id 
-                          ORDER BY s.student_id ASC";
-                $result = mysqli_query($conn, $query);
-                
-                while ($row = mysqli_fetch_assoc($result)) {
-                    echo "<tr>
-                            <td>{$row['student_id']}</td>
-                            <td>{$row['student_name']}</td>
-                            <td>{$row['email']}</td>
-                            <td>{$row['programme_name']}</td>
-                            <td>{$row['current_year']}</td>
-                            <td>
-                                <a href='manage.php?delete_student={$row['student_id']}' 
-                                   class='btn btn-danger btn-sm' 
-                                   onclick=\"return confirm('Delete this student?')\">Delete</a>
-                            </td>
-                          </tr>";
-                }
-                ?>
-            </tbody>
-        </table>
+
+        <div class="table-scroll-container">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Student ID</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Programme</th>
+                        <th>Year</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php
+                    // JOIN with 'programmes' to show the name instead of just the ID [cite: 112]
+                    $query = "SELECT s.*, p.programme_name 
+                            FROM students s 
+                            JOIN programmes p ON s.programme_id = p.programme_id 
+                            ORDER BY s.student_id ASC";
+                    $result = mysqli_query($conn, $query);
+                    
+                    while ($row = mysqli_fetch_assoc($result)) {
+                        echo "<tr>
+                                <td>{$row['student_id']}</td>
+                                <td>{$row['student_name']}</td>
+                                <td>{$row['email']}</td>
+                                <td>{$row['programme_name']}</td>
+                                <td>{$row['current_year']}</td>
+                                <td>
+                                    <a href='manage.php?delete_student={$row['student_id']}' 
+                                    class='btn btn-outline-danger btn-sm' 
+                                    onclick=\"return confirm('Delete this student?')\">Delete</a>
+                                </td>
+                            </tr>";
+                    }
+                    ?>
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 
