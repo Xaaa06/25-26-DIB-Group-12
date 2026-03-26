@@ -614,9 +614,9 @@ main == been used in main.php, if not just general (JUN) */
 }
 
 #filter-panel {
-    width: 85%; /* or you can reduce to 70% for a tighter look */
-    max-width: 900px;
-    margin: 1rem auto 12px; /* auto left/right margin to center */
+    width: 100%; 
+    max-width: 88%;
+    margin: 1rem auto 12px; 
     padding: 1rem;
     border: 1px solid #ccc;
     border-radius: 0.25rem;
