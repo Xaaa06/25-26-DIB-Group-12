@@ -1,6 +1,5 @@
 <?php
 session_start();
-// will fix the boundary bug soon (JAE)
 // Redirect if not logged in or not an assessor
 if (!isset($_SESSION['user_id']) || strtolower($_SESSION['role']) !== 'assessor') {
     header('Location: index.php');
@@ -13,87 +12,91 @@ if ($conn->connect_error) {
     die("Connection failed: " . $conn->connect_error);
 }
 
+// Weightages and max marks defined once, used everywhere
+$weights = [
+    'undertaking_tasks'   => 0.10,
+    'health_safety'       => 0.10,
+    'theory_use'          => 0.10,
+    'report_presentation' => 0.15,
+    'language_clarity'    => 0.10,
+    'lifelong_learning'   => 0.15,
+    'project_management'  => 0.15,
+    'time_management'     => 0.15
+];
+
+$max_marks = [
+    'undertaking_tasks'   => 10,
+    'health_safety'       => 10,
+    'theory_use'          => 10,
+    'report_presentation' => 15,
+    'language_clarity'    => 10,
+    'lifelong_learning'   => 15,
+    'project_management'  => 15,
+    'time_management'     => 15
+];
+
+$components = [
+    'undertaking_tasks'   => 'Undertaking Tasks/Projects',
+    'health_safety'       => 'Health and Safety Requirements',
+    'theory_use'          => 'Connectivity and Use of Theoretical Knowledge',
+    'report_presentation' => 'Report Presentation',
+    'language_clarity'    => 'Clarity of Language and Illustration',
+    'lifelong_learning'   => 'Lifelong Learning Activities',
+    'project_management'  => 'Project Management',
+    'time_management'     => 'Time Management'
+];
+
 // Handle form submission
+$errors = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $internship_id       = $_POST['internship_id'];
-    $undertaking_tasks   = floatval($_POST['undertaking_tasks']);
-    $health_safety       = floatval($_POST['health_safety']);
-    $theory_use          = floatval($_POST['theory_use']);
-    $report_presentation = floatval($_POST['report_presentation']);
-    $language_clarity    = floatval($_POST['language_clarity']);
-    $lifelong_learning   = floatval($_POST['lifelong_learning']);
-    $project_management  = floatval($_POST['project_management']);
-    $time_management     = floatval($_POST['time_management']);
-    $comments            = $conn->real_escape_string($_POST['comments']);
+    $internship_id = $_POST['internship_id'];
 
-    // Weightages
-    $weights = [
-        'undertaking_tasks'   => 0.10,
-        'health_safety'       => 0.10,
-        'theory_use'          => 0.10,
-        'report_presentation' => 0.15,
-        'language_clarity'    => 0.10,
-        'lifelong_learning'   => 0.15,
-        'project_management'  => 0.15,
-        'time_management'     => 0.15
-    ];
+    $scores = [];
+    foreach ($components as $key => $_) {
+        $val = floatval($_POST[$key]);
+        $max = $max_marks[$key];
 
-    // max marks should be > , else 10 = fail
-    // Also system should alert and not crash if value over/underbound
-    $max_marks = [
-        'undertaking_tasks'   > 10,
-        'health_safety'       > 10,
-        'theory_use'          > 10,
-        'report_presentation' > 15,
-        'language_clarity'    > 10,
-        'lifelong_learning'   > 15,
-        'project_management'  > 15,
-        'time_management'     > 15
-    ];
-
-    $final_score = (
-        ($undertaking_tasks / $max_marks['undertaking_tasks'])   * $weights['undertaking_tasks'] +
-        ($health_safety / $max_marks['health_safety'])           * $weights['health_safety'] +
-        ($theory_use / $max_marks['theory_use'])                * $weights['theory_use'] +
-        ($report_presentation / $max_marks['report_presentation'])* $weights['report_presentation'] +
-        ($language_clarity / $max_marks['language_clarity'])    * $weights['language_clarity'] +
-        ($lifelong_learning / $max_marks['lifelong_learning'])  * $weights['lifelong_learning'] +
-        ($project_management / $max_marks['project_management'])* $weights['project_management'] +
-        ($time_management / $max_marks['time_management'])      * $weights['time_management']
-    );
-
-$final_score = round($final_score * 100, 2); // as % out of 100
-
-    $check = $conn->query("SELECT * FROM assessments WHERE internship_id = '$internship_id'");
-    if ($check->num_rows > 0) {
-        // Update existing
-        $conn->query("
-            UPDATE assessments SET
-                undertaking_tasks='$undertaking_tasks',
-                health_safety='$health_safety',
-                theory_use='$theory_use',
-                report_presentation='$report_presentation',
-                language_clarity='$language_clarity',
-                lifelong_learning='$lifelong_learning',
-                project_management='$project_management',
-                time_management='$time_management',
-                final_score='$final_score',
-                comments='$comments'
-            WHERE internship_id='$internship_id'
-        ");
-    } else {
-        // Insert new
-        $conn->query("
-            INSERT INTO assessments
-                (internship_id, undertaking_tasks, health_safety, theory_use, report_presentation,
-                 language_clarity, lifelong_learning, project_management, time_management, final_score, comments)
-            VALUES
-                ('$internship_id', '$undertaking_tasks', '$health_safety', '$theory_use', '$report_presentation',
-                 '$language_clarity', '$lifelong_learning', '$project_management', '$time_management', '$final_score', '$comments')
-        ");
+        // Server-side boundary validation
+        if ($val < 0 || $val > $max) {
+            $errors[] = "Invalid value for <strong>" . htmlspecialchars($components[$key]) . "</strong>: must be between 0 and $max.";
+        }
+        $scores[$key] = $val;
     }
 
-    $message = "Marks saved successfully!";
+    $comments = $conn->real_escape_string($_POST['comments']);
+
+    if (empty($errors)) {
+        $final_score = 0;
+        foreach ($components as $key => $_) {
+            $final_score += ($scores[$key] / $max_marks[$key]) * $weights[$key];
+        }
+        $final_score = round($final_score * 100, 2); // as % out of 100
+
+        $check = $conn->query("SELECT * FROM assessments WHERE internship_id = '$internship_id'");
+        if ($check->num_rows > 0) {
+            $set_clauses = implode(', ', array_map(
+                fn($k) => "$k='{$scores[$k]}'", array_keys($scores)
+            ));
+            $conn->query("
+                UPDATE assessments SET
+                    $set_clauses,
+                    final_score='$final_score',
+                    comments='$comments'
+                WHERE internship_id='$internship_id'
+            ");
+        } else {
+            $keys   = implode(', ', array_keys($scores));
+            $values = implode(', ', array_map(fn($v) => "'$v'", array_values($scores)));
+            $conn->query("
+                INSERT INTO assessments
+                    (internship_id, $keys, final_score, comments)
+                VALUES
+                    ('$internship_id', $values, '$final_score', '$comments')
+            ");
+        }
+
+        $message = "Marks saved successfully!";
+    }
 }
 
 // Fetch assigned students for dropdown
@@ -130,52 +133,87 @@ $students = $conn->query("
 <div class="container mt-5">
     <h2 class="page-title">Enter Assessment Marks</h2>
 
-    <?php if(isset($message)) { echo "<div class='alert alert-success'>$message</div>"; } ?>
+    <?php if (isset($message)): ?>
+        <div class="alert alert-success"><?php echo $message; ?></div>
+    <?php endif; ?>
 
-    <form method="POST" class="mt-4">
+    <?php if (!empty($errors)): ?>
+        <div class="alert alert-danger">
+            <ul class="mb-0">
+                <?php foreach ($errors as $e): ?>
+                    <li><?php echo $e; ?></li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+    <?php endif; ?>
+
+    <form method="POST" class="mt-4" novalidate>
         <!-- Select Student -->
         <div class="mb-3">
             <label for="internship_id" class="form-label">Select Student:</label>
             <select class="form-select" name="internship_id" required>
                 <option value="">-- Choose Student --</option>
-                <?php while($row = $students->fetch_assoc()) { ?>
-                    <option value="<?php echo $row['internship_id']; ?>">
-                        <?php echo $row['student_name'] . " (" . $row['company_name'] . ")"; ?>
+                <?php while ($row = $students->fetch_assoc()): ?>
+                    <option value="<?php echo $row['internship_id']; ?>"
+                        <?php echo (isset($_POST['internship_id']) && $_POST['internship_id'] == $row['internship_id']) ? 'selected' : ''; ?>>
+                        <?php echo htmlspecialchars($row['student_name']) . " (" . htmlspecialchars($row['company_name']) . ")"; ?>
                     </option>
-                <?php } ?>
+                <?php endwhile; ?>
             </select>
         </div>
 
-        <!--Assessment Part-->
-        <?php
-        $components = [
-            'undertaking_tasks'   => 'Undertaking Tasks/Projects (10%)',
-            'health_safety'       => 'Health and Safety Requirements (10%)',
-            'theory_use'          => 'Connectivity and Use of Theoretical Knowledge (10%)',
-            'report_presentation' => 'Report Presentation (15%)',
-            'language_clarity'    => 'Clarity of Language and Illustration (10%)',
-            'lifelong_learning'   => 'Lifelong Learning Activities (15%)',
-            'project_management'  => 'Project Management (15%)',
-            'time_management'     => 'Time Management (15%)'
-        ];
-
-        foreach($components as $key => $label) { ?>
+        <!-- Assessment Components -->
+        <?php foreach ($components as $key => $label):
+            $max  = $max_marks[$key];
+            $pct  = intval($weights[$key] * 100);
+            // Repopulate value after failed submission
+            $prev = isset($_POST[$key]) ? htmlspecialchars($_POST[$key]) : '';
+        ?>
             <div class="mb-3">
                 <label class="form-label">
-                    <?php echo $label; ?> <span style="color:red">*</span>
+                    <?php echo htmlspecialchars($label); ?>
+                    <span class="text-muted">(<?php echo $pct; ?>%)</span>
+                    <span style="color:red">*</span>
                 </label>
-                <input type="number" name="<?php echo $key; ?>" min="0" max="100" step="0.01" class="form-control" required>
+                <input
+                    type="number"
+                    name="<?php echo $key; ?>"
+                    min="0"
+                    max="<?php echo $max; ?>"
+                    step="0.01"
+                    class="form-control"
+                    value="<?php echo $prev; ?>"
+                    required
+                    oninput="validateField(this, <?php echo $max; ?>)"
+                >
+                <div class="invalid-feedback">
+                    Please enter a value between 0 and <?php echo $max; ?>.
+                </div>
             </div>
-        <?php } ?>
+        <?php endforeach; ?>
 
         <div class="mb-3">
             <label class="form-label">Comments:</label>
-            <textarea name="comments" class="form-control" rows="4" placeholder="Optional comments"></textarea>
+            <textarea name="comments" class="form-control" rows="4" placeholder="Optional comments"><?php echo isset($_POST['comments']) ? htmlspecialchars($_POST['comments']) : ''; ?></textarea>
         </div>
 
         <button type="submit" class="btn btn-primary save-btn">Save Marks</button>
     </form>
 </div>
+
+<script>
+// Client-side live boundary validation
+function validateField(input, max) {
+    const val = parseFloat(input.value);
+    if (isNaN(val) || val < 0 || val > max) {
+        input.classList.add('is-invalid');
+        input.classList.remove('is-valid');
+    } else {
+        input.classList.remove('is-invalid');
+        input.classList.add('is-valid');
+    }
+}
+</script>
 
 </body>
 </html>

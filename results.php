@@ -86,7 +86,7 @@ if ($role === 'admin') {
 $stmt->execute();
 $result = $stmt->get_result();
 
-// Define max marks for each component
+// Max marks per component — used only for display (e.g. tooltip or label)
 $max_marks = [
     'undertaking_tasks'   => 10,
     'health_safety'       => 10,
@@ -97,6 +97,18 @@ $max_marks = [
     'project_management'  => 15,
     'time_management'     => 15
 ];
+
+// Column key order — matches table columns
+$components = [
+    'undertaking_tasks',
+    'health_safety',
+    'theory_use',
+    'report_presentation',
+    'language_clarity',
+    'lifelong_learning',
+    'project_management',
+    'time_management',
+];
 ?>
 
 <!DOCTYPE html>
@@ -105,7 +117,6 @@ $max_marks = [
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Main</title>
-    <!--Connect to external website for styling (unique solution maybe :/, JUN) -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
@@ -113,19 +124,13 @@ $max_marks = [
 </head>
 
 <body class="background">
-    <!-- navbar with logout button ONLY (13/3/26, JUN) -->
     <nav class="navbar navbar-expand-md navbar-dark main-navbar">
         <div class="container-fluid">
-            <a class="navbar-brand navbar-home" href="main.php">
-                Home
-            </a>
-
+            <a class="navbar-brand navbar-home" href="main.php">Home</a>
             <div class="collapse navbar-collapse" id="navbar">
                 <ul class="navbar-nav ms-auto mt-2">
                     <li class="nav-item">
-                        <a class="nav-link navbar-logout" href="logout.php">
-                            Log Out
-                        </a>
+                        <a class="nav-link navbar-logout" href="logout.php">Log Out</a>
                     </li>
                 </ul>
             </div>
@@ -149,17 +154,14 @@ $max_marks = [
                     <label class="filter-label" for="filter-student-id">Student ID</label>
                     <input type="text" id="filter-student-id" class="filter-input" placeholder="Search Student ID">
                 </div>
-
                 <div class="filter-field">
                     <label class="filter-label" for="filter-student-name">Student Name</label>
                     <input type="text" id="filter-student-name" class="filter-input" placeholder="Search Student Name">
                 </div>
-
                 <div class="filter-field">
                     <label class="filter-label" for="filter-company">Company</label>
                     <input type="text" id="filter-company" class="filter-input" placeholder="Search Company">
                 </div>
-
                 <div class="filter-field">
                     <label class="filter-label" for="filter-status">Status</label>
                     <select id="filter-status" class="filter-select">
@@ -169,7 +171,6 @@ $max_marks = [
                     </select>
                 </div>
             </div>
-
             <div class="filter-actions">
                 <button type="button" id="filter-reset-btn" class="filter-btn reset-btn">Reset</button>
                 <button type="button" id="filter-apply-btn" class="filter-btn apply-btn">Apply</button>
@@ -185,15 +186,8 @@ $max_marks = [
                     <th class="name-col">Student Name</th>
                     <th class="company-col">
                         <span class="sort-label">Company</span>
-                        <button
-                            type="button"
-                            id="company-sequence-toggle"
-                            class="sort-btn"
-                            data-unassigned-first="false"
-                            aria-label="Toggle company sequence"
-                        >
-                            ⇅
-                        </button>
+                        <button type="button" id="company-sequence-toggle" class="sort-btn"
+                            data-unassigned-first="false" aria-label="Toggle company sequence">⇅</button>
                     </th>
                     <th class="num-col sortable-mark-header" data-sort-col="3">
                         <span class="sort-label">Undertaking (10%)</span>
@@ -254,97 +248,21 @@ $max_marks = [
                         </td>
                         <td class="company-col"><?php echo htmlspecialchars($row['company_name'] ?? 'Not assigned'); ?></td>
 
-                        <td class="num-col">
-                            <?php 
-                            if ($isGraded) {
-                                $percentage = $row['undertaking_tasks'];
-                                $raw_value = ($percentage / 100) * $max_marks['undertaking_tasks'];
-                                echo htmlspecialchars(number_format($raw_value, 2));
-                            } else {
-                                echo '-';
-                            }
-                            ?>
-                        </td>
-                        <td class="num-col">
-                            <?php 
-                            if ($isGraded) {
-                                $percentage = $row['health_safety'];
-                                $raw_value = ($percentage / 100) * $max_marks['health_safety'];
-                                echo htmlspecialchars(number_format($raw_value, 2));
-                            } else {
-                                echo '-';
-                            }
-                            ?>
-                        </td>
-                        <td class="num-col">
-                            <?php 
-                            if ($isGraded) {
-                                $percentage = $row['theory_use'];
-                                $raw_value = ($percentage / 100) * $max_marks['theory_use'];
-                                echo htmlspecialchars(number_format($raw_value, 2));
-                            } else {
-                                echo '-';
-                            }
-                            ?>
-                        </td>
-                        <td class="num-col">
-                            <?php 
-                            if ($isGraded) {
-                                $percentage = $row['report_presentation'];
-                                $raw_value = ($percentage / 100) * $max_marks['report_presentation'];
-                                echo htmlspecialchars(number_format($raw_value, 2));
-                            } else {
-                                echo '-';
-                            }
-                            ?>
-                        </td>
-                        <td class="num-col">
-                            <?php 
-                            if ($isGraded) {
-                                $percentage = $row['language_clarity'];
-                                $raw_value = ($percentage / 100) * $max_marks['language_clarity'];
-                                echo htmlspecialchars(number_format($raw_value, 2));
-                            } else {
-                                echo '-';
-                            }
-                            ?>
-                        </td>
-                        <td class="num-col">
-                            <?php 
-                            if ($isGraded) {
-                                $percentage = $row['lifelong_learning'];
-                                $raw_value = ($percentage / 100) * $max_marks['lifelong_learning'];
-                                echo htmlspecialchars(number_format($raw_value, 2));
-                            } else {
-                                echo '-';
-                            }
-                            ?>
-                        </td>
-                        <td class="num-col">
-                            <?php 
-                            if ($isGraded) {
-                                $percentage = $row['project_management'];
-                                $raw_value = ($percentage / 100) * $max_marks['project_management'];
-                                echo htmlspecialchars(number_format($raw_value, 2));
-                            } else {
-                                echo '-';
-                            }
-                            ?>
-                        </td>
-                        <td class="num-col">
-                            <?php 
-                            if ($isGraded) {
-                                $percentage = $row['time_management'];
-                                $raw_value = ($percentage / 100) * $max_marks['time_management'];
-                                echo htmlspecialchars(number_format($raw_value, 2));
-                            } else {
-                                echo '-';
-                            }
-                            ?>
-                        </td>
+                        <?php foreach ($components as $key): ?>
+                            <td class="num-col">
+                                <?php
+                                // Raw marks are stored directly in the DB — just display them as-is
+                                echo $isGraded
+                                    ? htmlspecialchars(number_format((float)$row[$key], 2))
+                                    : '-';
+                                ?>
+                            </td>
+                        <?php endforeach; ?>
 
                         <td class="num-col">
-                            <?php echo $isGraded ? htmlspecialchars(number_format($row['final_score'], 2)) : '-'; ?>
+                            <?php echo $isGraded
+                                ? htmlspecialchars(number_format((float)$row['final_score'], 2))
+                                : '-'; ?>
                         </td>
 
                         <td class="status-col <?php echo $isGraded ? 'graded' : 'not-graded'; ?>">
@@ -353,9 +271,7 @@ $max_marks = [
 
                         <td class="comment-col">
                             <?php if ($isGraded): ?>
-                                <a href="view_comment.php?internship_id=<?php echo urlencode($row['internship_id']); ?>">
-                                    View
-                                </a>
+                                <a href="view_comment.php?internship_id=<?php echo urlencode($row['internship_id']); ?>">View</a>
                             <?php else: ?>
                                 -
                             <?php endif; ?>
