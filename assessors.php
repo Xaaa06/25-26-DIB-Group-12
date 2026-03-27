@@ -82,45 +82,44 @@ if (isset($_GET['delete_assessor'])) {
 <head>
     <meta charset="UTF-8">
     <title>Manage Assessors - Admin</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body class="background">
 
-<nav class="navbar navbar-expand-md navbar-dark bg-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand" href="admin_dashboard.php">Admin Panel</a>
-        <div class="ms-auto">
-            <a class="btn btn-outline-warning btn-sm" href="logout.php">Log Out</a>
+<nav class="main-nav">
+    <div class="nav-container">
+        <a class="navbar-logo" href="main.php">Home</a>
+        <div class="nav-right">
+            <a class="logout-btn" href="logout.php">Log Out</a>
         </div>
     </div>
 </nav>
 
-<div class="container mt-5">
+<div class="page-container">
     <?php echo $message; ?>
     <?php if (isset($_GET['msg'])): ?>
         <div class="alert alert-info">Assessor removed successfully.</div>
     <?php endif; ?>
 
     <!-- Register New Assessor -->
-    <div class="card p-4 shadow-sm mb-5 border-0">
-        <h2 class="mb-4" style="color: #070c2b;">Register New Assessor</h2>
-        <form method="POST" action="<?php echo basename(__FILE__); ?>" class="row g-3">
+    <div class="content-card">
+        <h2 class="section-title">Register New Assessor</h2>
+        <form method="POST" action="<?php echo basename(__FILE__); ?>" class="form-grid-3">
 
-            <div class="col-md-4">
-                <label class="form-label fw-bold">Full Name</label>
-                <input type="text" name="full_name" class="form-control" placeholder="e.g. Dr. Adam Smith" required>
+            <div class="form-field">
+                <label class="form-label">Full Name</label>
+                <input type="text" name="full_name" class="form-input" placeholder="e.g. Dr. Adam Smith" required>
             </div>
-            <div class="col-md-4">
-                <label class="form-label fw-bold">Email Address</label>
-                <input type="email" name="email" class="form-control" required>
+            <div class="form-field">
+                <label class="form-label">Email Address</label>
+                <input type="email" name="email" class="form-input" required>
             </div>
-            <div class="col-md-4">
-                <label class="form-label fw-bold">Password</label>
-                <input type="password" name="password" class="form-control" required>
+            <div class="form-field">
+                <label class="form-label">Password</label>
+                <input type="password" name="password" class="form-input" required>
             </div>
-            <div class="col-md-4">
-                <label class="form-label fw-bold">Academic Title</label>
+            <div class="form-field">
+                <label class="form-label">Academic Title</label>
                 <select name="academic_title" class="form-select">
                     <option value="">-- Select --</option>
                     <option value="Dr">Dr</option>
@@ -131,89 +130,91 @@ if (isset($_GET['delete_assessor'])) {
                     <option value="Mrs">Mrs</option>
                 </select>
             </div>
-            <div class="col-md-8">
-                <label class="form-label fw-bold">Department</label>
-                <input type="text" name="department" class="form-control" placeholder="e.g. School of Computer Science" required>
+            <div class="form-field span-2">
+                <label class="form-label">Department</label>
+                <input type="text" name="department" class="form-input" placeholder="e.g. School of Computer Science" required>
             </div>
-            <div class="col-md-4">
-                <label class="form-label fw-bold">Office Location</label>
-                <input type="text" name="office_location" class="form-control" placeholder="e.g. Block A, Room 203">
+            <div class="form-field">
+                <label class="form-label">Office Location</label>
+                <input type="text" name="office_location" class="form-input" placeholder="e.g. Block A, Room 203">
             </div>
-            <div class="col-md-4">
-                <label class="form-label fw-bold">Office Phone</label>
-                <input type="text" name="office_phone" class="form-control" placeholder="e.g. +60 3-8924 8000">
+            <div class="form-field">
+                <label class="form-label">Office Phone</label>
+                <input type="text" name="office_phone" class="form-input" placeholder="e.g. +60 3-8924 8000">
             </div>
-            <div class="col-md-4">
-                <label class="form-label fw-bold">Max Students</label>
-                <input type="number" name="max_students" class="form-control" value="10" min="1" max="100" required>
+            <div class="form-field">
+                <label class="form-label">Max Students</label>
+                <input type="number" name="max_students" class="form-input" value="10" min="1" max="100" required>
             </div>
-            <div class="col-md-12">
-                <label class="form-label fw-bold">Specialisation</label>
-                <input type="text" name="specialisation" class="form-control" placeholder="e.g. Data Science, Machine Learning">
+            <div class="form-field span-3">
+                <label class="form-label">Specialisation</label>
+                <input type="text" name="specialisation" class="form-input" placeholder="e.g. Data Science, Machine Learning">
             </div>
 
-            <div class="col-12 text-end">
-                <button type="submit" name="add_assessor" class="btn btn-primary px-5">Register Assessor</button>
+            <div class="form-actions2">
+                <button type="submit" name="add_assessor" class="button button-primary">Register Assessor</button>
             </div>
         </form>
     </div>
 
     <!-- Current Assessors Table -->
-    <div class="card p-4 shadow-sm border-0">
-        <h2 class="mb-4" style="color: #040e1c;">Current Assessors</h2>
-        <table class="table table-hover align-middle">
-            <thead class="table-dark">
-                <tr>
-                    <th>Assessor ID</th>
-                    <th>Name</th>
-                    <th>Email</th>
-                    <th>Department</th>
-                    <th>Title</th>
-                    <th>Office</th>
-                    <th>Max Students</th>
-                    <th>Available</th>
-                    <th>Action</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php
-                $result = $conn->query("
-                    SELECT u.assessor_id, u.full_name, u.email,
-                           ap.department, ap.academic_title, ap.office_location,
-                           ap.max_students, ap.available
-                    FROM users u
-                    LEFT JOIN assessor_profiles ap ON u.assessor_id = ap.assessor_id
-                    WHERE u.role = 'assessor'
-                    ORDER BY u.assessor_id ASC
-                ");
-                while ($row = $result->fetch_assoc()):
-                ?>
+    <div class="content-card">
+        <h2 class="section-title">Current Assessors</h2>
+        <div class="table-scroll-container">
+            <table class="data-table">
+                <thead class="table-header">
                     <tr>
-                        <td><?php echo htmlspecialchars($row['assessor_id']); ?></td>
-                        <td><?php echo htmlspecialchars($row['full_name']); ?></td>
-                        <td><?php echo htmlspecialchars($row['email']); ?></td>
-                        <td><?php echo htmlspecialchars($row['department'] ?? '—'); ?></td>
-                        <td><?php echo htmlspecialchars($row['academic_title'] ?? '—'); ?></td>
-                        <td><?php echo htmlspecialchars($row['office_location'] ?? '—'); ?></td>
-                        <td><?php echo htmlspecialchars($row['max_students'] ?? '—'); ?></td>
-                        <td>
-                            <?php if ($row['available'] ?? false): ?>
-                                <span class="badge bg-success">Yes</span>
-                            <?php else: ?>
-                                <span class="badge bg-secondary">No</span>
-                            <?php endif; ?>
-                        </td>
-                        <td>
-                            <a href="<?php echo basename(__FILE__); ?>?delete_assessor=<?php echo urlencode($row['assessor_id']); ?>"
-                               class="btn btn-outline-danger btn-sm"
-                               onclick="return confirm('Remove <?php echo htmlspecialchars($row['full_name']); ?>?')">
-                                Delete
-                            </a>
-                        </td>
+                        <th>Assessor ID</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Department</th>
+                        <th>Title</th>
+                        <th>Office</th>
+                        <th>Max Students</th>
+                        <th>Available</th>
+                        <th>Action</th>
                     </tr>
-                <?php endwhile; ?>
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    <?php
+                    $result = $conn->query("
+                        SELECT u.assessor_id, u.full_name, u.email,
+                               ap.department, ap.academic_title, ap.office_location,
+                               ap.max_students, ap.available
+                        FROM users u
+                        LEFT JOIN assessor_profiles ap ON u.assessor_id = ap.assessor_id
+                        WHERE u.role = 'assessor'
+                        ORDER BY u.assessor_id ASC
+                    ");
+                    while ($row = $result->fetch_assoc()):
+                    ?>
+                        <tr>
+                            <td><?php echo htmlspecialchars($row['assessor_id']); ?></td>
+                            <td><?php echo htmlspecialchars($row['full_name']); ?></td>
+                            <td><?php echo htmlspecialchars($row['email']); ?></td>
+                            <td><?php echo htmlspecialchars($row['department'] ?? '—'); ?></td>
+                            <td><?php echo htmlspecialchars($row['academic_title'] ?? '—'); ?></td>
+                            <td><?php echo htmlspecialchars($row['office_location'] ?? '—'); ?></td>
+                            <td><?php echo htmlspecialchars($row['max_students'] ?? '—'); ?></td>
+                            <td>
+                                <?php if ($row['available'] ?? false): ?>
+                                    <span class="badge badge-success">Yes</span>
+                                <?php else: ?>
+                                    <span class="badge badge-secondary">No</span>
+                                <?php endif; ?>
+                            </td>
+                            <td>
+                                <a href="<?php echo basename(__FILE__); ?>?delete_assessor=<?php echo urlencode($row['assessor_id']); ?>"
+                                   class="button button-outline-danger button-sm"
+                                   onclick="return confirm('Remove <?php echo htmlspecialchars($row['full_name']); ?>?')">
+                                    Delete
+                                </a>
+                            </td>
+                        </tr>
+                    <?php endwhile; ?>
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 

@@ -335,44 +335,43 @@ if (isset($_GET['delete_student'])) {
 <head>
     <meta charset="UTF-8">
     <title>Manage Students - Admin</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body class="background">
 
 <nav class="main-nav">
     <div class="nav-container">
-        <a class="navbar-logo" href="admin_dashboard.php">Admin Panel</a>
+        <a class="navbar-logo" href="main.php">Home</a>
         <div class="nav-right">
             <a class="logout-btn" href="logout.php">Log Out</a>
         </div>
     </div>
 </nav>
 
-<div class="container mt-5">
+<div class="page-container">
     <?php echo $message; ?>
 
-    <div class="card p-4 shadow-sm mb-5">
-        <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
-            <h2 class="mb-0">Add New Student</h2>
-            <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#importCsvModal">
+    <div class="content-card">
+        <div class="card-header">
+            <h2>Add New Student</h2>
+            <button type="button" class="button button-outline-primary" onclick="openImportModal()">
                 Import CSV
             </button>
         </div>
-        <form method="POST" action="manage.php" class="row g-3">
-            <div class="col-md-4">
+        <form method="POST" action="manage.php" class="form-grid">
+            <div class="form-field">
                 <label class="form-label">Student ID</label>
-                <input type="text" name="user_id" class="form-control" placeholder="e.g. 20676720" required>
+                <input type="text" name="user_id" class="form-input" placeholder="e.g. 20676720" required>
             </div>
-            <div class="col-md-4">
+            <div class="form-field">
                 <label class="form-label">Full Name</label>
-                <input type="text" name="full_name" class="form-control" required>
+                <input type="text" name="full_name" class="form-input" required>
             </div>
-            <div class="col-md-4">
+            <div class="form-field">
                 <label class="form-label">Email Address</label>
-                <input type="email" name="email" class="form-control" required>
+                <input type="email" name="email" class="form-input" required>
             </div>
-            <div class="col-md-6">
+            <div class="form-field">
                 <label class="form-label">Programme</label>
                 <select name="programme_id" class="form-select" required>
                     <option value="">-- Select Programme --</option>
@@ -385,22 +384,22 @@ if (isset($_GET['delete_student'])) {
                     ?>
                 </select>
             </div>
-            <div class="col-md-6">
+            <div class="form-field">
                 <label class="form-label">Current Year</label>
-                <input type="number" name="current_year" class="form-control" min="1" max="5" value="1" required>
+                <input type="number" name="current_year" class="form-input" min="1" max="5" value="1" required>
             </div>
-            <div class="col-12 text-end">
-                <button type="submit" name="add_student" class="btn btn-primary px-5">Register Student</button>
+            <div class="form-actions">
+                <button type="submit" name="add_student" class="button button-primary">Register Student</button>
             </div>
         </form>
     </div>
 
-    <div class="modal fade" id="importCsvModal" tabindex="-1" aria-labelledby="importCsvModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-overlay" id="importCsvModal" aria-hidden="true">
+        <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="importCsvModalLabel">Import Students from CSV</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <h5 class="modal-title">Import Students from CSV</h5>
+                    <button type="button" class="modal-close-button" onclick="closeImportModal()" aria-label="Close">&times;</button>
                 </div>
                 <form id="importCsvForm" method="POST" action="manage.php" enctype="multipart/form-data">
                     <div class="modal-body">
@@ -413,19 +412,19 @@ if (isset($_GET['delete_student'])) {
                             <a href="https://cloudconvert.com/xlsx-to-csv" target="_blank">Convert XLSX to CSV</a>
                         </p>
 
-                        <div class="mb-2">
-                            <a href="Resource/Add_Student_Example.xlsx" class="btn btn-outline-secondary btn-sm" download>
+                        <div class="file-group">
+                            <a href="Resource/Add_Student_Example.xlsx" class="button button-outline-secondary button-sm" download>
                                 Download Example File
                             </a>
                         </div>
 
-                        <div class="mb-3">
-                            <input type="file" id="students_csv" name="students_csv" class="form-control" accept=".csv,text/csv" required>
+                        <div class="file-group">
+                            <input type="file" id="students_csv" name="students_csv" class="form-input" accept=".csv,text/csv" required>
                         </div>
 
-                        <div class="form-check mb-3">
-                            <input class="form-check-input" type="checkbox" value="1" id="skip_existing_students" name="skip_existing_students">
-                            <label class="form-check-label" for="skip_existing_students">
+                        <div class="checkbox-group">
+                            <label class="checkbox-label" for="skip_existing_students">
+                                <input type="checkbox" id="skip_existing_students" name="skip_existing_students" value="1">
                                 Skip existing students and import the rest (existing students will not be modified)
                             </label>
                         </div>
@@ -436,20 +435,20 @@ if (isset($_GET['delete_student'])) {
                         </div>
                     </div>
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" name="import_students_csv" class="btn btn-primary">Upload & Import</button>
+                        <button type="button" class="button button-secondary" onclick="closeImportModal()">Cancel</button>
+                        <button type="submit" name="import_students_csv" class="button button-primary">Upload & Import</button>
                     </div>
                 </form>
             </div>
         </div>
     </div>
 
-    <div class="card p-4 shadow-sm">
-        <h2 class="mb-4">Registered Students</h2>
+    <div class="content-card">
+        <h2 class="section-title">Registered Students</h2>
 
         <div class="table-scroll-container">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-dark">
+            <table class="data-table">
+                <thead class="table-header">
                     <tr>
                         <th>Student ID</th>
                         <th>Name</th>
@@ -477,7 +476,7 @@ if (isset($_GET['delete_student'])) {
                                 <td>{$row['current_year']}</td>
                                 <td>
                                     <a href='manage.php?delete_student={$row['student_id']}' 
-                                    class='btn btn-outline-danger btn-sm' 
+                                    class='button button-outline-danger button-sm' 
                                     onclick=\"return confirm('Delete this student?')\">Delete</a>
                                 </td>
                             </tr>";
@@ -489,35 +488,44 @@ if (isset($_GET['delete_student'])) {
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    var modalElement = document.getElementById('importCsvModal');
+    var modalOverlay = document.getElementById('importCsvModal');
     var importForm = document.getElementById('importCsvForm');
     var messageContainer = document.getElementById('importMessageContainer');
 
-    if (!modalElement) {
+    if (!modalOverlay) {
         return;
     }
 
-    modalElement.addEventListener('hidden.bs.modal', function () {
-        if (messageContainer) {
-            messageContainer.innerHTML = '';
+    modalOverlay.addEventListener('click', function (event) {
+        if (event.target === modalOverlay) {
+            closeImportModal();
         }
+    });
 
+    window.openImportModal = function () {
+        modalOverlay.classList.add('open');
+        modalOverlay.setAttribute('aria-hidden', 'false');
+    };
+
+    window.closeImportModal = function () {
+        modalOverlay.classList.remove('open');
+        modalOverlay.setAttribute('aria-hidden', 'true');
         if (importForm) {
             importForm.reset();
         }
-    });
+        if (messageContainer) {
+            messageContainer.innerHTML = '';
+        }
+    };
 });
 </script>
 <?php if ($open_import_modal): ?>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    var modalElement = document.getElementById('importCsvModal');
-    if (modalElement) {
-        var modalInstance = new bootstrap.Modal(modalElement);
-        modalInstance.show();
+    if (typeof openImportModal === 'function') {
+        openImportModal();
     }
 });
 </script>
