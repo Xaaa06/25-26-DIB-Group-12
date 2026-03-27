@@ -5,10 +5,11 @@ include 'config.php';
 $message = '';
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $email = trim($_POST['email']);
+    $email    = trim($_POST['email']);
     $password = trim($_POST['password']);
 
-    $stmt = $conn->prepare("SELECT user_id, full_name, role FROM users WHERE email = ? AND password = ?");
+    // Select `id` (always set), plus the role-specific ID columns and role
+    $stmt = $conn->prepare("SELECT id, user_id, assessor_id, full_name, role FROM users WHERE email = ? AND password = ?");
 
     if ($stmt) {
         $stmt->bind_param("ss", $email, $password);
@@ -18,11 +19,18 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         if ($result->num_rows > 0) {
             $user = $result->fetch_assoc();
 
-            $_SESSION['user_id'] = $user['user_id'];
-            $_SESSION['full_name'] = $user['full_name'];
-            $_SESSION['role'] = $user['role'];
+            // `id` is always populated regardless of role — use it as the session key
+            $_SESSION['user_id']     = $user['id'];
+            $_SESSION['full_name']   = $user['full_name'];
+            $_SESSION['role']        = $user['role'];
 
-            // send user to main page
+            // Store the role-specific ID so assessor pages can use it directly
+            if ($user['role'] === 'assessor') {
+                $_SESSION['assessor_id'] = $user['assessor_id'];
+            } else {
+                $_SESSION['admin_id'] = $user['user_id'];
+            }
+
             header("Location: main.php");
             exit();
         } else {
@@ -127,7 +135,6 @@ $conn->close();
 </head>
 
 <body>
-
 <div class="container">
     <h2>University Internship Result Portal</h2>
     <?php if ($message): ?>
@@ -150,8 +157,7 @@ $conn->close();
 
 <script>
 function cancelLogin() {
-    const form = document.getElementById("loginForm");
-    form.reset();
+    document.getElementById("loginForm").reset();
     alert("Login cancelled.");
 }
 </script>

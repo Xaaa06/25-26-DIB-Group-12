@@ -46,6 +46,7 @@ if ($role === 'admin') {
     $stmt = $conn->prepare($sql);
 } elseif ($role === 'assessor') {
     $dashboard_link = 'assessor_dashboard.php';
+    $assessor_id = $_SESSION['assessor_id']; // varchar e.g. "A001" — was incorrectly using $user_id (int)
     $sql = "SELECT
                 students.student_id,
                 students.student_name,
@@ -78,7 +79,7 @@ if ($role === 'admin') {
                 students.student_name ASC";
 
     $stmt = $conn->prepare($sql);
-    $stmt->bind_param("i", $user_id);
+    $stmt->bind_param("s", $assessor_id); // "s" for varchar — was "i" (int) which never matched
 } else {
     die("Access denied.");
 }

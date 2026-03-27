@@ -13,7 +13,7 @@ if (strtolower($_SESSION['role']) !== 'assessor') {
     exit();
 }
 
-$assessor_id = $_SESSION['user_id'];
+$assessor_id = $_SESSION['assessor_id']; // was $_SESSION['user_id']
 
 // Database connection
 $conn = new mysqli("localhost", "root", "root", "comp1044_database");
@@ -21,15 +21,16 @@ if ($conn->connect_error) {
     die("Connection failed: " . $conn->connect_error);
 }
 
-//filter out assigned students
-$query = "
+$stmt = $conn->prepare("
     SELECT s.student_id, s.student_name, p.programme_id, p.programme_name, i.company_name
     FROM students s
     JOIN internships i ON s.student_id = i.student_id
     JOIN programmes p ON s.programme_id = p.programme_id
-    WHERE i.assessor_id = '$assessor_id'
-";
-$result = $conn->query($query);
+    WHERE i.assessor_id = ?
+");
+$stmt->bind_param("s", $assessor_id);
+$stmt->execute();
+$result = $stmt->get_result();
 ?>
 
 <html>
@@ -100,15 +101,15 @@ $result = $conn->query($query);
                 </tr>
             </thead>
             <tbody>
-                <?php while ($row = $result->fetch_assoc()) { ?>
+                <?php while ($row = $result->fetch_assoc()): ?>
                     <tr>
-                        <td class="id-col"><?php echo $row['student_id']; ?></td>
-                        <td class="name-col"><?php echo $row['student_name']; ?></td>
-                        <td><?php echo $row['programme_id']; ?></td>
-                        <td><?php echo $row['programme_name']; ?></td>
-                        <td class="company-col"><?php echo $row['company_name']; ?></td>
+                        <td class="id-col"><?php echo htmlspecialchars($row['student_id']); ?></td>
+                        <td class="name-col"><?php echo htmlspecialchars($row['student_name']); ?></td>
+                        <td><?php echo htmlspecialchars($row['programme_id']); ?></td>
+                        <td><?php echo htmlspecialchars($row['programme_name']); ?></td>
+                        <td class="company-col"><?php echo htmlspecialchars($row['company_name']); ?></td>
                     </tr>
-                <?php } ?>
+                <?php endwhile; ?>
             </tbody>
         </table>
     </div>

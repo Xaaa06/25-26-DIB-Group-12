@@ -6,7 +6,7 @@ if (!isset($_SESSION['user_id']) || strtolower($_SESSION['role']) !== 'assessor'
     exit();
 }
 
-$assessor_id = $_SESSION['user_id'];
+$assessor_id = $_SESSION['assessor_id']; // was $_SESSION['user_id']
 $conn = new mysqli("localhost", "root", "root", "comp1044_database");
 if ($conn->connect_error) {
     die("Connection failed: " . $conn->connect_error);
@@ -99,13 +99,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Fetch assigned students for dropdown
-$students = $conn->query("
+// Fetch assigned students for dropdown — use prepared statement with varchar bind
+$stmt = $conn->prepare("
     SELECT s.student_name, s.student_id, i.internship_id, i.company_name
     FROM students s
     JOIN internships i ON s.student_id = i.student_id
-    WHERE i.assessor_id = '$assessor_id'
+    WHERE i.assessor_id = ?
 ");
+$stmt->bind_param("s", $assessor_id); // "s" for varchar assessor_id
+$stmt->execute();
+$students = $stmt->get_result();
 ?>
 
 <!DOCTYPE html>
@@ -166,7 +169,6 @@ $students = $conn->query("
         <?php foreach ($components as $key => $label):
             $max  = $max_marks[$key];
             $pct  = intval($weights[$key] * 100);
-            // Repopulate value after failed submission
             $prev = isset($_POST[$key]) ? htmlspecialchars($_POST[$key]) : '';
         ?>
             <div class="mb-3">
@@ -202,7 +204,6 @@ $students = $conn->query("
 </div>
 
 <script>
-// Client-side live boundary validation
 function validateField(input, max) {
     const val = parseFloat(input.value);
     if (isNaN(val) || val < 0 || val > max) {
