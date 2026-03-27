@@ -1,6 +1,5 @@
 <?php
 session_start();
-// Redirect if not logged in or not an assessor
 if (!isset($_SESSION['user_id']) || strtolower($_SESSION['role']) !== 'assessor') {
     header('Location: index.php');
     exit();
@@ -12,7 +11,6 @@ if ($conn->connect_error) {
     die("Connection failed: " . $conn->connect_error);
 }
 
-// Weightages and max marks defined once, used everywhere
 $weights = [
     'undertaking_tasks'   => 0.10,
     'health_safety'       => 0.10,
@@ -46,21 +44,34 @@ $components = [
     'time_management'     => 'Time Management'
 ];
 
-// Handle form submission
 $errors = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $internship_id = $_POST['internship_id'];
+    
+    if (empty($internship_id)) {
+        $errors[] = "Please select a student.";
+    }
 
     $scores = [];
-    foreach ($components as $key => $_) {
-        $val = floatval($_POST[$key]);
-        $max = $max_marks[$key];
+    $missing_fields = [];
+    
+    // Check each component is filled
+    foreach ($components as $key => $label) {
+        if (!isset($_POST[$key]) || $_POST[$key] === '') {
+            $missing_fields[] = htmlspecialchars($label);
+        } else {
+            $val = floatval($_POST[$key]);
+            $max = $max_marks[$key];
 
-        // Server-side boundary validation
-        if ($val < 0 || $val > $max) {
-            $errors[] = "Invalid value for <strong>" . htmlspecialchars($components[$key]) . "</strong>: must be between 0 and $max.";
+            if ($val < 0 || $val > $max) {
+                $errors[] = "Invalid value for <strong>" . htmlspecialchars($components[$key]) . "</strong>: must be between 0 and $max.";
+            }
+            $scores[$key] = $val;
         }
-        $scores[$key] = $val;
+    }
+    
+    if (!empty($missing_fields)) {
+        $errors[] = "Please fill in all assessment components: " . implode(", ", $missing_fields);
     }
 
     $comments = $conn->real_escape_string($_POST['comments']);
@@ -96,17 +107,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $message = "Marks saved successfully!";
+        
+        unset($_POST);
     }
 }
 
-// Fetch assigned students for dropdown — use prepared statement with varchar bind
 $stmt = $conn->prepare("
     SELECT s.student_name, s.student_id, i.internship_id, i.company_name
     FROM students s
     JOIN internships i ON s.student_id = i.student_id
     WHERE i.assessor_id = ?
 ");
-$stmt->bind_param("s", $assessor_id); // "s" for varchar assessor_id
+$stmt->bind_param("s", $assessor_id); 
 $stmt->execute();
 $students = $stmt->get_result();
 ?>
@@ -117,6 +129,7 @@ $students = $stmt->get_result();
     <title>Enter Assessment Marks</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <script src="style.js"></script>
 </head>
 <body class="background">
 
@@ -150,11 +163,11 @@ $students = $stmt->get_result();
         </div>
     <?php endif; ?>
 
-    <form method="POST" class="mt-4" novalidate>
+    <form method="POST" class="mt-4" id="assessmentForm" novalidate>
         <!-- Select Student -->
         <div class="mb-3">
-            <label for="internship_id" class="form-label">Select Student:</label>
-            <select class="form-select" name="internship_id" required>
+            <label for="internship_id" class="form-label">Select Student: <span style="color:red">*</span></label>
+            <select class="form-select" name="internship_id" id="internship_id" required>
                 <option value="">-- Choose Student --</option>
                 <?php while ($row = $students->fetch_assoc()): ?>
                     <option value="<?php echo $row['internship_id']; ?>"
@@ -163,6 +176,9 @@ $students = $stmt->get_result();
                     </option>
                 <?php endwhile; ?>
             </select>
+            <div class="invalid-feedback" id="internshipError">
+                Please select a student.
+            </div>
         </div>
 
         <!-- Assessment Components -->
@@ -180,6 +196,7 @@ $students = $stmt->get_result();
                 <input
                     type="number"
                     name="<?php echo $key; ?>"
+                    id="<?php echo $key; ?>"
                     min="0"
                     max="<?php echo $max; ?>"
                     step="0.01"
@@ -199,22 +216,9 @@ $students = $stmt->get_result();
             <textarea name="comments" class="form-control" rows="4" placeholder="Optional comments"><?php echo isset($_POST['comments']) ? htmlspecialchars($_POST['comments']) : ''; ?></textarea>
         </div>
 
-        <button type="submit" class="btn btn-primary save-btn">Save Marks</button>
+        <button type="submit" class="btn btn-primary save-btn" onclick="return validateForm()">Save Marks</button>
     </form>
 </div>
-
-<script>
-function validateField(input, max) {
-    const val = parseFloat(input.value);
-    if (isNaN(val) || val < 0 || val > max) {
-        input.classList.add('is-invalid');
-        input.classList.remove('is-valid');
-    } else {
-        input.classList.remove('is-invalid');
-        input.classList.add('is-valid');
-    }
-}
-</script>
 
 </body>
 </html>

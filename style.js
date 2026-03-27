@@ -214,3 +214,70 @@ document.addEventListener('DOMContentLoaded', function() {
     // Initial restripe
     restripe();
 });
+
+// ===== Assessment Form Validation (marks.php) =====
+function validateField(input, max) {
+    const val = parseFloat(input.value);
+    if (isNaN(val) || val < 0 || val > max) {
+        input.classList.add('is-invalid');
+        input.classList.remove('is-valid');
+        return false;
+    } else {
+        input.classList.remove('is-invalid');
+        input.classList.add('is-valid');
+        return true;
+    }
+}
+
+function validateForm() {
+    let isValid = true;
+    
+    const internshipSelect = document.getElementById('internship_id');
+    if (internshipSelect) {
+        if (!internshipSelect.value) {
+            internshipSelect.classList.add('is-invalid');
+            isValid = false;
+        } else {
+            internshipSelect.classList.remove('is-invalid');
+            internshipSelect.classList.add('is-valid');
+        }
+    }
+    
+    // Get all input fields with max attribute (assessment components)
+    const assessmentInputs = document.querySelectorAll('input[type="number"][max]');
+    assessmentInputs.forEach(input => {
+        const val = parseFloat(input.value);
+        const max = parseFloat(input.getAttribute('max'));
+        
+        if (isNaN(val) || input.value === '' || val < 0 || val > max) {
+            input.classList.add('is-invalid');
+            input.classList.remove('is-valid');
+            isValid = false;
+        } else {
+            input.classList.remove('is-invalid');
+            input.classList.add('is-valid');
+        }
+    });
+    
+    if (!isValid) {
+        alert('Please fill in all required fields with valid values before submitting.');
+        return false;
+    }
+    
+    return true;
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const internshipSelect = document.getElementById('internship_id');
+    if (internshipSelect) {
+        internshipSelect.addEventListener('change', function() {
+            if (this.value) {
+                this.classList.remove('is-invalid');
+                this.classList.add('is-valid');
+            } else {
+                this.classList.remove('is-valid');
+                this.classList.add('is-invalid');
+            }
+        });
+    }
+});

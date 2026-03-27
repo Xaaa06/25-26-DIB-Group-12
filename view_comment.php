@@ -7,7 +7,6 @@ if (!isset($_SESSION['user_id']) || !isset($_SESSION['role'])) {
 	exit;
 }
 
-$user_id = $_SESSION['user_id'];
 $role = $_SESSION['role'];
 $selected_internship_id = isset($_GET['internship_id']) ? (int) $_GET['internship_id'] : 0;
 
@@ -29,7 +28,10 @@ if ($role === 'admin') {
 
 	$stmt = $conn->prepare($sql);
 	$stmt->bind_param('i', $selected_internship_id);
+
 } elseif ($role === 'assessor') {
+	$assessor_id = $_SESSION['assessor_id']; // varchar e.g. "A001" — was using $user_id (int)
+
 	$sql = "SELECT
 				students.student_name,
 				students.student_id,
@@ -47,7 +49,7 @@ if ($role === 'admin') {
 				students.student_name ASC";
 
 	$stmt = $conn->prepare($sql);
-	$stmt->bind_param('ii', $user_id, $selected_internship_id);
+	$stmt->bind_param('si', $assessor_id, $selected_internship_id); // "s" for varchar assessor_id, "i" for int internship_id
 } else {
 	die('Access denied.');
 }
@@ -71,16 +73,11 @@ $result = $stmt->get_result();
 <body class="background">
 	<nav class="navbar navbar-expand-md navbar-dark main-navbar">
 		<div class="container-fluid">
-			<a class="navbar-brand navbar-home" href="main.php">
-				Home
-			</a>
-
+			<a class="navbar-brand navbar-home" href="main.php">Home</a>
 			<div class="collapse navbar-collapse" id="navbar">
 				<ul class="navbar-nav ms-auto mt-2">
 					<li class="nav-item">
-						<a class="nav-link navbar-logout" href="logout.php">
-							Log Out
-						</a>
+						<a class="nav-link navbar-logout" href="logout.php">Log Out</a>
 					</li>
 				</ul>
 			</div>
@@ -104,12 +101,10 @@ $result = $stmt->get_result();
 					<label class="filter-label" for="filter-student-id">Student ID</label>
 					<input type="text" id="filter-student-id" class="filter-input" placeholder="Search Student ID">
 				</div>
-
 				<div class="filter-field">
 					<label class="filter-label" for="filter-student-name">Student Name</label>
 					<input type="text" id="filter-student-name" class="filter-input" placeholder="Search Student Name">
 				</div>
-
 				<div class="filter-field">
 					<label class="filter-label" for="filter-status">Status</label>
 					<select id="filter-status" class="filter-select">
@@ -119,7 +114,6 @@ $result = $stmt->get_result();
 					</select>
 				</div>
 			</div>
-
 			<div class="filter-actions">
 				<button type="button" id="filter-reset-btn" class="filter-btn reset-btn">Reset</button>
 				<button type="button" id="filter-apply-btn" class="filter-btn apply-btn">Apply</button>
@@ -145,7 +139,7 @@ $result = $stmt->get_result();
 				<?php if ($result->num_rows > 0): ?>
 					<?php while ($row = $result->fetch_assoc()): ?>
 						<?php
-						$hasScore = !is_null($row['final_score']);
+						$hasScore    = !is_null($row['final_score']);
 						$commentText = trim((string) ($row['comments'] ?? ''));
 						?>
 						<tr>
