@@ -57,9 +57,13 @@ $result = $stmt->get_result();
     </div>
 </nav>
 
-<div class="container mt-5 d-flex align-items-center justify-content-between">
+<br>
+<div class="results-header-row">
+    <a href="assessor_dashboard.php" class="header-action-btn back-link-btn">Back</a>
     <h2 class="page-title">My Assigned Students</h2>
-    <button type="button" id="filter-toggle-btn" class="filter-toggle-btn">Filter</button>
+    <button type="button" id="filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false" aria-controls="filter-panel">
+        Filter
+    </button>
 </div>
 
 <!-- Filter Panel -->
@@ -88,9 +92,9 @@ $result = $stmt->get_result();
 </div>
 
 <!-- Assigned Students Table -->
-<div class="container mt-3">
+<div class="table-wrapper">
     <div class="table-responsive">
-        <table class="table table-bordered assigned-table">
+        <table class="table table-bordered assigned-table assigned-students-table">
             <thead>
                 <tr>
                     <th>Student ID</th>

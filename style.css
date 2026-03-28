@@ -778,6 +778,31 @@
     padding-bottom:50px;
 }
 
+.marks-student-profile {
+    margin-top: 0;
+    padding-bottom: 20px;
+}
+
+.marks-student-profile .table {
+    margin-bottom: 0;
+}
+
+.marks-student-profile .assigned-table {
+    box-shadow: none;
+}
+
+.marks-student-profile .assigned-table thead,
+.marks-student-profile .assigned-table thead th {
+    background-color: #83bfff75;
+    color: #1f2d3d;
+}
+
+.assigned-students-table thead,
+.assigned-students-table thead th {
+    background-color: #83bfff75;
+    color: #1f2d3d;
+}
+
 .save-btn{
     margin-bottom:50px;
     background-color: #004285;
@@ -963,13 +988,63 @@
 
 #filter-panel {
     width: 100%; 
-    max-width: 88%;
+    max-width: 85%;
     margin: 1rem auto 12px; 
     padding: 1rem;
     border: 1px solid #ccc;
     border-radius: 0.25rem;
     background-color: white;
     box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+#marks-filter-panel {
+    width: 100%;
+    max-width: 100%;
+    margin: 0 0 12px;
+}
+
+.marks-filter-table-wrapper {
+    width: 100%;
+    margin: 12px 0 0;
+}
+
+.marks-header-row {
+    width: 100%;
+    margin: 0 0 8px;
+}
+
+.marks-filter-table .student-row {
+    cursor: pointer;
+    transform-origin: center;
+    transition: transform 180ms ease, box-shadow 220ms ease;
+}
+
+.marks-filter-table .student-row td {
+    position: relative;
+    overflow: hidden;
+    transition: background-color 220ms ease;
+}
+
+.marks-filter-table .student-row:hover {
+    transform: scale(1.005);
+    box-shadow: 0 4px 10px rgba(12, 91, 173, 0.12);
+    z-index: 2;
+}
+
+.marks-filter-table .student-row:hover td {
+    background-color: #eaf4ff;
+    background-image: linear-gradient(120deg, transparent 0%, rgba(255, 255, 255, 0.38) 48%, transparent 100%);
+    background-size: 220% 100%;
+    animation: rowShimmerSweep 750ms ease;
+}
+
+@keyframes rowShimmerSweep {
+    from {
+        background-position: 130% 0;
+    }
+    to {
+        background-position: -40% 0;
+    }
 }
 
 @keyframes slideDown {

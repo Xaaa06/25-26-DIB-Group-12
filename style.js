@@ -74,12 +74,17 @@ document.addEventListener('DOMContentLoaded', function() {
             const idText = row.querySelector('.id-col')?.textContent.trim().toLowerCase() || '';
             const nameText = row.querySelector('.name-col')?.textContent.trim().toLowerCase() || '';
             const companyText = row.querySelector('.company-col')?.textContent.trim().toLowerCase() || '';
+            const statusFromRow = (row.dataset.status || '').toLowerCase();
             const statusCell = row.querySelector('.status-col');
-            const isGraded = statusCell ? statusCell.classList.contains('graded') : true;
+            const statusFromCell = statusCell
+                ? (statusCell.classList.contains('graded') ? 'graded' : 'ungraded')
+                : '';
+            const rowStatus = statusFromRow || statusFromCell || 'graded';
+            const isGraded = rowStatus === 'graded';
 
-            const idMatch = studentIdQuery === '' || idText.includes(studentIdQuery);
-            const nameMatch = studentNameQuery === '' || nameText.includes(studentNameQuery);
-            const companyMatch = companyQuery === '' || companyText.includes(companyQuery);
+            const idMatch = studentIdQuery === '' || idText.startsWith(studentIdQuery);
+            const nameMatch = studentNameQuery === '' || nameText.startsWith(studentNameQuery);
+            const companyMatch = companyQuery === '' || companyText.startsWith(companyQuery);
 
             let statusMatch = true;
             if (statusValue === 'graded') statusMatch = isGraded;

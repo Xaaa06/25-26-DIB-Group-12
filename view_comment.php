@@ -142,7 +142,7 @@ $result = $stmt->get_result();
 						$hasScore    = !is_null($row['final_score']);
 						$commentText = trim((string) ($row['comments'] ?? ''));
 						?>
-						<tr>
+						<tr data-status="<?php echo $hasScore ? 'graded' : 'ungraded'; ?>">
 							<td class="id-col"><?php echo htmlspecialchars($row['student_id']); ?></td>
 							<td class="name-col" title="<?php echo htmlspecialchars($row['student_name']); ?>">
 								<?php echo htmlspecialchars($row['student_name']); ?>

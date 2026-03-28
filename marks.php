@@ -44,12 +44,79 @@ $components = [
     'time_management'     => 'Time Management'
 ];
 
+// Fetch all ungraded students
+$ungraded_stmt = $conn->prepare("
+    SELECT
+        s.student_id,
+        s.student_name,
+        p.programme_id,
+        p.programme_name,
+        i.company_name,
+        i.internship_id
+    FROM internships i
+    JOIN students s ON i.student_id = s.student_id
+    JOIN programmes p ON s.programme_id = p.programme_id
+    LEFT JOIN assessments a ON i.internship_id = a.internship_id
+    WHERE i.assessor_id = ? AND a.final_score IS NULL
+    ORDER BY i.internship_id ASC
+");
+$ungraded_stmt->bind_param("s", $assessor_id);
+$ungraded_stmt->execute();
+$ungraded_result = $ungraded_stmt->get_result();
+
+$selected_student = null;
+
+$requested_internship_id = isset($_GET['internship_id']) ? (int) $_GET['internship_id'] : 0;
+if ($requested_internship_id > 0) {
+    $requested_stmt = $conn->prepare("
+        SELECT
+            s.student_id,
+            s.student_name,
+            p.programme_id,
+            p.programme_name,
+            i.company_name,
+            i.internship_id
+        FROM internships i
+        JOIN students s ON i.student_id = s.student_id
+        JOIN programmes p ON s.programme_id = p.programme_id
+        LEFT JOIN assessments a ON i.internship_id = a.internship_id
+        WHERE i.assessor_id = ? AND i.internship_id = ? AND a.final_score IS NULL
+        LIMIT 1
+    ");
+    $requested_stmt->bind_param("si", $assessor_id, $requested_internship_id);
+    $requested_stmt->execute();
+    $selected_student = $requested_stmt->get_result()->fetch_assoc();
+}
+
+if (!$selected_student) {
+    $student_stmt = $conn->prepare("
+        SELECT
+            s.student_id,
+            s.student_name,
+            p.programme_id,
+            p.programme_name,
+            i.company_name,
+            i.internship_id
+        FROM internships i
+        JOIN students s ON i.student_id = s.student_id
+        JOIN programmes p ON s.programme_id = p.programme_id
+        LEFT JOIN assessments a ON i.internship_id = a.internship_id
+        WHERE i.assessor_id = ? AND a.final_score IS NULL
+        ORDER BY i.internship_id ASC
+        LIMIT 1
+    ");
+    $student_stmt->bind_param("s", $assessor_id);
+    $student_stmt->execute();
+    $selected_student = $student_stmt->get_result()->fetch_assoc();
+}
+$selected_internship_id = $selected_student ? (int) $selected_student['internship_id'] : 0;
+
 $errors = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $internship_id = $_POST['internship_id'];
-    
-    if (empty($internship_id)) {
-        $errors[] = "Please select a student.";
+    $internship_id = $selected_internship_id;
+
+    if ($internship_id <= 0) {
+        $errors[] = "No assigned student found for this assessor.";
     }
 
     $scores = [];
@@ -74,7 +141,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = "Please fill in all assessment components: " . implode(", ", $missing_fields);
     }
 
-    $comments = $conn->real_escape_string($_POST['comments']);
+    $comments = $conn->real_escape_string($_POST['comments'] ?? '');
 
     if (empty($errors)) {
         $final_score = 0;
@@ -106,21 +173,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ");
         }
 
-        $message = "Marks saved successfully!";
+        $next_stmt = $conn->prepare("
+            SELECT i.internship_id
+            FROM internships i
+            LEFT JOIN assessments a ON i.internship_id = a.internship_id
+            WHERE i.assessor_id = ? AND i.internship_id > ? AND a.final_score IS NULL
+            ORDER BY i.internship_id ASC
+            LIMIT 1
+        ");
+        $next_stmt->bind_param("si", $assessor_id, $internship_id);
+        $next_stmt->execute();
+        $next_row = $next_stmt->get_result()->fetch_assoc();
+
+        if ($next_row) {
+            $next_internship_id = (int) $next_row['internship_id'];
+        } else {
+            $first_stmt = $conn->prepare("
+                SELECT i.internship_id
+                FROM internships i
+                LEFT JOIN assessments a ON i.internship_id = a.internship_id
+                WHERE i.assessor_id = ? AND a.final_score IS NULL
+                ORDER BY i.internship_id ASC
+                LIMIT 1
+            ");
+            $first_stmt->bind_param("s", $assessor_id);
+            $first_stmt->execute();
+            $first_row = $first_stmt->get_result()->fetch_assoc();
+            $next_internship_id = $first_row ? (int) $first_row['internship_id'] : $internship_id;
+        }
+
+        $saved_student_name = $selected_student ? (string) $selected_student['student_name'] : 'Student';
+        header('Location: marks.php?internship_id=' . urlencode((string) $next_internship_id) . '&saved=1&saved_name=' . urlencode($saved_student_name));
+        exit;
         
         unset($_POST);
     }
 }
-
-$stmt = $conn->prepare("
-    SELECT s.student_name, s.student_id, i.internship_id, i.company_name
-    FROM students s
-    JOIN internships i ON s.student_id = i.student_id
-    WHERE i.assessor_id = ?
-");
-$stmt->bind_param("s", $assessor_id); 
-$stmt->execute();
-$students = $stmt->get_result();
 ?>
 
 <!DOCTYPE html>
@@ -147,10 +235,67 @@ $students = $stmt->get_result();
 </nav>
 
 <div class="container mt-5">
-    <h2 class="page-title">Enter Assessment Marks</h2>
+    <div class="results-header-row marks-header-row">
+        <a href="assessor_dashboard.php" class="header-action-btn back-link-btn">Back</a>
+        <h2 class="page-title">Enter Assessment Marks</h2>
+        <button type="button" id="marks-filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false" aria-controls="marks-filter-panel" onclick="toggleMarksFilterPanel()">
+            Filter
+        </button>
+    </div>
 
-    <?php if (isset($message)): ?>
-        <div class="alert alert-success"><?php echo $message; ?></div>
+    <!-- Filter Panel with Ungraded Students -->
+    <div id="marks-filter-panel" class="filter-panel" hidden>
+        <div class="filter-panel-inner">
+            <h3 class="filter-title">Ungraded Students</h3>
+            <div class="filter-grid">
+                <div class="filter-field">
+                    <label class="filter-label" for="marks-filter-student-id">Student ID</label>
+                    <input type="text" id="marks-filter-student-id" class="filter-input" placeholder="Search Student ID">
+                </div>
+                <div class="filter-field">
+                    <label class="filter-label" for="marks-filter-student-name">Student Name</label>
+                    <input type="text" id="marks-filter-student-name" class="filter-input" placeholder="Search Student Name">
+                </div>
+                <div class="filter-field">
+                    <label class="filter-label" for="marks-filter-company">Company</label>
+                    <input type="text" id="marks-filter-company" class="filter-input" placeholder="Search Company">
+                </div>
+            </div>
+            <div class="filter-actions">
+                <button type="button" id="marks-filter-reset-btn" class="filter-btn reset-btn">Reset</button>
+                <button type="button" id="marks-filter-apply-btn" class="filter-btn apply-btn">Apply</button>
+            </div>
+            <div class="table-wrapper marks-filter-table-wrapper">
+                <div class="table-responsive marks-filter-table">
+                    <table class="table table-bordered assigned-table">
+                        <thead>
+                            <tr>
+                                <th>Student ID</th>
+                                <th>Name</th>
+                                <th>Programme</th>
+                                <th>Company</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ungraded-students-tbody">
+                            <?php
+                            $ungraded_result->data_seek(0);
+                            while ($row = $ungraded_result->fetch_assoc()): ?>
+                                <tr class="student-row" data-internship-id="<?php echo (int) $row['internship_id']; ?>" style="cursor: pointer;">
+                                    <td class="id-col"><?php echo htmlspecialchars($row['student_id']); ?></td>
+                                    <td class="name-col"><?php echo htmlspecialchars($row['student_name']); ?></td>
+                                    <td><?php echo htmlspecialchars($row['programme_name']); ?></td>
+                                    <td class="company-col"><?php echo htmlspecialchars($row['company_name']); ?></td>
+                                </tr>
+                            <?php endwhile; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <?php if (isset($_GET['saved']) && $_GET['saved'] === '1'): ?>
+        <div class="alert alert-success"><?php echo htmlspecialchars((string) ($_GET['saved_name'] ?? 'Student')); ?> has been successfully graded.</div>
     <?php endif; ?>
 
     <?php if (!empty($errors)): ?>
@@ -163,62 +308,191 @@ $students = $stmt->get_result();
         </div>
     <?php endif; ?>
 
-    <form method="POST" class="mt-4" id="assessmentForm" novalidate>
-        <!-- Select Student -->
-        <div class="mb-3">
-            <label for="internship_id" class="form-label">Select Student: <span style="color:red">*</span></label>
-            <select class="form-select" name="internship_id" id="internship_id" required>
-                <option value="">-- Choose Student --</option>
-                <?php while ($row = $students->fetch_assoc()): ?>
-                    <option value="<?php echo $row['internship_id']; ?>"
-                        <?php echo (isset($_POST['internship_id']) && $_POST['internship_id'] == $row['internship_id']) ? 'selected' : ''; ?>>
-                        <?php echo htmlspecialchars($row['student_name']) . " (" . htmlspecialchars($row['company_name']) . ")"; ?>
-                    </option>
-                <?php endwhile; ?>
-            </select>
-            <div class="invalid-feedback" id="internshipError">
-                Please select a student.
-            </div>
+    <?php if ($selected_student): ?>
+        <div class="table-responsive marks-student-profile">
+            <table class="table table-bordered assigned-table">
+                <thead>
+                    <tr>
+                        <th>Student ID</th>
+                        <th>Name</th>
+                        <th>Programme ID</th>
+                        <th>Programme Name</th>
+                        <th>Company</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="id-col"><?php echo htmlspecialchars($selected_student['student_id']); ?></td>
+                        <td class="name-col"><?php echo htmlspecialchars($selected_student['student_name']); ?></td>
+                        <td><?php echo htmlspecialchars($selected_student['programme_id']); ?></td>
+                        <td><?php echo htmlspecialchars($selected_student['programme_name']); ?></td>
+                        <td class="company-col"><?php echo htmlspecialchars($selected_student['company_name']); ?></td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
 
-        <!-- Assessment Components -->
-        <?php foreach ($components as $key => $label):
-            $max  = $max_marks[$key];
-            $pct  = intval($weights[$key] * 100);
-            $prev = isset($_POST[$key]) ? htmlspecialchars($_POST[$key]) : '';
-        ?>
-            <div class="mb-3">
-                <label class="form-label">
-                    <?php echo htmlspecialchars($label); ?>
-                    <span class="text-muted">(<?php echo $pct; ?>%)</span>
-                    <span style="color:red">*</span>
-                </label>
-                <input
-                    type="number"
-                    name="<?php echo $key; ?>"
-                    id="<?php echo $key; ?>"
-                    min="0"
-                    max="<?php echo $max; ?>"
-                    step="0.01"
-                    class="form-control"
-                    value="<?php echo $prev; ?>"
-                    required
-                    oninput="validateField(this, <?php echo $max; ?>)"
-                >
-                <div class="invalid-feedback">
-                    Please enter a value between 0 and <?php echo $max; ?>.
+        <form method="POST" id="assessmentForm" novalidate>
+            <input type="hidden" name="internship_id" value="<?php echo htmlspecialchars((string) $selected_internship_id); ?>">
+
+            <!-- Assessment Components -->
+            <?php foreach ($components as $key => $label):
+                $max  = $max_marks[$key];
+                $pct  = intval($weights[$key] * 100);
+                $prev = isset($_POST[$key]) ? htmlspecialchars($_POST[$key]) : '';
+            ?>
+                <div class="mb-3">
+                    <label class="form-label">
+                        <?php echo htmlspecialchars($label); ?>
+                        <span class="text-muted">(<?php echo $pct; ?>%)</span>
+                        <span style="color:red">*</span>
+                    </label>
+                    <input
+                        type="number"
+                        name="<?php echo $key; ?>"
+                        id="<?php echo $key; ?>"
+                        min="0"
+                        max="<?php echo $max; ?>"
+                        step="0.01"
+                        class="form-control"
+                        value="<?php echo $prev; ?>"
+                        required
+                        oninput="validateField(this, <?php echo $max; ?>)"
+                    >
+                    <div class="invalid-feedback">
+                        Please enter a value between 0 and <?php echo $max; ?>.
+                    </div>
                 </div>
+            <?php endforeach; ?>
+
+            <div class="mb-3">
+                <label class="form-label">Comments:</label>
+                <textarea name="comments" class="form-control" rows="4" placeholder="Optional comments"><?php echo isset($_POST['comments']) ? htmlspecialchars($_POST['comments']) : ''; ?></textarea>
             </div>
-        <?php endforeach; ?>
 
-        <div class="mb-3">
-            <label class="form-label">Comments:</label>
-            <textarea name="comments" class="form-control" rows="4" placeholder="Optional comments"><?php echo isset($_POST['comments']) ? htmlspecialchars($_POST['comments']) : ''; ?></textarea>
-        </div>
+            <button type="submit" class="btn btn-primary save-btn" onclick="return validateForm()">Save Marks</button>
+        </form>
 
-        <button type="submit" class="btn btn-primary save-btn" onclick="return validateForm()">Save Marks</button>
-    </form>
+    <?php else: ?>
+        <div class="alert alert-warning mt-4">No ungraded students found for this assessor.</div>
+    <?php endif; ?>
 </div>
+
+<script>
+function toggleMarksFilterPanel() {
+    const filterToggleBtn = document.querySelector('#marks-filter-toggle-btn');
+    const filterPanel = document.querySelector('#marks-filter-panel');
+    if (filterToggleBtn && filterPanel) {
+        const isHidden = filterPanel.hasAttribute('hidden');
+        if (isHidden) {
+            filterPanel.removeAttribute('hidden');
+            filterToggleBtn.setAttribute('aria-expanded', 'true');
+        } else {
+            filterPanel.setAttribute('hidden', 'hidden');
+            filterToggleBtn.setAttribute('aria-expanded', 'false');
+        }
+    }
+}
+
+function initMarksPageInteractions() {
+    const studentRows = document.querySelectorAll('.student-row');
+    const marksFilterStudentIdInput = document.querySelector('#marks-filter-student-id');
+    const marksFilterStudentNameInput = document.querySelector('#marks-filter-student-name');
+    const marksFilterCompanyInput = document.querySelector('#marks-filter-company');
+    const marksFilterApplyBtn = document.querySelector('#marks-filter-apply-btn');
+    const marksFilterResetBtn = document.querySelector('#marks-filter-reset-btn');
+
+    const applyMarksStudentFilters = function() {
+        const studentIdQuery = marksFilterStudentIdInput ? marksFilterStudentIdInput.value.trim().toLowerCase() : '';
+        const studentNameQuery = marksFilterStudentNameInput ? marksFilterStudentNameInput.value.trim().toLowerCase() : '';
+        const companyQuery = marksFilterCompanyInput ? marksFilterCompanyInput.value.trim().toLowerCase() : '';
+
+        studentRows.forEach(row => {
+            const idText = row.querySelector('.id-col')?.textContent.trim().toLowerCase() || '';
+            const nameText = row.querySelector('.name-col')?.textContent.trim().toLowerCase() || '';
+            const companyText = row.querySelector('.company-col')?.textContent.trim().toLowerCase() || '';
+
+            const idMatch = studentIdQuery === '' || idText.startsWith(studentIdQuery);
+            const nameMatch = studentNameQuery === '' || nameText.startsWith(studentNameQuery);
+            const companyMatch = companyQuery === '' || companyText.startsWith(companyQuery);
+
+            row.style.display = idMatch && nameMatch && companyMatch ? '' : 'none';
+        });
+    };
+
+    const resetMarksStudentFilters = function() {
+        if (marksFilterStudentIdInput) marksFilterStudentIdInput.value = '';
+        if (marksFilterStudentNameInput) marksFilterStudentNameInput.value = '';
+        if (marksFilterCompanyInput) marksFilterCompanyInput.value = '';
+        applyMarksStudentFilters();
+    };
+
+    if (marksFilterApplyBtn) marksFilterApplyBtn.addEventListener('click', applyMarksStudentFilters);
+    if (marksFilterResetBtn) marksFilterResetBtn.addEventListener('click', resetMarksStudentFilters);
+
+    [marksFilterStudentIdInput, marksFilterStudentNameInput, marksFilterCompanyInput].forEach(input => {
+        if (input) {
+            input.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    applyMarksStudentFilters();
+                }
+            });
+        }
+    });
+
+    studentRows.forEach(row => {
+        row.addEventListener('click', function() {
+            const internshipId = this.dataset.internshipId;
+            if (internshipId) {
+                window.location.href = 'marks.php?internship_id=' + encodeURIComponent(internshipId);
+            }
+        });
+    });
+
+    const components = ['undertaking_tasks', 'health_safety', 'theory_use', 'report_presentation', 'language_clarity', 'lifelong_learning', 'project_management', 'time_management'];
+    const fields = components.map(id => document.getElementById(id)).filter(el => el !== null);
+    const commentsField = document.querySelector('textarea[name="comments"]');
+    const assessmentForm = document.getElementById('assessmentForm');
+
+    fields.forEach((field, index) => {
+        field.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                if (index < fields.length - 1) {
+                    fields[index + 1].focus();
+                } else if (commentsField) {
+                    commentsField.focus();
+                }
+            }
+        });
+    });
+
+    if (commentsField && assessmentForm) {
+        commentsField.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && e.ctrlKey) {
+                assessmentForm.submit();
+            }
+        });
+    }
+
+    const filterToggleBtn = document.querySelector('#marks-filter-toggle-btn');
+    if (filterToggleBtn) {
+        filterToggleBtn.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                toggleMarksFilterPanel();
+            }
+        });
+    }
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initMarksPageInteractions);
+} else {
+    initMarksPageInteractions();
+}
+</script>
 
 </body>
 </html>
