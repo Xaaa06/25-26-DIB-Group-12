@@ -52,14 +52,16 @@ if (isset($_GET['delete_id'])) {
 </head>
 <body class="background">
     
-    <nav class="navbar navbar-expand-md navbar-dark bg-dark">
-        <div class="container-fluid">
-            <a class="navbar-brand" href="admin_dashboard.php">Admin Panel</a>
-            <div class="ms-auto">
-                <a class="btn btn-outline-warning btn-sm" href="logout.php">Log Out</a>
-            </div>
+<nav class="main-nav">
+    <div class="nav-container">
+        <a class="navbar-logo" href="main.php">Home</a>
+        <div class="nav-right">
+            <a class="logout-btn" href="logout.php">Log Out</a>
         </div>
-    </nav> <div class="container mt-5">
+    </div>
+</nav>
+
+    <div class="container mt-5">
         <?php echo $message; ?>
 
         <div class="card p-4 shadow-sm mb-5">

@@ -1,5 +1,8 @@
 <?php
 session_start();
+include 'config.php';
+
+$message = "";
 
 // redirect to login if not authenticated
 if (!isset($_SESSION['user_id'])) {
@@ -10,6 +13,53 @@ if (!isset($_SESSION['user_id'])) {
 if (strtolower($_SESSION['role'] ?? '') !== 'assessor') {
     header('Location: main.php');
     exit();
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
+    $current_password = trim($_POST['current_password']);
+    $new_password = trim($_POST['new_password']);
+    $confirm_password = trim($_POST['confirm_password']);
+
+    if ($current_password === '' || $new_password === '' || $confirm_password === '') {
+        $message = '<div class="alert alert-danger">Please fill in all password fields.</div>';
+    } elseif ($new_password !== $confirm_password) {
+        $message = '<div class="alert alert-danger">New password and confirmation do not match.</div>';
+    } else {
+        $stmt = $conn->prepare("SELECT password FROM users WHERE id = ? AND role = 'assessor'");
+        $stmt->bind_param("i", $_SESSION['user_id']);
+        $stmt->execute();
+        $result = $stmt->get_result();
+
+        if ($result && $result->num_rows > 0) {
+            $user = $result->fetch_assoc();
+            $storedPassword = $user['password'];
+            $isValid = false;
+
+            if (password_verify($current_password, $storedPassword)) {
+                $isValid = true;
+            } elseif ($current_password === $storedPassword) {
+                $isValid = true;
+            }
+
+            if ($isValid) {
+                $newHash = password_hash($new_password, PASSWORD_DEFAULT);
+                $update = $conn->prepare("UPDATE users SET password = ? WHERE id = ?");
+                $update->bind_param("si", $newHash, $_SESSION['user_id']);
+                if ($update->execute()) {
+                    $message = '<div class="alert alert-success">Your password has been updated successfully.</div>';
+                } else {
+                    $message = '<div class="alert alert-danger">Unable to update password. Please try again later.</div>';
+                }
+                $update->close();
+            } else {
+                $message = '<div class="alert alert-danger">Current password is incorrect.</div>';
+            }
+        } else {
+            $message = '<div class="alert alert-danger">Unable to verify your account.</div>';
+        }
+
+        $stmt->close();
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -42,28 +92,38 @@ if (strtolower($_SESSION['role'] ?? '') !== 'assessor') {
         </div>
     </div>
     </nav>
-    <h1 class=admin-role> Role: <?php echo htmlspecialchars(ucfirst(strtolower($_SESSION['role'] ?? 'user'))); ?> </h1>
-    <table class="dashboard-table">
-        <tr>
-            <td class = "dashboard-td">
-                <a href="assigned.php" class="dashboard-link">
-                    <div class="dashboard-box">My Assigned Students</div>
-                </a>
-            </td>
+    <div class="page-container">
+        <?php echo $message; ?>
+        <h1 class=admin-role> Role: <?php echo htmlspecialchars(ucfirst(strtolower($_SESSION['role'] ?? 'user'))); ?> </h1>
+        <table class="dashboard-table">
+            <tr>
+                <td class = "dashboard-td">
+                    <a href="assigned.php" class="dashboard-link">
+                        <div class="dashboard-box">My Assigned Students</div>
+                    </a>
+                </td>
 
-            <td class = "dashboard-td">
-                <a href="marks.php" style="text-decoration: none;">
-                    <div class="dashboard-box">Enter Assessment Marks</div>
-                </a>
-            </td>
+                <td class = "dashboard-td">
+                    <a href="marks.php" style="text-decoration: none;">
+                        <div class="dashboard-box">Enter Assessment Marks</div>
+                    </a>
+                </td>             
+            </tr>
+            <tr>
+                <td class = "dashboard-td" rowspan="2">
+                    <a href="results.php" style="text-decoration: none;">
+                        <div class="dashboard-box">View Internship Results</div>
+                    </a>
+                </td>
 
-            <td class = "dashboard-td" rowspan="2">
-                <a href="results.php" style="text-decoration: none;">
-                    <div class="dashboard-box">View Internship Results</div>
-                </a>
-            </td>
-        </tr>
-    </table>
+                <td class="dashboard-td" colspan="2">
+                    <a href="assessor_profile.php" style="text-decoration: none;">
+                        <div class="dashboard-box">View Profile</div>
+                    </a>
+                </td>   
+            </tr>    
+        </table>
+    </div>
 
 </body>
 </html>

@@ -3,6 +3,7 @@ session_start();
 include 'config.php';
 
 $message = "";
+$editingAssessor = null;
 
 // --------------------------------------------------------
 // Auto-generate next assessor_id (A001, A002, ...)
@@ -42,6 +43,7 @@ if (isset($_POST['add_assessor'])) {
         $message = "<div class='alert alert-danger'>Error: Email <strong>" . htmlspecialchars($email) . "</strong> is already registered.</div>";
     } else {
         $new_assessor_id = generateNextAssessorId($conn);
+        $pass = password_hash($pass, PASSWORD_DEFAULT);
 
         // Insert into users (user_id stays NULL for assessors)
         $stmt = $conn->prepare("INSERT INTO users (user_id, assessor_id, email, password, full_name, role) VALUES (NULL, ?, ?, ?, ?, 'assessor')");
@@ -75,6 +77,46 @@ if (isset($_GET['delete_assessor'])) {
         exit();
     }
 }
+
+// --------------------------------------------------------
+// EDIT / UPDATE Assessor Password
+// --------------------------------------------------------
+if (isset($_GET['edit_password'])) {
+    $edit_id = trim($_GET['edit_password']);
+    $stmt = $conn->prepare("SELECT assessor_id, full_name, email FROM users WHERE assessor_id = ? AND role = 'assessor'");
+    $stmt->bind_param("s", $edit_id);
+    $stmt->execute();
+    $result = $stmt->get_result();
+
+    if ($result && $result->num_rows > 0) {
+        $editingAssessor = $result->fetch_assoc();
+    } else {
+        $message = "<div class='alert alert-danger'>Assessor not found.</div>";
+    }
+}
+
+if (isset($_POST['update_password'])) {
+    $assessor_id = trim($_POST['assessor_id']);
+    $new_password = trim($_POST['new_password']);
+    $confirm_password = trim($_POST['confirm_password']);
+
+    if ($new_password === '' || $confirm_password === '') {
+        $message = "<div class='alert alert-danger'>Please enter both new password fields.</div>";
+    } elseif ($new_password !== $confirm_password) {
+        $message = "<div class='alert alert-danger'>Passwords do not match.</div>";
+    } else {
+        $hashedPassword = password_hash($new_password, PASSWORD_DEFAULT);
+        $stmt = $conn->prepare("UPDATE users SET password = ? WHERE assessor_id = ? AND role = 'assessor'");
+        $stmt->bind_param("ss", $hashedPassword, $assessor_id);
+
+        if ($stmt->execute() && $stmt->affected_rows > 0) {
+            $message = "<div class='alert alert-success'>Password for assessor <strong>" . htmlspecialchars($assessor_id) . "</strong> has been updated.</div>";
+            $editingAssessor = null;
+        } else {
+            $message = "<div class='alert alert-danger'>Unable to update password. Please try again.</div>";
+        }
+    }
+}
 ?>
 
 <!DOCTYPE html>
@@ -99,6 +141,27 @@ if (isset($_GET['delete_assessor'])) {
     <?php echo $message; ?>
     <?php if (isset($_GET['msg'])): ?>
         <div class="alert alert-info">Assessor removed successfully.</div>
+    <?php endif; ?>
+
+    <?php if ($editingAssessor): ?>
+        <div class="content-card">
+            <h2 class="section-title">Update Password for <?php echo htmlspecialchars($editingAssessor['full_name']); ?> (<?php echo htmlspecialchars($editingAssessor['assessor_id']); ?>)</h2>
+            <form method="POST" action="<?php echo basename(__FILE__); ?>" class="form-grid-2">
+                <input type="hidden" name="assessor_id" value="<?php echo htmlspecialchars($editingAssessor['assessor_id']); ?>">
+                <div class="form-field">
+                    <label class="form-label">New Password</label>
+                    <input type="password" name="new_password" class="form-input" required>
+                </div>
+                <div class="form-field">
+                    <label class="form-label">Confirm Password</label>
+                    <input type="password" name="confirm_password" class="form-input" required>
+                </div>
+                <div class="form-actions2 span-2">
+                    <button type="submit" name="update_password" class="button button-primary">Save Password</button>
+                    <a href="<?php echo basename(__FILE__); ?>" class="button button-outline">Cancel</a>
+                </div>
+            </form>
+        </div>
     <?php endif; ?>
 
     <!-- Register New Assessor -->
@@ -204,6 +267,10 @@ if (isset($_GET['delete_assessor'])) {
                                 <?php endif; ?>
                             </td>
                             <td>
+                                <a href="<?php echo basename(__FILE__); ?>?edit_password=<?php echo urlencode($row['assessor_id']); ?>"
+                                   class="button button-outline button-sm">
+                                    Reset Password
+                                </a>
                                 <a href="<?php echo basename(__FILE__); ?>?delete_assessor=<?php echo urlencode($row['assessor_id']); ?>"
                                    class="button button-outline-danger button-sm"
                                    onclick="return confirm('Remove <?php echo htmlspecialchars($row['full_name']); ?>?')">
