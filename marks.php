@@ -246,7 +246,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <!-- Filter Panel with Ungraded Students -->
         <div id="marks-filter-panel" class="filter-panel" hidden>
         <div class="filter-panel-inner">
-            <h3 class="filter-title">Ungraded Students</h3>
+            <div class="filter-panel-header">
+                <h3 class="filter-title">Filter Options</h3>
+                <h3 class="filter-subtitle">Ungraded Students</h3>
+            </div>
+            <div class="filter-mode-selector">
+                <label class="filter-mode-label">
+                    <input type="radio" name="filter-match-mode" value="startsWith" checked> Starts with
+                </label>
+                <label class="filter-mode-label">
+                    <input type="radio" name="filter-match-mode" value="includes"> Includes
+                </label>
+            </div>
             <div class="filter-grid">
                 <div class="filter-field">
                     <label class="filter-label" for="marks-filter-student-id">Student ID</label>
@@ -406,15 +417,29 @@ function initMarksPageInteractions() {
         const studentIdQuery = marksFilterStudentIdInput ? marksFilterStudentIdInput.value.trim().toLowerCase() : '';
         const studentNameQuery = marksFilterStudentNameInput ? marksFilterStudentNameInput.value.trim().toLowerCase() : '';
         const companyQuery = marksFilterCompanyInput ? marksFilterCompanyInput.value.trim().toLowerCase() : '';
+        
+        // Get selected matching mode (default: startsWith)
+        const matchModeRadio = document.querySelector('input[name="filter-match-mode"]:checked');
+        const matchMode = matchModeRadio ? matchModeRadio.value : 'startsWith';
+        
+        // Define matching function based on mode
+        const matches = (text, query) => {
+            if (query === '') return true;
+            if (matchMode === 'includes') {
+                return text.includes(query);
+            } else {
+                return text.startsWith(query);
+            }
+        };
 
         studentRows.forEach(row => {
             const idText = row.querySelector('.id-col')?.textContent.trim().toLowerCase() || '';
             const nameText = row.querySelector('.name-col')?.textContent.trim().toLowerCase() || '';
             const companyText = row.querySelector('.company-col')?.textContent.trim().toLowerCase() || '';
 
-            const idMatch = studentIdQuery === '' || idText.startsWith(studentIdQuery);
-            const nameMatch = studentNameQuery === '' || nameText.startsWith(studentNameQuery);
-            const companyMatch = companyQuery === '' || companyText.startsWith(companyQuery);
+            const idMatch = matches(idText, studentIdQuery);
+            const nameMatch = matches(nameText, studentNameQuery);
+            const companyMatch = matches(companyText, companyQuery);
 
             row.style.display = idMatch && nameMatch && companyMatch ? '' : 'none';
         });
@@ -426,6 +451,12 @@ function initMarksPageInteractions() {
         if (marksFilterCompanyInput) marksFilterCompanyInput.value = '';
         applyMarksStudentFilters();
     };
+
+    // Listen for matching mode changes
+    const matchModeRadios = document.querySelectorAll('input[name="filter-match-mode"]');
+    matchModeRadios.forEach(radio => {
+        radio.addEventListener('change', applyMarksStudentFilters);
+    });
 
     if (marksFilterApplyBtn) marksFilterApplyBtn.addEventListener('click', applyMarksStudentFilters);
     if (marksFilterResetBtn) marksFilterResetBtn.addEventListener('click', resetMarksStudentFilters);

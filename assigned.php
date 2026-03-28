@@ -70,6 +70,14 @@ $result = $stmt->get_result();
 <div id="filter-panel" class="filter-panel" hidden>
     <div class="filter-panel-inner">
         <h3 class="filter-title">Filter Options</h3>
+        <div class="filter-mode-selector">
+            <label class="filter-mode-label">
+                <input type="radio" name="filter-match-mode" value="startsWith" checked> Starts with
+            </label>
+            <label class="filter-mode-label">
+                <input type="radio" name="filter-match-mode" value="includes"> Includes
+            </label>
+        </div>
         <div class="filter-grid">
             <div class="filter-field">
                 <label for="filter-student-id">Student ID</label>

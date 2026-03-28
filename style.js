@@ -69,6 +69,20 @@ document.addEventListener('DOMContentLoaded', function() {
         const studentNameQuery = filterStudentNameInput ? filterStudentNameInput.value.trim().toLowerCase() : '';
         const companyQuery = filterCompanyInput ? filterCompanyInput.value.trim().toLowerCase() : '';
         const statusValue = filterStatusSelect ? filterStatusSelect.value : 'all';
+        
+        // Get selected matching mode (default: startsWith)
+        const matchModeRadio = document.querySelector('input[name="filter-match-mode"]:checked');
+        const matchMode = matchModeRadio ? matchModeRadio.value : 'startsWith';
+        
+        // Define matching function based on mode
+        const matches = (text, query) => {
+            if (query === '') return true;
+            if (matchMode === 'includes') {
+                return text.includes(query);
+            } else {
+                return text.startsWith(query);
+            }
+        };
 
         tbody.querySelectorAll('tr').forEach(row => {
             const idText = row.querySelector('.id-col')?.textContent.trim().toLowerCase() || '';
@@ -82,9 +96,9 @@ document.addEventListener('DOMContentLoaded', function() {
             const rowStatus = statusFromRow || statusFromCell || 'graded';
             const isGraded = rowStatus === 'graded';
 
-            const idMatch = studentIdQuery === '' || idText.startsWith(studentIdQuery);
-            const nameMatch = studentNameQuery === '' || nameText.startsWith(studentNameQuery);
-            const companyMatch = companyQuery === '' || companyText.startsWith(companyQuery);
+            const idMatch = matches(idText, studentIdQuery);
+            const nameMatch = matches(nameText, studentNameQuery);
+            const companyMatch = matches(companyText, companyQuery);
 
             let statusMatch = true;
             if (statusValue === 'graded') statusMatch = isGraded;
@@ -106,6 +120,12 @@ document.addEventListener('DOMContentLoaded', function() {
 
     if (filterApplyBtn) filterApplyBtn.addEventListener('click', applyFilters);
     if (filterResetBtn) filterResetBtn.addEventListener('click', resetFilters);
+    
+    // Listen for matching mode changes
+    const matchModeRadios = document.querySelectorAll('input[name="filter-match-mode"]');
+    matchModeRadios.forEach(radio => {
+        radio.addEventListener('change', applyFilters);
+    });
 
     [filterStudentIdInput, filterStudentNameInput, filterCompanyInput].forEach(input => {
         if (input) input.addEventListener('keydown', e => {
