@@ -1008,6 +1008,13 @@
     margin: 12px 0 0;
 }
 
+.marks-page-wrapper {
+    max-width: 1400px;
+    width: 85%;
+    margin: 40px auto;
+    padding: 0;
+}
+
 .marks-header-row {
     width: 100%;
     margin: 0 0 8px;

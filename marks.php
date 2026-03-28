@@ -234,17 +234,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </div>
 </nav>
 
-<div class="container mt-5">
-    <div class="results-header-row marks-header-row">
-        <a href="assessor_dashboard.php" class="header-action-btn back-link-btn">Back</a>
-        <h2 class="page-title">Enter Assessment Marks</h2>
-        <button type="button" id="marks-filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false" aria-controls="marks-filter-panel" onclick="toggleMarksFilterPanel()">
-            Filter
-        </button>
-    </div>
+<div class="marks-page-wrapper">
+        <div class="results-header-row marks-header-row">
+            <a href="assessor_dashboard.php" class="header-action-btn back-link-btn">Back</a>
+            <h2 class="page-title">Enter Assessment Marks</h2>
+            <button type="button" id="marks-filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false" aria-controls="marks-filter-panel" onclick="toggleMarksFilterPanel()">
+                Filter
+            </button>
+        </div>
 
-    <!-- Filter Panel with Ungraded Students -->
-    <div id="marks-filter-panel" class="filter-panel" hidden>
+        <!-- Filter Panel with Ungraded Students -->
+        <div id="marks-filter-panel" class="filter-panel" hidden>
         <div class="filter-panel-inner">
             <h3 class="filter-title">Ungraded Students</h3>
             <div class="filter-grid">
