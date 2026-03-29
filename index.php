@@ -9,30 +9,52 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $password = trim($_POST['password']);
 
     // Select `id` (always set), plus the role-specific ID columns and role
-    $stmt = $conn->prepare("SELECT id, user_id, assessor_id, full_name, role FROM users WHERE email = ? AND password = ?");
+    $stmt = $conn->prepare("SELECT id, user_id, assessor_id, full_name, role, password FROM users WHERE email = ?");
 
     if ($stmt) {
-        $stmt->bind_param("ss", $email, $password);
+        $stmt->bind_param("s", $email);
         $stmt->execute();
         $result = $stmt->get_result();
 
         if ($result->num_rows > 0) {
             $user = $result->fetch_assoc();
+            $storedPassword = $user['password'];
+            $isValid = false;
 
-            // `id` is always populated regardless of role — use it as the session key
-            $_SESSION['user_id']     = $user['id'];
-            $_SESSION['full_name']   = $user['full_name'];
-            $_SESSION['role']        = $user['role'];
-
-            // Store the role-specific ID so assessor pages can use it directly
-            if ($user['role'] === 'assessor') {
-                $_SESSION['assessor_id'] = $user['assessor_id'];
-            } else {
-                $_SESSION['admin_id'] = $user['user_id'];
+            if (password_verify($password, $storedPassword)) {
+                $isValid = true;
+                if (password_needs_rehash($storedPassword, PASSWORD_DEFAULT)) {
+                    $newHash = password_hash($password, PASSWORD_DEFAULT);
+                    $rehashStmt = $conn->prepare("UPDATE users SET password = ? WHERE id = ?");
+                    $rehashStmt->bind_param("si", $newHash, $user['id']);
+                    $rehashStmt->execute();
+                    $rehashStmt->close();
+                }
+            } elseif ($password === $storedPassword) {
+                $isValid = true;
+                $newHash = password_hash($password, PASSWORD_DEFAULT);
+                $rehashStmt = $conn->prepare("UPDATE users SET password = ? WHERE id = ?");
+                $rehashStmt->bind_param("si", $newHash, $user['id']);
+                $rehashStmt->execute();
+                $rehashStmt->close();
             }
 
-            header("Location: main.php");
-            exit();
+            if ($isValid) {
+                $_SESSION['user_id']     = $user['id'];
+                $_SESSION['full_name']   = $user['full_name'];
+                $_SESSION['role']        = $user['role'];
+
+                if ($user['role'] === 'assessor') {
+                    $_SESSION['assessor_id'] = $user['assessor_id'];
+                } else {
+                    $_SESSION['admin_id'] = $user['user_id'];
+                }
+
+                header("Location: main.php");
+                exit();
+            }
+
+            $message = "Invalid email or password!";
         } else {
             $message = "Invalid email or password!";
         }
