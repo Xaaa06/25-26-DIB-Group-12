@@ -3,310 +3,477 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: localhost
--- Generation Time: Mar 27, 2026
+-- Generation Time: Mar 30, 2026 at 09:04 AM
 -- Server version: 5.7.24
 -- PHP Version: 8.3.1
-
-CREATE DATABASE IF NOT EXISTS `comp1044_database`;
-USE `comp1044_database`;
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
 SET time_zone = "+00:00";
+
 
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
 /*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
 /*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
 /*!40101 SET NAMES utf8mb4 */;
 
--- --------------------------------------------------------
+--
 -- Database: `comp1044_database`
+--
+
 -- --------------------------------------------------------
 
--- ========================================================
--- TABLE: users
--- user_id   → only set for admin  (NULL for assessors)
--- assessor_id → only set for assessors (NULL for admins)
--- ========================================================
-
-CREATE TABLE `users` (
-  `id`           int(11)      NOT NULL AUTO_INCREMENT,   -- internal PK, always set
-  `user_id`      int(11)      DEFAULT NULL,              -- admin identifier   (NULL for assessors)
-  `assessor_id`  varchar(20)  DEFAULT NULL,              -- assessor identifier (NULL for admins)
-  `email`        varchar(100) NOT NULL,
-  `password`     varchar(255) NOT NULL,
-  `full_name`    varchar(100) NOT NULL,
-  `role`         enum('admin','assessor') NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `email` (`email`),
-  UNIQUE KEY `user_id` (`user_id`),
-  UNIQUE KEY `assessor_id` (`assessor_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
-
-INSERT INTO `users` (`id`, `user_id`, `assessor_id`, `email`, `password`, `full_name`, `role`) VALUES
-(1, 1,    NULL,   'hfywl11@nottingham.edu.my',           'hfywl11@nottingham.edu.my',           'Loo Weiqi',                                    'admin'),
-(2, 2,    NULL,   'hfywl12@nottingham.edu.my',           'hfywl12@nottingham.edu.my',           'Lai Wing Yan',                                 'admin'),
-(3, 3,    NULL,   'hcyjw4@nottingham.edu.my',            'hcyjw4@nottingham.edu.my',            'Wong Jun Bin',                                 'admin'),
-(4, NULL, 'A001', 'ChyeCheah.Tan@nottingham.edu.my',     'ChyeCheah.Tan@nottingham.edu.my',     'Dr Tan Chye Cheah',                            'assessor'),
-(5, NULL, 'A002', 'hcxwm1@nottingham.edu.my',            'hcxwm1@nottingham.edu.my',            'Ms Kelly Tan Kai Ling',                        'assessor'),
-(6, NULL, 'A003', 'hcymt2@nottingham.edu.my',            'hcymt2@nottingham.edu.my',            'Ms Chinthanika Nelummali Jayani Iddamaloda',   'assessor');
-
--- ========================================================
--- TABLE: assessor_profiles
--- Extended info for each assessor account.
--- Linked to users via assessor_id (the new assessor code).
--- ========================================================
-
-CREATE TABLE `assessor_profiles` (
-  `assessor_id`        varchar(20)  NOT NULL,             -- FK → users.assessor_id
-  `department`         varchar(150) NOT NULL,             -- e.g. "School of Computer Science"
-  `academic_title`     varchar(50)  DEFAULT NULL,         -- e.g. "Dr", "Prof", "Ms"
-  `office_location`    varchar(100) DEFAULT NULL,         -- e.g. "Block A, Room 203"
-  `office_phone`       varchar(30)  DEFAULT NULL,         -- e.g. "+60 3-8924 8000"
-  `specialisation`     varchar(255) DEFAULT NULL,         -- research / teaching area(s)
-  `max_students`       int(11)      NOT NULL DEFAULT 10,  -- max students this assessor can supervise
-  `available`          tinyint(1)   NOT NULL DEFAULT 1,   -- 1 = accepting students, 0 = full / unavailable
-  PRIMARY KEY (`assessor_id`),
-  CONSTRAINT `assessor_profiles_ibfk_1`
-    FOREIGN KEY (`assessor_id`) REFERENCES `users` (`assessor_id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
-
-INSERT INTO `assessor_profiles` (`assessor_id`, `department`, `academic_title`, `office_location`, `office_phone`, `specialisation`, `max_students`, `available`) VALUES
-('A001', 'School of Computer Science',     'Dr', 'Block A, Room 101', '+60 3-8924 8101', 'Data Science, Machine Learning',             10, 1),
-('A002', 'School of Computer Science',     'Ms', 'Block A, Room 102', '+60 3-8924 8102', 'Software Engineering, Web Development',      10, 1),
-('A003', 'School of Mathematical Sciences','Ms', 'Block B, Room 203', '+60 3-8924 8203', 'Applied Mathematics, Statistics',            10, 1);
-
-
--- ========================================================
--- TABLE: programmes  (unchanged)
--- ========================================================
-
-CREATE TABLE `programmes` (
-  `programme_id`   varchar(10)  NOT NULL,
-  `programme_name` varchar(100) NOT NULL,
-  PRIMARY KEY (`programme_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
-
-INSERT INTO `programmes` (`programme_id`, `programme_name`) VALUES
-('BA1001',    'Education (TESOL)'),
-('BA1002',    'English Language and Literature'),
-('BA1003',    'English with Creative Writing'),
-('BA1004',    'International Communication Studies'),
-('BA1005',    'International Communications Studies with English Language and Literature'),
-('BA1006',    'International Communications Studies with Film and Television Studies'),
-('BA1007',    'International Communications Studies with Performing Arts'),
-('BA1008',    'International Relations'),
-('BA1009',    'International Relations with French'),
-('BA1010',    'International Relations with Spanish'),
-('BEd1001',   'TESOL'),
-('BPharm1001','Pharmacy'),
-('BSc1001',   'Business Economics and Finance'),
-('BSc1002',   'Finance, Accounting and Management'),
-('BSc1003',   'Finance, Management and Business Analytics'),
-('BSc1004',   'International Business Management'),
-('BSc1005',   'Economics'),
-('BSc1006',   'Economics and International Economics'),
-('BSc1007',   'Biotechnology'),
-('BSc1008',   'Environmental Science'),
-('BSc1009',   'Nutrition'),
-('BSc1010',   'Computer Science'),
-('BSc1011',   'Computer Science with Artificial Intelligence'),
-('BSc1012',   'Mathematics and Data Science'),
-('BSc1013',   'Biomedical Science'),
-('BSc1014',   'Pharmaceutical and Health Sciences'),
-('BSc1015',   'Applied Psychology and Management'),
-('BSc1016',   'Psychology'),
-('BSc1017',   'Psychology and Cognitive Neuroscience'),
-('MEng1001',  'Chemical Engineering'),
-('MEng1002',  'Chemical Engineering with Environmental Engineering'),
-('MEng1003',  'Civil Engineering'),
-('MEng1004',  'Electrical and Electronic Engineering'),
-('MEng1005',  'Mechatronic Engineering'),
-('MEng1006',  'Mechanical Engineering'),
-('MPharm1001','Pharmacy');
-
--- ========================================================
--- TABLE: students  (unchanged)
--- ========================================================
-
-CREATE TABLE `students` (
-  `student_id`   varchar(20)  NOT NULL,
-  `email`        varchar(100) NOT NULL,
-  `student_name` varchar(100) NOT NULL,
-  `programme_id` varchar(10)  NOT NULL,
-  `current_year` int(11)      NOT NULL,
-  PRIMARY KEY (`student_id`),
-  UNIQUE KEY `email` (`email`),
-  KEY `programme_id` (`programme_id`),
-  CONSTRAINT `students_ibfk_1`
-    FOREIGN KEY (`programme_id`) REFERENCES `programmes` (`programme_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
-
-INSERT INTO `students` (`student_id`, `email`, `student_name`, `programme_id`, `current_year`) VALUES
-('20676720', 'hfyjl36@nottingham.edu.my',  'Jialue Liao',                                       'BSc1012', 2),
-('20679455', 'hfyma18@nottingham.edu.my',  'Mohamed Hany Mohamed Abdelaziz Abdelmaksoud',        'BSc1014', 3),
-('20690412', 'efyma48@nottingham.edu.my',  'Mariah Azmir Faizal',                               'BSc1008', 2),
-('20690663', 'hfyec6@nottingham.edu.my',   'Cheong Ethan',                                      'BSc1007', 2),
-('20701943', 'hfyjy12@nottingham.edu.my',  'Jun Zhe Yeong',                                     'BSc1012', 2),
-('20703441', 'hfyjs12@nottingham.edu.my',  'Jia En Sai',                                        'BSc1017', 3),
-('20705227', 'hfyrg3@nottingham.edu.my',   'Ryan Mustapha Ghulam Mustapha',                     'BSc1012', 1),
-('20705238', 'hfyvt2@nottingham.edu.my',   'Valiant Zi Pin Tai',                                'BSc1013', 2),
-('20705302', 'hfyhs5@nottingham.edu.my',   'Hin Joong Soo',                                     'BSc1015', 1),
-('20705375', 'efyhh14@nottingham.edu.my',  'Husam Feras Hosam Boshnaq',                         'BSc1014', 1),
-('20708827', 'hfyrl4@nottingham.edu.my',   'Rachel Huey Yen Lee',                               'BSc1010', 3),
-('20710895', 'hfyjt17@nottingham.edu.my',  'Jian Yun Tan',                                      'BSc1016', 2),
-('20711344', 'hfyaw3@nottingham.edu.my',   'Aiko Yi Rou Wong',                                  'BSc1015', 1),
-('20711677', 'hfywh4@nottingham.edu.my',   'Wei Feng Hue',                                      'BSc1011', 2),
-('20712542', 'efysf1@nottingham.edu.my',   'Samia Farzana',                                     'BSc1013', 3),
-('20713963', 'hfysk9@nottingham.edu.my',   'Seann Ryu Hearn Kwan',                              'BSc1016', 1),
-('20714943', 'hfylf1@nottingham.edu.my',   'Linjie Fu',                                         'BSc1011', 1),
-('20715075', 'efyjt32@nottingham.edu.my',  'Jiexun Tang',                                       'BSc1009', 3),
-('20715200', 'hfyvl4@nottingham.edu.my',   'Venessa Li Ting Looi',                              'BSc1007', 3),
-('20715271', 'hfytx1@nottingham.edu.my',   'Xen Xuen Tiew',                                     'BSc1011', 2),
-('20716103', 'hfyzl16@nottingham.edu.my',  'Zirui Liu',                                         'BSc1017', 1),
-('20717402', 'hfyhr3@nottingham.edu.my',   'Harshicka Rajalingam',                              'BSc1010', 1),
-('20749006', 'hcycz1@nottingham.edu.my',   'Chenhaoxi Zhou',                                    'MEng1005', 2),
-('20780335', 'hcyfd1@nottingham.edu.my',   'Fathima Sakinah Dil Fairaz',                        'BSc1017', 2),
-('20782788', 'hcyrd2@nottingham.edu.my',   'Ruining Ding',                                      'BSc1009', 3),
-('20791953', 'hcytc2@nottingham.edu.my',   'Tianli Chen',                                       'BSc1007', 2),
-('20792131', 'hcyhz1@nottingham.edu.my',   'Hengyi Zhao',                                       'BSc1016', 1),
-('20792685', 'hcyml3@nottingham.edu.my',   'Mingcai Ling',                                      'BSc1009', 2),
-('20793088', 'hcycd1@nottingham.edu.my',   'Changhui Deng',                                     'BSc1007', 1),
-('20795326', 'hcyjw3@nottingham.edu.my',   'Jinbo Wang',                                        'MEng1002', 3),
-('20796507', 'hcyyx2@nottingham.edu.my',   'Yifei Xie',                                         'MEng1004', 1),
-('20797433', 'hcykz2@nottingham.edu.my',   'Kaining Zuo',                                       'BSc1014', 1),
-('20797574', 'hcyxz2@nottingham.edu.my',   'Xinyi Zhong',                                       'BSc1015', 1),
-('20799618', 'hcymq1@nottingham.edu.my',   'Muhammad Hamdaan Qureshi',                          'BSc1008', 3),
-('20800646', 'hcysc4@nottingham.edu.my',   'Shiyu Cao',                                         'BSc1013', 3),
-('20801522', 'edyhn2@nottingham.edu.my',   'Hao Yin Ng',                                        'BSc1007', 1),
-('20803979', 'hcyzt5@nottingham.edu.my',   'Zhiling Tang',                                      'BSc1008', 2),
-('20806299', 'hcydk2@nottingham.edu.my',   'Daniyal Khan',                                      'MEng1003', 3),
-('20806313', 'hcyyg3@nottingham.edu.my',   'Yutao Gao',                                         'BSc1008', 2),
-('20806377', 'hcykm1@nottingham.edu.my',   'Khalid Yousef Mohamad Shaker',                      'BSc1008', 2),
-('20806629', 'hcyqy1@nottingham.edu.my',   'Qianqian Yang',                                     'MEng1001', 1),
-('20806655', 'hcyjl11@nottingham.edu.my',  'Junhao Li',                                         'BSc1012', 2),
-('20807491', 'hcyhs4@nottingham.edu.my',   'Hong Bin Soon',                                     'BSc1016', 1),
-('20809697', 'hcyzz4@nottingham.edu.my',   'Zexi Zhang',                                        'MEng1006', 3),
-('20809748', 'hcyzh1@nottingham.edu.my',   'Zhuohang He',                                       'BSc1010', 3),
-('20809859', 'hcyka4@nottingham.edu.my',   'Khizer Asim',                                       'BSc1010', 2),
-('20811743', 'hcyjc13@nottingham.edu.my',  'Jie Hui Chan',                                      'BSc1009', 2),
-('20811803', 'hcysk3@nottingham.edu.my',   'Shi Qi Koh',                                        'BSc1016', 1),
-('20812516', 'hcylp2@nottingham.edu.my',   'Lakshme Poo Balan',                                 'BSc1014', 3),
-('20814150', 'hcyqm1@nottingham.edu.my',   'Qoid Rafif Mohd Fadly',                             'BSc1015', 3);
-
--- ========================================================
--- TABLE: internships
--- assessor_id now references users.assessor_id (varchar)
--- instead of users.id (int)
--- ========================================================
-
-CREATE TABLE `internships` (
-  `internship_id` int(11)      NOT NULL AUTO_INCREMENT,
-  `student_id`    varchar(20)  NOT NULL,
-  `assessor_id`   varchar(20)  NOT NULL,   -- FK → users.assessor_id
-  `company_name`  varchar(150) DEFAULT NULL,
-  `start_date`    date         DEFAULT NULL,
-  `end_date`      date         DEFAULT NULL,
-  PRIMARY KEY (`internship_id`),
-  KEY `student_id` (`student_id`),
-  KEY `assessor_id` (`assessor_id`),
-  CONSTRAINT `internships_ibfk_1`
-    FOREIGN KEY (`student_id`)   REFERENCES `students` (`student_id`),
-  CONSTRAINT `internships_ibfk_2`
-    FOREIGN KEY (`assessor_id`)  REFERENCES `users` (`assessor_id`) ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8;
-
-INSERT INTO `internships` (`internship_id`, `student_id`, `assessor_id`, `company_name`, `start_date`, `end_date`) VALUES
-(1,  '20676720', 'A001', 'Apple',      '2026-01-01', '2026-04-01'),
-(2,  '20679455', 'A001', 'Microsoft',  '2026-01-15', '2026-03-15'),
-(3,  '20690412', 'A001', 'Google',     '2026-02-01', '2026-06-01'),
-(4,  '20690663', 'A001', 'Amazon',     '2026-02-15', '2026-05-15'),
-(5,  '20701943', 'A001', 'Coca-Cola',  '2026-03-01', '2026-07-01'),
-(6,  '20703441', 'A001', 'Nike',       '2026-03-10', '2026-06-10'),
-(7,  '20705227', 'A001', 'Samsung',    '2026-04-01', '2026-07-01'),
-(8,  '20705238', 'A001', 'Toyota',     '2026-04-15', '2026-08-15'),
-(9,  '20705302', 'A001', 'McDonald\'s','2026-05-01', '2026-08-01'),
-(10, '20705375', 'A001', 'Tesla',      '2026-05-10', '2026-09-10'),
-(11, '20708827', 'A001', 'Apple',      '2026-06-01', '2026-09-01'),
-(12, '20710895', 'A001', 'Microsoft',  '2026-06-15', '2026-10-15'),
-(13, '20711344', 'A001', 'Google',     '2026-07-01', '2026-10-01'),
-(14, '20711677', 'A001', 'Amazon',     '2026-07-10', '2026-09-10'),
-(15, '20712542', 'A001', 'Coca-Cola',  '2026-08-01', '2026-11-01'),
-(16, '20713963', 'A001', 'Nike',       '2026-08-15', '2026-12-15'),
-(17, '20714943', 'A001', 'Samsung',    '2026-09-01', '2026-12-01'),
-(18, '20715075', 'A001', 'Toyota',     '2026-09-10', '2026-12-10'),
-(19, '20715200', 'A001', 'Tesla',      '2026-10-01', '2026-12-31'),
-(20, '20715271', 'A001', 'Apple',      '2026-01-05', '2026-04-05'),
-(21, '20716103', 'A002', 'Microsoft',  '2026-01-10', '2026-05-10'),
-(22, '20717402', 'A002', 'Google',     '2026-02-01', '2026-06-01'),
-(23, '20749006', 'A002', 'Amazon',     '2026-02-15', '2026-05-15'),
-(24, '20780335', 'A002', 'Coca-Cola',  '2026-03-01', '2026-07-01'),
-(25, '20782788', 'A002', 'Nike',       '2026-03-15', '2026-06-15'),
-(26, '20791953', 'A002', 'Samsung',    '2026-04-01', '2026-08-01'),
-(27, '20792131', 'A002', 'Toyota',     '2026-04-15', '2026-07-15'),
-(28, '20792685', 'A002', 'Tesla',      '2026-05-01', '2026-09-01'),
-(29, '20793088', 'A002', 'Apple',      '2026-05-10', '2026-08-10'),
-(30, '20795326', 'A002', 'Microsoft',  '2026-06-01', '2026-09-01'),
-(31, '20796507', 'A002', 'Google',     '2026-06-15', '2026-10-15'),
-(32, '20797433', 'A002', 'Amazon',     '2026-07-01', '2026-11-01'),
-(33, '20797574', 'A002', 'Coca-Cola',  '2026-07-10', '2026-10-10'),
-(34, '20799618', 'A002', 'Nike',       '2026-08-01', '2026-12-01'),
-(35, '20800646', 'A002', 'Samsung',    '2026-08-15', '2026-11-15'),
-(36, '20801522', 'A002', 'Toyota',     '2026-09-01', '2026-12-01'),
-(37, '20803979', 'A002', 'Tesla',      '2026-09-10', '2026-12-10'),
-(38, '20806299', 'A002', 'Apple',      '2026-10-01', '2026-12-31'),
-(39, '20806313', 'A002', 'Microsoft',  '2026-01-20', '2026-04-20'),
-(40, '20806377', 'A002', 'Google',     '2026-02-10', '2026-06-10'),
-(41, '20806629', 'A003', 'Amazon',     '2026-03-01', '2026-06-01'),
-(42, '20806655', 'A003', 'Coca-Cola',  '2026-03-15', '2026-07-15'),
-(43, '20807491', 'A003', 'Nike',       '2026-04-01', '2026-08-01'),
-(44, '20809697', 'A003', 'Samsung',    '2026-04-15', '2026-07-15'),
-(45, '20809748', 'A003', 'Toyota',     '2026-05-01', '2026-09-01'),
-(46, '20809859', 'A003', 'Tesla',      '2026-05-15', '2026-08-15'),
-(47, '20811743', 'A003', 'Apple',      '2026-06-01', '2026-10-01'),
-(48, '20811803', 'A003', 'Microsoft',  '2026-06-15', '2026-09-15'),
-(49, '20812516', 'A003', 'Google',     '2026-07-01', '2026-11-01'),
-(50, '20814150', 'A003', 'Amazon',     '2026-07-10', '2026-10-10');
-
--- ========================================================
--- TABLE: assessments  (unchanged structure, data unchanged)
--- ========================================================
+--
+-- Table structure for table `assessments`
+--
 
 CREATE TABLE `assessments` (
-  `assessment_id`      int(11)       NOT NULL AUTO_INCREMENT,
-  `internship_id`      int(11)       NOT NULL,
-  `undertaking_tasks`  decimal(4,2)  NOT NULL,
-  `health_safety`      decimal(4,2)  NOT NULL,
-  `theory_use`         decimal(4,2)  NOT NULL,
-  `report_presentation`decimal(4,2)  NOT NULL,
-  `language_clarity`   decimal(4,2)  NOT NULL,
-  `lifelong_learning`  decimal(4,2)  NOT NULL,
-  `project_management` decimal(4,2)  NOT NULL,
-  `time_management`    decimal(4,2)  NOT NULL,
-  `final_score`        decimal(5,2)  NOT NULL,
-  `comments`           text,
-  PRIMARY KEY (`assessment_id`),
-  UNIQUE KEY `internship_id` (`internship_id`),
-  CONSTRAINT `assessments_ibfk_1`
-    FOREIGN KEY (`internship_id`) REFERENCES `internships` (`internship_id`) ON DELETE CASCADE
+  `assessment_id` int(11) NOT NULL,
+  `internship_id` int(11) NOT NULL,
+  `undertaking_tasks` decimal(4,2) NOT NULL,
+  `health_safety` decimal(4,2) NOT NULL,
+  `theory_use` decimal(4,2) NOT NULL,
+  `report_presentation` decimal(4,2) NOT NULL,
+  `language_clarity` decimal(4,2) NOT NULL,
+  `lifelong_learning` decimal(4,2) NOT NULL,
+  `project_management` decimal(4,2) NOT NULL,
+  `time_management` decimal(4,2) NOT NULL,
+  `final_score` decimal(5,2) NOT NULL,
+  `comments` text
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
+--
+-- Dumping data for table `assessments`
+--
+
 INSERT INTO `assessments` (`assessment_id`, `internship_id`, `undertaking_tasks`, `health_safety`, `theory_use`, `report_presentation`, `language_clarity`, `lifelong_learning`, `project_management`, `time_management`, `final_score`, `comments`) VALUES
-(6,  1, 85.50, 88.00, 82.75, 86.25, 84.00, 87.50, 83.00, 89.00, 85.50, 'The student demonstrated strong professional competence throughout the internship period. Responsibilities were handled efficiently with clear understanding of theoretical knowledge and practical application. Communication skills were effective, and time management was consistent. The student showed initiative, adaptability, and willingness to learn, contributing positively to the organization and overall project outcomes.'),
-(7,  2, 78.00, 80.50, 76.25, 82.00, 79.50, 81.00, 77.75, 83.00, 79.75, 'The student performed duties satisfactorily and maintained professional standards during the internship. Assigned tasks were completed responsibly with adequate understanding of workplace expectations. Communication and presentation skills were clear and structured. The student demonstrated steady progress, reliability, and a positive attitude toward continuous improvement and collaboration with team members.'),
-(8,  3, 90.00, 92.50, 88.75, 91.00, 89.50, 93.00, 87.50, 90.25, 90.81, 'An excellent performance was observed throughout the internship duration. The student consistently applied theoretical knowledge effectively in practical situations and maintained high standards in communication and reporting. Strong analytical skills, leadership potential, and efficient time management were evident. The student contributed meaningfully to projects and exceeded expectations in professional conduct.'),
-(9,  4, 74.50, 76.00, 72.25, 78.00, 75.00, 79.50, 73.75, 77.00, 75.00, 'The student showed satisfactory competency in fulfilling assigned responsibilities and maintained appropriate workplace behavior. Tasks were completed with reasonable understanding and attention to detail. Communication skills were clear, and collaboration with colleagues was positive. Continued development in analytical depth and independent problem solving is encouraged for future professional growth.'),
-(10, 5, 88.00, 85.75, 84.50, 89.25, 87.00, 90.00, 86.25, 88.50, 87.91, 'The student demonstrated high commitment and strong capability in executing internship responsibilities. Work quality was consistent, with effective application of theoretical knowledge to real-world scenarios. Communication, presentation, and organizational skills were well developed. The student exhibited professionalism, initiative, and a proactive approach toward learning and continuous improvement.');
+(6, 1, 5.00, 5.00, 5.00, 5.00, 5.00, 5.00, 5.00, 5.00, 40.00, '55'),
+(7, 2, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 8.00, '1'),
+(8, 3, 90.00, 92.50, 88.75, 91.00, 89.50, 93.00, 87.50, 90.25, 90.81, 'An excellent performance was observed throughout the internship duration. The student consistently applied theoretical knowledge effectively in practical situations and maintained high standards in communication and reporting. Strong analytical skills, leadership potential, and efficient time management were evident. The student contributed meaningfully to projects and exceeded expectations in professional conduct.'),
+(9, 4, 74.50, 76.00, 72.25, 78.00, 75.00, 79.50, 73.75, 77.00, 75.00, 'The student showed satisfactory competency in fulfilling assigned responsibilities and maintained appropriate workplace behavior. Tasks were completed with reasonable understanding and attention to detail. Communication skills were clear, and collaboration with colleagues was positive. Continued development in analytical depth and independent problem solving is encouraged for future professional growth.'),
+(10, 5, 88.00, 85.75, 84.50, 89.25, 87.00, 90.00, 86.25, 88.50, 87.91, 'The student demonstrated high commitment and strong capability in executing internship responsibilities. Work quality was consistent, with effective application of theoretical knowledge to real-world scenarios. Communication, presentation, and organizational skills were well developed. The student exhibited professionalism, initiative, and a proactive approach toward learning and continuous improvement.'),
+(11, 19, 2.00, 2.00, 2.00, 2.00, 2.00, 2.00, 2.00, 2.00, 16.00, '2'),
+(12, 6, 8.00, 8.00, 8.00, 13.00, 8.00, 13.00, 13.00, 13.00, 84.00, 'try'),
+(13, 7, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 'Barely come to class, 0 effort for school, not good at clash'),
+(14, 8, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 8.00, '1\r\n'),
+(15, 9, 3.00, 3.00, 3.00, 3.00, 3.00, 3.00, 3.00, 3.00, 24.00, '3'),
+(16, 10, 4.00, 4.00, 4.00, 4.00, 4.00, 4.00, 4.00, 4.00, 32.00, '4\r\n'),
+(17, 11, 6.00, 6.00, 6.00, 6.00, 6.00, 6.00, 6.00, 6.00, 48.00, '6\r\n'),
+(18, 12, 7.00, 7.00, 7.00, 7.00, 7.00, 7.00, 7.00, 7.00, 56.00, '7\r\n'),
+(19, 13, 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 72.00, '9'),
+(20, 14, 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 72.00, '9\r\n9\r\n9\r\n9\r\n9\r\n9');
 
--- ========================================================
--- AUTO_INCREMENT resets
--- ========================================================
+-- --------------------------------------------------------
 
-ALTER TABLE `assessments`  MODIFY `assessment_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=11;
-ALTER TABLE `internships`  MODIFY `internship_id`  int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=51;
+--
+-- Table structure for table `assessor_profiles`
+--
 
-ALTER TABLE `users`        MODIFY `id`             int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
+CREATE TABLE `assessor_profiles` (
+  `assessor_id` varchar(20) NOT NULL,
+  `department` varchar(150) NOT NULL,
+  `academic_title` varchar(50) DEFAULT NULL,
+  `office_location` varchar(100) DEFAULT NULL,
+  `office_phone` varchar(30) DEFAULT NULL,
+  `specialisation` varchar(255) DEFAULT NULL,
+  `max_students` int(11) NOT NULL DEFAULT '10',
+  `available` tinyint(1) NOT NULL DEFAULT '1',
+  `import_from_csv` tinyint(1) NOT NULL DEFAULT '0',
+  `import_file_name` varchar(255) DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
+--
+-- Dumping data for table `assessor_profiles`
+--
+
+INSERT INTO `assessor_profiles` (`assessor_id`, `department`, `academic_title`, `office_location`, `office_phone`, `specialisation`, `max_students`, `available`, `import_from_csv`, `import_file_name`) VALUES
+('A001', 'School of Computer Science', 'Dr', 'Block A, Room 101', '+60 3-8924 8101', 'Data Science, Machine Learning', 10, 1, 0, NULL),
+('A002', 'School of Computer Science', 'Ms', 'Block A, Room 102', '+60 3-8924 8102', 'Software Engineering, Web Development', 10, 1, 0, NULL),
+('A003', 'School of Mathematical Sciences', 'Ms', 'Block B, Room 203', '+60 3-8924 8203', 'Applied Mathematics, Statistics', 10, 1, 0, NULL),
+('B001', 'School of Computer Science', 'Dr', 'Block A Room 202', '+60 3-8924 8122', 'Data Science, Machine Learning', 10, 1, 1, 'try1_assessor'),
+('B002', 'School of Computer Science', 'Ms', 'Block A Room 303', '+60 3-8924 8126', 'Software Engineering, Web Development', 10, 1, 1, 'try1_assessor'),
+('B003', 'School of Mathematical Sciences', 'Prof', 'Boomshake 404', '+60 3-8924 8299', 'Applied Mathematics, Statistics', 8, 0, 1, 'try1_assessor');
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `internships`
+--
+
+CREATE TABLE `internships` (
+  `internship_id` int(11) NOT NULL,
+  `student_id` varchar(20) NOT NULL,
+  `assessor_id` varchar(20) NOT NULL,
+  `company_name` varchar(150) DEFAULT NULL,
+  `start_date` date DEFAULT NULL,
+  `end_date` date DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+--
+-- Dumping data for table `internships`
+--
+
+INSERT INTO `internships` (`internship_id`, `student_id`, `assessor_id`, `company_name`, `start_date`, `end_date`) VALUES
+(1, '20676720', 'A001', 'Apple', '2026-01-01', '2026-04-01'),
+(2, '20679455', 'A001', 'Microsoft', '2026-01-15', '2026-03-15'),
+(3, '20690412', 'A001', 'Google', '2026-02-01', '2026-06-01'),
+(4, '20690663', 'A001', 'Amazon', '2026-02-15', '2026-05-15'),
+(5, '20701943', 'A001', 'Coca-Cola', '2026-03-01', '2026-07-01'),
+(6, '20703441', 'A001', 'Nike', '2026-03-10', '2026-06-10'),
+(7, '20705227', 'A001', 'Samsung', '2026-04-01', '2026-07-01'),
+(8, '20705238', 'A001', 'Toyota', '2026-04-15', '2026-08-15'),
+(9, '20705302', 'A001', 'McDonald\'s', '2026-05-01', '2026-08-01'),
+(10, '20705375', 'A001', 'Tesla', '2026-05-10', '2026-09-10'),
+(11, '20708827', 'A001', 'Apple', '2026-06-01', '2026-09-01'),
+(12, '20710895', 'A001', 'Microsoft', '2026-06-15', '2026-10-15'),
+(13, '20711344', 'A001', 'Google', '2026-07-01', '2026-10-01'),
+(14, '20711677', 'A001', 'Amazon', '2026-07-10', '2026-09-10'),
+(15, '20712542', 'A001', 'Coca-Cola', '2026-08-01', '2026-11-01'),
+(16, '20713963', 'A001', 'Nike', '2026-08-15', '2026-12-15'),
+(17, '20714943', 'A001', 'Samsung', '2026-09-01', '2026-12-01'),
+(18, '20715075', 'A001', 'Toyota', '2026-09-10', '2026-12-10'),
+(19, '20715200', 'A001', 'Tesla', '2026-10-01', '2026-12-31'),
+(20, '20715271', 'A001', 'Apple', '2026-01-05', '2026-04-05'),
+(21, '20716103', 'A002', 'Microsoft', '2026-01-10', '2026-05-10'),
+(22, '20717402', 'A002', 'Google', '2026-02-01', '2026-06-01'),
+(23, '20749006', 'A002', 'Amazon', '2026-02-15', '2026-05-15'),
+(24, '20780335', 'A002', 'Coca-Cola', '2026-03-01', '2026-07-01'),
+(25, '20782788', 'A002', 'Nike', '2026-03-15', '2026-06-15'),
+(26, '20791953', 'A002', 'Samsung', '2026-04-01', '2026-08-01'),
+(27, '20792131', 'A002', 'Toyota', '2026-04-15', '2026-07-15'),
+(28, '20792685', 'A002', 'Tesla', '2026-05-01', '2026-09-01'),
+(29, '20793088', 'A002', 'Apple', '2026-05-10', '2026-08-10'),
+(30, '20795326', 'A002', 'Microsoft', '2026-06-01', '2026-09-01'),
+(31, '20796507', 'A002', 'Google', '2026-06-15', '2026-10-15'),
+(32, '20797433', 'A002', 'Amazon', '2026-07-01', '2026-11-01'),
+(33, '20797574', 'A002', 'Coca-Cola', '2026-07-10', '2026-10-10'),
+(34, '20799618', 'A002', 'Nike', '2026-08-01', '2026-12-01'),
+(35, '20800646', 'A002', 'Samsung', '2026-08-15', '2026-11-15'),
+(36, '20801522', 'A002', 'Toyota', '2026-09-01', '2026-12-01'),
+(37, '20803979', 'A002', 'Tesla', '2026-09-10', '2026-12-10'),
+(38, '20806299', 'A002', 'Apple', '2026-10-01', '2026-12-31'),
+(39, '20806313', 'A002', 'Microsoft', '2026-01-20', '2026-04-20'),
+(40, '20806377', 'A002', 'Google', '2026-02-10', '2026-06-10'),
+(41, '20806629', 'A003', 'Amazon', '2026-03-01', '2026-06-01'),
+(42, '20806655', 'A003', 'Coca-Cola', '2026-03-15', '2026-07-15'),
+(43, '20807491', 'A003', 'Nike', '2026-04-01', '2026-08-01'),
+(44, '20809697', 'A003', 'Samsung', '2026-04-15', '2026-07-15'),
+(45, '20809748', 'A003', 'Toyota', '2026-05-01', '2026-09-01'),
+(46, '20809859', 'A003', 'Tesla', '2026-05-15', '2026-08-15'),
+(47, '20811743', 'A003', 'Apple', '2026-06-01', '2026-10-01'),
+(48, '20811803', 'A003', 'Microsoft', '2026-06-15', '2026-09-15'),
+(49, '20812516', 'A003', 'Google', '2026-07-01', '2026-11-01'),
+(50, '20814150', 'A003', 'Amazon', '2026-07-10', '2026-10-10');
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `programmes`
+--
+
+CREATE TABLE `programmes` (
+  `programme_id` varchar(10) NOT NULL,
+  `programme_name` varchar(100) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+--
+-- Dumping data for table `programmes`
+--
+
+INSERT INTO `programmes` (`programme_id`, `programme_name`) VALUES
+('BA1001', 'Education (TESOL)'),
+('BA1002', 'English Language and Literature'),
+('BA1003', 'English with Creative Writing'),
+('BA1004', 'International Communication Studies'),
+('BA1005', 'International Communications Studies with English Language and Literature'),
+('BA1006', 'International Communications Studies with Film and Television Studies'),
+('BA1007', 'International Communications Studies with Performing Arts'),
+('BA1008', 'International Relations'),
+('BA1009', 'International Relations with French'),
+('BA1010', 'International Relations with Spanish'),
+('BEd1001', 'TESOL'),
+('BPharm1001', 'Pharmacy'),
+('BSc1001', 'Business Economics and Finance'),
+('BSc1002', 'Finance, Accounting and Management'),
+('BSc1003', 'Finance, Management and Business Analytics'),
+('BSc1004', 'International Business Management'),
+('BSc1005', 'Economics'),
+('BSc1006', 'Economics and International Economics'),
+('BSc1007', 'Biotechnology'),
+('BSc1008', 'Environmental Science'),
+('BSc1009', 'Nutrition'),
+('BSc1010', 'Computer Science'),
+('BSc1011', 'Computer Science with Artificial Intelligence'),
+('BSc1012', 'Mathematics and Data Science'),
+('BSc1013', 'Biomedical Science'),
+('BSc1014', 'Pharmaceutical and Health Sciences'),
+('BSc1015', 'Applied Psychology and Management'),
+('BSc1016', 'Psychology'),
+('BSc1017', 'Psychology and Cognitive Neuroscience'),
+('MEng1001', 'Chemical Engineering'),
+('MEng1002', 'Chemical Engineering with Environmental Engineering'),
+('MEng1003', 'Civil Engineering'),
+('MEng1004', 'Electrical and Electronic Engineering'),
+('MEng1005', 'Mechatronic Engineering'),
+('MEng1006', 'Mechanical Engineering'),
+('MPharm1001', 'Pharmacy');
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `students`
+--
+
+CREATE TABLE `students` (
+  `student_id` varchar(20) NOT NULL,
+  `email` varchar(100) NOT NULL,
+  `student_name` varchar(100) NOT NULL,
+  `programme_id` varchar(10) NOT NULL,
+  `current_year` int(11) NOT NULL,
+  `import_from_csv` tinyint(1) NOT NULL DEFAULT '0',
+  `import_file_name` varchar(255) DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+--
+-- Dumping data for table `students`
+--
+
+INSERT INTO `students` (`student_id`, `email`, `student_name`, `programme_id`, `current_year`, `import_from_csv`, `import_file_name`) VALUES
+('10101010', 'aaa111@nottingham.edu.my', 'Darren Koh', 'BSc1011', 1, 1, 'try1_import'),
+('10101011', 'aaa222@nottingham.edu.my', 'Willis Tan', 'BSc1012', 2, 1, 'try1_import'),
+('10101100', 'aaa333@nottingham.edu.my', 'Bhub Bouldering', 'BSc1013', 3, 1, 'try1_import'),
+('10101101', 'aaa444@nottingham.edu.my', 'Push up', 'BSc1014', 4, 1, 'try1_import'),
+('10101110', 'aaa555@nottingham.edu.my', 'Donald Trump', 'BSc1015', 5, 1, 'try1_import'),
+('20609637', 'hfysg5@nottingham.edu.my', 'Siyu', 'BSc1011', 3, 0, NULL),
+('20675394', 'hfykm5@nottingham.edu.my', 'Kamila', 'BSc1011', 2, 0, NULL),
+('20676720', 'hfyjl36@nottingham.edu.my', 'Jialue Liao', 'BSc1012', 2, 0, NULL),
+('20679455', 'hfyma18@nottingham.edu.my', 'Mohamed Hany Mohamed Abdelaziz Abdelmaksoud', 'BSc1014', 3, 0, NULL),
+('20683692', 'hfyym6@nottingham.edu.my', 'Youssef Walid Eid Abdelrahim', 'BSc1011', 3, 0, NULL),
+('20690412', 'efyma48@nottingham.edu.my', 'Mariah Azmir Faizal', 'BSc1008', 2, 0, NULL),
+('20690663', 'hfyec6@nottingham.edu.my', 'Cheong Ethan', 'BSc1007', 2, 0, NULL),
+('20700617', 'hfyzg1@nottingham.edu.my', 'Zhe', 'BSc1011', 3, 0, NULL),
+('20701943', 'hfyjy12@nottingham.edu.my', 'Jun Zhe Yeong', 'BSc1012', 2, 0, NULL),
+('20703441', 'hfyjs12@nottingham.edu.my', 'Jia En Sai', 'BSc1017', 3, 0, NULL),
+('20705227', 'hfyrg3@nottingham.edu.my', 'Ryan Mustapha Ghulam Mustapha', 'BSc1012', 1, 0, NULL),
+('20705238', 'hfyvt2@nottingham.edu.my', 'Valiant Zi Pin Tai', 'BSc1013', 2, 0, NULL),
+('20705302', 'hfyhs5@nottingham.edu.my', 'Hin Joong Soo', 'BSc1015', 1, 0, NULL),
+('20705375', 'efyhh14@nottingham.edu.my', 'Husam Feras Hosam Boshnaq', 'BSc1014', 1, 0, NULL),
+('20706107', 'hfysy8@nottingham.edu.my', 'Shunxi', 'BSc1011', 3, 0, NULL),
+('20708501', 'hfyyo2@nottingham.edu.my', 'You Sheng, Ciaran', 'BSc1011', 3, 0, NULL),
+('20708827', 'hfyrl4@nottingham.edu.my', 'Rachel Huey Yen Lee', 'BSc1010', 3, 0, NULL),
+('20709091', 'efyyn8@nottingham.edu.my', 'Yun Xin', 'BSc1011', 1, 0, NULL),
+('20709815', 'efylq1@nottingham.edu.my', 'Lang', 'BSc1011', 2, 0, NULL),
+('20709820', 'hfyjs13@nottingham.edu.my', 'Junta', 'BSc1011', 4, 0, NULL),
+('20710895', 'hfyjt17@nottingham.edu.my', 'Jian Yun Tan', 'BSc1016', 2, 0, NULL),
+('20711344', 'hfyaw3@nottingham.edu.my', 'Aiko Yi Rou Wong', 'BSc1015', 1, 0, NULL),
+('20711677', 'hfywh4@nottingham.edu.my', 'Wei Feng Hue', 'BSc1011', 2, 0, NULL),
+('20712533', 'hfyyl16@nottingham.edu.my', 'Yoonjae', 'BSc1011', 4, 0, NULL),
+('20712542', 'efysf1@nottingham.edu.my', 'Samia Farzana', 'BSc1013', 3, 0, NULL),
+('20713102', 'hfyjj4@nottingham.edu.my', 'Jun Jiet', 'BSc1011', 2, 0, NULL),
+('20713226', 'hfyll10@nottingham.edu.my', 'Li You', 'BSc1011', 3, 0, NULL),
+('20713495', 'hfyls4@nottingham.edu.my', 'Lei', 'BSc1011', 3, 0, NULL),
+('20713862', 'hfyzw6@nottingham.edu.my', 'Zikai', 'BSc1011', 3, 0, NULL),
+('20713959', 'hfymm21@nottingham.edu.my', 'Meenakshi', 'BSc1011', 1, 0, NULL),
+('20713963', 'hfysk9@nottingham.edu.my', 'Seann Ryu Hearn Kwan', 'BSc1016', 1, 0, NULL),
+('20714943', 'hfylf1@nottingham.edu.my', 'Linjie Fu', 'BSc1011', 1, 0, NULL),
+('20715075', 'efyjt32@nottingham.edu.my', 'Jiexun Tang', 'BSc1009', 3, 0, NULL),
+('20715078', 'hfymm22@nottingham.edu.my', 'Muhammad Faysal', 'BSc1011', 1, 0, NULL),
+('20715200', 'hfyvl4@nottingham.edu.my', 'Venessa Li Ting Looi', 'BSc1007', 3, 0, NULL),
+('20715271', 'hfytx1@nottingham.edu.my', 'Xen Xuen Tiew', 'BSc1011', 2, 0, NULL),
+('20715364', 'hfywl12@nottingham.edu.my', 'Wing Yan', 'BSc1011', 4, 0, NULL),
+('20716103', 'hfyzl16@nottingham.edu.my', 'Zirui Liu', 'BSc1017', 1, 0, NULL),
+('20716333', 'hfygy1@nottingham.edu.my', 'Grace Shuang', 'BSc1011', 2, 0, NULL),
+('20717402', 'hfyhr3@nottingham.edu.my', 'Harshicka Rajalingam', 'BSc1010', 1, 0, NULL),
+('20717493', 'hfykc15@nottingham.edu.my', 'Kang Wei', 'BSc1011', 3, 0, NULL),
+('20718823', 'hcymw2@nottingham.edu.my', 'Menghuan', 'BSc1011', 4, 0, NULL),
+('20722321', 'hfyck5@nottingham.edu.my', 'Clarissa Jia Yi Kiew', 'BSc1011', 3, 0, NULL),
+('20723833', 'hfyiy1@nottingham.edu.my', 'Ian Yu Sheng', 'BSc1011', 4, 0, NULL),
+('20723858', 'hfykk7@nottingham.edu.my', 'Kiara Leshan', 'BSc1011', 4, 0, NULL),
+('20749006', 'hcycz1@nottingham.edu.my', 'Chenhaoxi Zhou', 'MEng1005', 2, 0, NULL),
+('20780335', 'hcyfd1@nottingham.edu.my', 'Fathima Sakinah Dil Fairaz', 'BSc1017', 2, 0, NULL),
+('20782788', 'hcyrd2@nottingham.edu.my', 'Ruining Ding', 'BSc1009', 3, 0, NULL),
+('20791953', 'hcytc2@nottingham.edu.my', 'Tianli Chen', 'BSc1007', 2, 0, NULL),
+('20791965', 'hcycz2@nottingham.edu.my', 'Chaoyuan', 'BSc1011', 2, 0, NULL),
+('20792131', 'hcyhz1@nottingham.edu.my', 'Hengyi Zhao', 'BSc1016', 1, 0, NULL),
+('20792685', 'hcyml3@nottingham.edu.my', 'Mingcai Ling', 'BSc1009', 2, 0, NULL),
+('20793088', 'hcycd1@nottingham.edu.my', 'Changhui Deng', 'BSc1007', 1, 0, NULL),
+('20793790', 'hcywh5@nottingham.edu.my', 'Wu Han', 'BSc1011', 4, 0, NULL),
+('20793978', 'hcytl3@nottingham.edu.my', 'Terence Kian Seng', 'BSc1011', 2, 0, NULL),
+('20794457', 'hcyai1@nottingham.edu.my', 'Ali Ibrahim Ibrahim Mohamed', 'BSc1011', 2, 0, NULL),
+('20795326', 'hcyjw3@nottingham.edu.my', 'Jinbo Wang', 'MEng1002', 3, 0, NULL),
+('20796056', 'hcyml4@nottingham.edu.my', 'Mingxu', 'BSc1011', 3, 0, NULL),
+('20796507', 'hcyyx2@nottingham.edu.my', 'Yifei Xie', 'MEng1004', 1, 0, NULL),
+('20797433', 'hcykz2@nottingham.edu.my', 'Kaining Zuo', 'BSc1014', 1, 0, NULL),
+('20797468', 'hcygl2@nottingham.edu.my', 'Guangbing', 'BSc1011', 4, 0, NULL),
+('20797569', 'hcylc3@nottingham.edu.my', 'Lang', 'BSc1011', 2, 0, NULL),
+('20797574', 'hcyxz2@nottingham.edu.my', 'Xinyi Zhong', 'BSc1015', 1, 0, NULL),
+('20799262', 'hcynz1@nottingham.edu.my', 'Nanxi', 'BSc1011', 3, 0, NULL),
+('20799618', 'hcymq1@nottingham.edu.my', 'Muhammad Hamdaan Qureshi', 'BSc1008', 3, 0, NULL),
+('20800273', 'hcyjw4@nottingham.edu.my', 'Jun Bin', 'BSc1011', 3, 0, NULL),
+('20800646', 'hcysc4@nottingham.edu.my', 'Shiyu Cao', 'BSc1013', 3, 0, NULL),
+('20801522', 'edyhn2@nottingham.edu.my', 'Hao Yin Ng', 'BSc1007', 1, 0, NULL),
+('20801771', 'hcyha1@nottingham.edu.my', 'Huda', 'BSc1011', 3, 0, NULL),
+('20802060', 'hcyat2@nottingham.edu.my', 'Atsuhiro', 'BSc1011', 3, 0, NULL),
+('20803923', 'hcycl7@nottingham.edu.my', 'Chenyu', 'BSc1011', 1, 0, NULL),
+('20803979', 'hcyzt5@nottingham.edu.my', 'Zhiling Tang', 'BSc1008', 2, 0, NULL),
+('20804611', 'hcysw2@nottingham.edu.my', 'Sixuan', 'BSc1011', 1, 0, NULL),
+('20804966', 'hcysr4@nottingham.edu.my', 'Samay', 'BSc1011', 2, 0, NULL),
+('20805040', 'hcyaa11@nottingham.edu.my', 'Aazzu', 'BSc1011', 2, 0, NULL),
+('20805230', 'hcyyt3@nottingham.edu.my', 'Ying Qi', 'BSc1011', 2, 0, NULL),
+('20805281', 'hcycl8@nottingham.edu.my', 'Chen Yi', 'BSc1011', 2, 0, NULL),
+('20806299', 'hcydk2@nottingham.edu.my', 'Daniyal Khan', 'MEng1003', 3, 0, NULL),
+('20806311', 'hcyyz2@nottingham.edu.my', 'Yangting', 'BSc1011', 1, 0, NULL),
+('20806313', 'hcyyg3@nottingham.edu.my', 'Yutao Gao', 'BSc1008', 2, 0, NULL),
+('20806316', 'hcyhz3@nottingham.edu.my', 'Hanrui', 'BSc1011', 4, 0, NULL),
+('20806377', 'hcykm1@nottingham.edu.my', 'Khalid Yousef Mohamad Shaker', 'BSc1008', 2, 0, NULL),
+('20806478', 'hcyjy6@nottingham.edu.my', 'Jiachang', 'BSc1011', 1, 0, NULL),
+('20806629', 'hcyqy1@nottingham.edu.my', 'Qianqian Yang', 'MEng1001', 1, 0, NULL),
+('20806655', 'hcyjl11@nottingham.edu.my', 'Junhao Li', 'BSc1012', 2, 0, NULL),
+('20807243', 'hcyjm2@nottingham.edu.my', 'Jacques', 'BSc1011', 1, 0, NULL),
+('20807491', 'hcyhs4@nottingham.edu.my', 'Hong Bin Soon', 'BSc1016', 1, 0, NULL),
+('20807535', 'hcyre1@nottingham.edu.my', 'Richard', 'BSc1011', 2, 0, NULL),
+('20807958', 'hcyxl7@nottingham.edu.my', 'Xitai', 'BSc1011', 2, 0, NULL),
+('20808475', 'hcycy1@nottingham.edu.my', 'Canshuo', 'BSc1011', 2, 0, NULL),
+('20808713', 'hcylz1@nottingham.edu.my', 'Lei', 'BSc1011', 3, 0, NULL),
+('20808856', 'hcyms6@nottingham.edu.my', 'Muhammad Rafay', 'BSc1011', 4, 0, NULL),
+('20809697', 'hcyzz4@nottingham.edu.my', 'Zexi Zhang', 'MEng1006', 3, 0, NULL),
+('20809748', 'hcyzh1@nottingham.edu.my', 'Zhuohang He', 'BSc1010', 3, 0, NULL),
+('20809859', 'hcyka4@nottingham.edu.my', 'Khizer Asim', 'BSc1010', 2, 0, NULL),
+('20810450', 'hcyyh3@nottingham.edu.my', 'Yuqing', 'BSc1011', 1, 0, NULL),
+('20811743', 'hcyjc13@nottingham.edu.my', 'Jie Hui Chan', 'BSc1009', 2, 0, NULL),
+('20811803', 'hcysk3@nottingham.edu.my', 'Shi Qi Koh', 'BSc1016', 1, 0, NULL),
+('20812516', 'hcylp2@nottingham.edu.my', 'Lakshme Poo Balan', 'BSc1014', 3, 0, NULL),
+('20814150', 'hcyqm1@nottingham.edu.my', 'Qoid Rafif Mohd Fadly', 'BSc1015', 3, 0, NULL);
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `users`
+--
+
+CREATE TABLE `users` (
+  `id` int(11) NOT NULL,
+  `user_id` int(11) DEFAULT NULL,
+  `assessor_id` varchar(20) DEFAULT NULL,
+  `email` varchar(100) NOT NULL,
+  `password` varchar(255) NOT NULL,
+  `full_name` varchar(100) NOT NULL,
+  `role` enum('admin','assessor') NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+--
+-- Dumping data for table `users`
+--
+
+INSERT INTO `users` (`id`, `user_id`, `assessor_id`, `email`, `password`, `full_name`, `role`) VALUES
+(1, 1, NULL, 'hfywl11@nottingham.edu.my', '$2y$10$MIAQaDxzwEZHM6s62dOOAO6LqJIOfRqNjiJgDaTlAe1fsHK5qtFrO', 'Loo Weiqi', 'admin'),
+(2, 2, NULL, 'hfywl12@nottingham.edu.my', 'hfywl12@nottingham.edu.my', 'Lai Wing Yan', 'admin'),
+(3, 3, NULL, 'hcyjw4@nottingham.edu.my', '$2y$10$tDa7vLFv7Fp7Q9vGotkwIOibjDbl97r7/tEbj5w9FjEaFI2DXm9tW', 'Wong Jun Bin', 'admin'),
+(4, NULL, 'A001', 'ChyeCheah.Tan@nottingham.edu.my', '$2y$10$b50CAwOWO.J8EBn7Vv4SreO2p2fBATKdO04jybXz2UwABfRHZ/7.O', 'Dr Tan Chye Cheah', 'assessor'),
+(5, NULL, 'A002', 'hcxwm1@nottingham.edu.my', 'hcxwm1@nottingham.edu.my', 'Ms Kelly Tan Kai Ling', 'assessor'),
+(6, NULL, 'A003', 'hcymt2@nottingham.edu.my', 'hcymt2@nottingham.edu.my', 'Ms Chinthanika Nelummali Jayani Iddamaloda', 'assessor'),
+(11, NULL, 'B001', 'john.tan@example.com', '$2y$10$I4o4ZsET2rl7C/8tEnKBQOb2fkgNF5EsRe3oJtYdUSv3hFWVFfR0m', 'Dr John Tan', 'assessor'),
+(12, NULL, 'B002', 'alicia.wong@example.com', '$2y$10$95qWlmZSfB5L4QH7UbrIJe.jX2n/nMhIXXbIXzwJk9KFgIfNjagQ2', 'Ms Alicia Wong', 'assessor'),
+(13, NULL, 'B003', 'lim.weijian@example.com', '$2y$10$wDuyXzQrLPMySQVtYyg9xeBhvRjv7OPfB0a5tIqhumUXSZhOrehkW', 'Prof Lim Wei Jian', 'assessor');
+
+--
+-- Indexes for dumped tables
+--
+
+--
+-- Indexes for table `assessments`
+--
+ALTER TABLE `assessments`
+  ADD PRIMARY KEY (`assessment_id`),
+  ADD UNIQUE KEY `internship_id` (`internship_id`);
+
+--
+-- Indexes for table `assessor_profiles`
+--
+ALTER TABLE `assessor_profiles`
+  ADD PRIMARY KEY (`assessor_id`);
+
+--
+-- Indexes for table `internships`
+--
+ALTER TABLE `internships`
+  ADD PRIMARY KEY (`internship_id`),
+  ADD KEY `student_id` (`student_id`),
+  ADD KEY `assessor_id` (`assessor_id`);
+
+--
+-- Indexes for table `programmes`
+--
+ALTER TABLE `programmes`
+  ADD PRIMARY KEY (`programme_id`);
+
+--
+-- Indexes for table `students`
+--
+ALTER TABLE `students`
+  ADD PRIMARY KEY (`student_id`),
+  ADD UNIQUE KEY `email` (`email`),
+  ADD KEY `programme_id` (`programme_id`);
+
+--
+-- Indexes for table `users`
+--
+ALTER TABLE `users`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `email` (`email`),
+  ADD UNIQUE KEY `user_id` (`user_id`),
+  ADD UNIQUE KEY `assessor_id` (`assessor_id`);
+
+--
+-- AUTO_INCREMENT for dumped tables
+--
+
+--
+-- AUTO_INCREMENT for table `assessments`
+--
+ALTER TABLE `assessments`
+  MODIFY `assessment_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=21;
+
+--
+-- AUTO_INCREMENT for table `internships`
+--
+ALTER TABLE `internships`
+  MODIFY `internship_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=54;
+
+--
+-- AUTO_INCREMENT for table `users`
+--
+ALTER TABLE `users`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=15;
+
+--
+-- Constraints for dumped tables
+--
+
+--
+-- Constraints for table `assessments`
+--
+ALTER TABLE `assessments`
+  ADD CONSTRAINT `assessments_ibfk_1` FOREIGN KEY (`internship_id`) REFERENCES `internships` (`internship_id`) ON DELETE CASCADE;
+
+--
+-- Constraints for table `assessor_profiles`
+--
+ALTER TABLE `assessor_profiles`
+  ADD CONSTRAINT `assessor_profiles_ibfk_1` FOREIGN KEY (`assessor_id`) REFERENCES `users` (`assessor_id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+--
+-- Constraints for table `internships`
+--
+ALTER TABLE `internships`
+  ADD CONSTRAINT `internships_ibfk_1` FOREIGN KEY (`student_id`) REFERENCES `students` (`student_id`),
+  ADD CONSTRAINT `internships_ibfk_2` FOREIGN KEY (`assessor_id`) REFERENCES `users` (`assessor_id`) ON UPDATE CASCADE;
+
+--
+-- Constraints for table `students`
+--
+ALTER TABLE `students`
+  ADD CONSTRAINT `students_ibfk_1` FOREIGN KEY (`programme_id`) REFERENCES `programmes` (`programme_id`);
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
