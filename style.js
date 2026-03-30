@@ -48,7 +48,9 @@ document.addEventListener('DOMContentLoaded', function() {
     // Filter inputs
     const filterStudentIdInput = document.querySelector('#filter-student-id');
     const filterStudentNameInput = document.querySelector('#filter-student-name');
-    const filterCompanyInput = document.querySelector('#filter-company');
+    const filterImportFromSelect = document.querySelector('#filter-import-from');
+    const csvFileSelectField = document.querySelector('#csv-file-select-field');
+    const filterCsvFileSelect = document.querySelector('#filter-csv-file');
     const filterStatusSelect = document.querySelector('#filter-status');
     const filterApplyBtn = document.querySelector('#filter-apply-btn');
     const filterResetBtn = document.querySelector('#filter-reset-btn');
@@ -67,7 +69,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const applyFilters = function() {
         const studentIdQuery = filterStudentIdInput ? filterStudentIdInput.value.trim().toLowerCase() : '';
         const studentNameQuery = filterStudentNameInput ? filterStudentNameInput.value.trim().toLowerCase() : '';
-        const companyQuery = filterCompanyInput ? filterCompanyInput.value.trim().toLowerCase() : '';
+        const importFromValue = filterImportFromSelect ? filterImportFromSelect.value : 'all';
+        const csvFileValue = filterCsvFileSelect ? filterCsvFileSelect.value : 'all';
         const statusValue = filterStatusSelect ? filterStatusSelect.value : 'all';
         
         // Get selected matching mode (default: startsWith)
@@ -87,7 +90,8 @@ document.addEventListener('DOMContentLoaded', function() {
         tbody.querySelectorAll('tr').forEach(row => {
             const idText = row.querySelector('.id-col')?.textContent.trim().toLowerCase() || '';
             const nameText = row.querySelector('.name-col')?.textContent.trim().toLowerCase() || '';
-            const companyText = row.querySelector('.company-col')?.textContent.trim().toLowerCase() || '';
+            const importType = (row.dataset.importType || '').toLowerCase();
+            const importSource = (row.dataset.importSource || '').toLowerCase();
             const statusFromRow = (row.dataset.status || '').toLowerCase();
             const statusCell = row.querySelector('.status-col');
             const statusFromCell = statusCell
@@ -98,23 +102,43 @@ document.addEventListener('DOMContentLoaded', function() {
 
             const idMatch = matches(idText, studentIdQuery);
             const nameMatch = matches(nameText, studentNameQuery);
-            const companyMatch = matches(companyText, companyQuery);
+
+            let importMatch = true;
+            if (importFromValue === 'manual') {
+                importMatch = importType === 'manual';
+            } else if (importFromValue === 'csv') {
+                importMatch = importType === 'csv';
+                if (importMatch && csvFileValue !== 'all') {
+                    importMatch = importSource === csvFileValue.toLowerCase();
+                }
+            }
 
             let statusMatch = true;
             if (statusValue === 'graded') statusMatch = isGraded;
             else if (statusValue === 'ungraded') statusMatch = !isGraded;
 
-            row.style.display = idMatch && nameMatch && companyMatch && statusMatch ? '' : 'none';
+            row.style.display = idMatch && nameMatch && importMatch && statusMatch ? '' : 'none';
         });
 
         restripe();
     };
 
+    const toggleCsvFileSelectField = function() {
+        if (!filterImportFromSelect || !csvFileSelectField) {
+            return;
+        }
+
+        const showCsvField = filterImportFromSelect.value === 'csv';
+        csvFileSelectField.hidden = !showCsvField;
+    };
+
     const resetFilters = function() {
         if (filterStudentIdInput) filterStudentIdInput.value = '';
         if (filterStudentNameInput) filterStudentNameInput.value = '';
-        if (filterCompanyInput) filterCompanyInput.value = '';
+        if (filterImportFromSelect) filterImportFromSelect.value = 'all';
+        if (filterCsvFileSelect) filterCsvFileSelect.value = 'all';
         if (filterStatusSelect) filterStatusSelect.value = 'all';
+        toggleCsvFileSelectField();
         applyFilters();
     };
 
@@ -127,11 +151,22 @@ document.addEventListener('DOMContentLoaded', function() {
         radio.addEventListener('change', applyFilters);
     });
 
-    [filterStudentIdInput, filterStudentNameInput, filterCompanyInput].forEach(input => {
+    [filterStudentIdInput, filterStudentNameInput].forEach(input => {
         if (input) input.addEventListener('keydown', e => {
             if (e.key === 'Enter') applyFilters();
         });
     });
+
+    if (filterImportFromSelect) {
+        filterImportFromSelect.addEventListener('change', function() {
+            toggleCsvFileSelectField();
+            applyFilters();
+        });
+    }
+
+    if (filterCsvFileSelect) {
+        filterCsvFileSelect.addEventListener('change', applyFilters);
+    }
 
     if (filterStatusSelect) filterStatusSelect.addEventListener('change', applyFilters);
 
@@ -235,6 +270,8 @@ document.addEventListener('DOMContentLoaded', function() {
             sortCompanySequence(nextUnassignedFirst);
         });
     }
+
+    toggleCsvFileSelectField();
 
     // Initial restripe
     restripe();
