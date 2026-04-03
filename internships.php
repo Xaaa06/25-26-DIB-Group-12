@@ -4,179 +4,42 @@ include 'config.php';
 
 $message = "";
 
-// Logic to Assign selected internships
-if (isset($_POST['assign_selected_internships'])) {
-    $assessor_id = trim((string)($_POST['assessor_id'] ?? ''));
-    $selected_students = $_POST['selected_students'] ?? [];
-    $company_rows = $_POST['company_name'] ?? [];
-    $start_rows = $_POST['start_date'] ?? [];
-    $end_rows = $_POST['end_date'] ?? [];
+// Logic to Assign Internship
+if (isset($_POST['assign_internship'])) {
+    $sid     = mysqli_real_escape_string($conn, $_POST['student_id']);
+    $aid     = mysqli_real_escape_string($conn, $_POST['assessor_id']);
+    $company = mysqli_real_escape_string($conn, $_POST['company_name']);
+    $start   = mysqli_real_escape_string($conn, $_POST['start_date']);
+    $end     = mysqli_real_escape_string($conn, $_POST['end_date']);
 
-    if ($assessor_id === '') {
-        $message = "<div class='alert alert-danger'>Please select an assessor.</div>";
-    } elseif (!is_array($selected_students) || empty($selected_students)) {
-        $message = "<div class='alert alert-danger'>Please select at least one student to assign.</div>";
+    // Check if this student already has an internship assigned
+    $check = mysqli_query($conn, "SELECT * FROM internships WHERE student_id = '$sid'");
+    
+    if (mysqli_num_rows($check) > 0) {
+        $message = "<div class='alert alert-danger'>Error: This student is already assigned to an internship.</div>";
     } else {
-        $check_stmt = $conn->prepare("SELECT 1 FROM internships WHERE student_id = ? LIMIT 1");
-        $insert_stmt = $conn->prepare("INSERT INTO internships (student_id, assessor_id, company_name, start_date, end_date) VALUES (?, ?, ?, ?, ?)");
-
-        if (!$check_stmt || !$insert_stmt) {
-            $message = "<div class='alert alert-danger'>Database Error: Unable to prepare assignment statements.</div>";
+        // Updated to include start_date and end_date based on your SQL schema
+        $sql = "INSERT INTO internships (student_id, assessor_id, company_name, start_date, end_date) 
+                VALUES ('$sid', '$aid', '$company', '$start', '$end')";
+        
+        if (mysqli_query($conn, $sql)) {
+            $message = "<div class='alert alert-success'>Internship successfully assigned!</div>";
         } else {
-            $inserted_count = 0;
-            $skipped_count = 0;
-
-            mysqli_begin_transaction($conn);
-            try {
-                foreach ($selected_students as $student_id_raw) {
-                    $student_id = trim((string)$student_id_raw);
-                    if ($student_id === '') {
-                        continue;
-                    }
-
-                    $company = trim((string)($company_rows[$student_id] ?? ''));
-                    $start_date = trim((string)($start_rows[$student_id] ?? ''));
-                    $end_date = trim((string)($end_rows[$student_id] ?? ''));
-
-                    if ($company === '' || $start_date === '' || $end_date === '') {
-                        throw new Exception("Please complete company, start date and end date for student {$student_id}.");
-                    }
-
-                    if ($start_date > $end_date) {
-                        throw new Exception("End date must be on or after start date for student {$student_id}.");
-                    }
-
-                    $check_stmt->bind_param('s', $student_id);
-                    $check_stmt->execute();
-                    $check_stmt->store_result();
-                    if ($check_stmt->num_rows > 0) {
-                        $skipped_count++;
-                        continue;
-                    }
-
-                    $insert_stmt->bind_param('sssss', $student_id, $assessor_id, $company, $start_date, $end_date);
-                    if (!$insert_stmt->execute()) {
-                        throw new Exception($insert_stmt->error);
-                    }
-
-                    $inserted_count++;
-                }
-
-                mysqli_commit($conn);
-                $message = "<div class='alert alert-success'>Assignment completed. Inserted: {$inserted_count}. Skipped existing: {$skipped_count}.</div>";
-            } catch (Exception $e) {
-                mysqli_rollback($conn);
-                $message = "<div class='alert alert-danger'>Assignment failed: " . htmlspecialchars($e->getMessage()) . "</div>";
-            }
-
-            $check_stmt->close();
-            $insert_stmt->close();
+            $message = "<div class='alert alert-danger'>Database Error: " . mysqli_error($conn) . "</div>";
         }
     }
 }
 
-// Logic to DELETE selected placements
-if (isset($_POST['delete_selected_placements'])) {
-    $selected_internships = $_POST['selected_internships'] ?? [];
-
-    if (!is_array($selected_internships) || empty($selected_internships)) {
-        $message = "<div class='alert alert-warning'>Please select at least one placement to delete.</div>";
-    } else {
-        $delete_stmt = $conn->prepare("DELETE FROM internships WHERE internship_id = ?");
-
-        if (!$delete_stmt) {
-            $message = "<div class='alert alert-danger'>Database Error: Unable to prepare bulk delete.</div>";
-        } else {
-            $deleted_count = 0;
-            mysqli_begin_transaction($conn);
-            try {
-                foreach ($selected_internships as $internship_id_raw) {
-                    $internship_id = trim((string)$internship_id_raw);
-                    if ($internship_id === '' || !ctype_digit($internship_id)) {
-                        continue;
-                    }
-
-                    $internship_id_int = (int)$internship_id;
-                    $delete_stmt->bind_param('i', $internship_id_int);
-                    if (!$delete_stmt->execute()) {
-                        throw new Exception($delete_stmt->error);
-                    }
-
-                    if ($delete_stmt->affected_rows > 0) {
-                        $deleted_count++;
-                    }
-                }
-
-                mysqli_commit($conn);
-                $message = "<div class='alert alert-success'>{$deleted_count} placement(s) deleted successfully.</div>";
-            } catch (Exception $e) {
-                mysqli_rollback($conn);
-                $message = "<div class='alert alert-danger'>Bulk delete failed: " . htmlspecialchars($e->getMessage()) . "</div>";
-            }
-
-            $delete_stmt->close();
-        }
+// Logic to DELETE Assignment
+if (isset($_GET['delete_id'])) {
+    $delete_id = mysqli_real_escape_string($conn, $_GET['delete_id']);
+    // Primary key is 'internship_id'
+    $sql = "DELETE FROM internships WHERE internship_id='$delete_id'";
+    if (mysqli_query($conn, $sql)) {
+        header("Location: manage_internship.php?msg=deleted");
+        exit();
     }
 }
-
-$unassigned_students = [];
-$unassigned_csv_sources_map = [];
-
-$unassigned_query = "SELECT s.student_id, s.student_name, s.import_from_csv, s.import_file_name
-                     FROM students s
-                     LEFT JOIN internships i ON s.student_id = i.student_id
-                     WHERE i.student_id IS NULL
-                     ORDER BY s.student_name ASC";
-$unassigned_result = mysqli_query($conn, $unassigned_query);
-
-if ($unassigned_result) {
-    while ($student = mysqli_fetch_assoc($unassigned_result)) {
-        $is_csv = isset($student['import_from_csv']) && (int)$student['import_from_csv'] === 1;
-        $source_name = trim((string)($student['import_file_name'] ?? ''));
-
-        $student['import_type'] = $is_csv ? 'csv' : 'manual';
-        $student['import_source'] = $is_csv ? ($source_name !== '' ? $source_name : 'csv_import') : 'manual';
-
-        if ($is_csv) {
-            $unassigned_csv_sources_map[$student['import_source']] = true;
-        }
-
-        $unassigned_students[] = $student;
-    }
-}
-
-$unassigned_csv_sources = array_keys($unassigned_csv_sources_map);
-sort($unassigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
-
-$assigned_placements = [];
-$assigned_csv_sources_map = [];
-
-$assigned_query = "SELECT i.internship_id, s.student_name, s.import_from_csv, s.import_file_name,
-                          u.full_name AS assessor_name, i.company_name, i.start_date, i.end_date
-                   FROM internships i
-                   JOIN students s ON i.student_id = s.student_id
-                   JOIN users u ON i.assessor_id = u.assessor_id
-                   ORDER BY s.student_name ASC, s.student_id ASC";
-$assigned_result = mysqli_query($conn, $assigned_query);
-
-if ($assigned_result) {
-    while ($placement = mysqli_fetch_assoc($assigned_result)) {
-        $is_csv = isset($placement['import_from_csv']) && (int)$placement['import_from_csv'] === 1;
-        $source_name = trim((string)($placement['import_file_name'] ?? ''));
-
-        $placement['import_type'] = $is_csv ? 'csv' : 'manual';
-        $placement['import_source'] = $is_csv ? ($source_name !== '' ? $source_name : 'csv_import') : 'manual';
-
-        if ($is_csv) {
-            $assigned_csv_sources_map[$placement['import_source']] = true;
-        }
-
-        $assigned_placements[] = $placement;
-    }
-}
-
-$assigned_csv_sources = array_keys($assigned_csv_sources_map);
-sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
 ?>
 
 <!DOCTYPE html>
@@ -186,1057 +49,108 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
     <title>Manage Internships - Admin</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
-    <style>
-        .internships-page-shell {
-            width: 100%;
-            display: flex;
-            justify-content: center;
-        }
-
-        .internships-page-container {
-            width: 80%;
-            max-width: 80%;
-        }
-
-        .internships-page-container .results-header-row {
-            width: 100%;
-            margin: 12px 0;
-        }
-
-        .selection-cell {
-            width: 56px;
-            text-align: center;
-        }
-
-        .selection-checkbox,
-        #select-all-unassigned,
-        #select-all-placements {
-            width: 20px;
-            height: 20px;
-            cursor: pointer;
-            accent-color: #0d6efd;
-            vertical-align: middle;
-        }
-
-        .selection-checkbox:focus,
-        #select-all-unassigned:focus,
-        #select-all-placements:focus {
-            outline: 2px solid #7db3ff;
-            outline-offset: 2px;
-        }
-
-        .manage-filter-panel {
-            width: 100%;
-            margin: 0 0 12px;
-        }
-
-        .manage-filter-grid {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 10px;
-        }
-
-        .manage-filter-field {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-        }
-
-        .manage-filter-field label {
-            font-size: 13px;
-            font-weight: 600;
-            color: #16335c;
-        }
-
-        .manage-filter-field input,
-        .manage-filter-field select {
-            border: 1px solid #b7c8e2;
-            border-radius: 6px;
-            padding: 7px 10px;
-            font-size: 14px;
-            background-color: #ffffff;
-        }
-
-        .manage-filter-actions {
-            margin-top: 12px;
-            display: flex;
-            justify-content: flex-end;
-            gap: 10px;
-        }
-
-        .manage-filter-btn {
-            border: 1px solid #004285;
-            background-color: #004285;
-            color: #ffffff;
-            padding: 7px 14px;
-            border-radius: 6px;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-        }
-
-        .manage-filter-btn.reset {
-            background-color: #ffffff;
-            color: #004285;
-        }
-
-        .manage-filter-btn:hover {
-            background-color: #0c5bad;
-            border-color: #0c5bad;
-            color: #ffffff;
-        }
-
-        .manage-filter-btn.reset:hover {
-            background-color: #eef4ff;
-            border-color: #0c5bad;
-            color: #004285;
-        }
-
-        .manage-bulk-delete-btn {
-            display: none;
-            border: 1px solid #0d6efd;
-            background-color: #0d6efd;
-            color: #ffffff;
-            padding: 8px 14px;
-            border-radius: 6px;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-        }
-
-        .manage-bulk-delete-btn:hover {
-            background-color: #0b5ed7;
-            border-color: #0b5ed7;
-        }
-
-        .section-fold-btn {
-            border: 1px solid #004285;
-            background-color: #ffffff;
-            color: #004285;
-            border-radius: 6px;
-            width: 36px;
-            height: 36px;
-            line-height: 1;
-            font-size: 18px;
-            font-weight: 700;
-            cursor: pointer;
-        }
-
-        .section-fold-btn:hover {
-            background-color: #eef4ff;
-            border-color: #0c5bad;
-            color: #0c5bad;
-        }
-
-        .column-visibility-btn {
-            margin-left: 6px;
-            color: #6d87aa;
-            background: transparent;
-            border: 0;
-            padding: 0;
-            font-size: 14px;
-            font-weight: 700;
-            cursor: pointer;
-            line-height: 1.1;
-            user-select: none;
-        }
-
-        .column-visibility-btn:hover {
-            color: #1b4f90;
-        }
-
-        .column-visibility-btn[aria-pressed='true'] {
-            color: #ffffff;
-            text-shadow: 0 0 8px rgba(255, 255, 255, 0.35);
-        }
-
-        .column-head {
-            white-space: nowrap;
-        }
-
-        .column-header-label {
-            vertical-align: middle;
-        }
-
-        #assign-unassigned-table.col-hidden-assign-student-id th.col-head-assign-student-id,
-        #assign-unassigned-table.col-hidden-assign-student-name th.col-head-assign-student-name,
-        #assign-unassigned-table.col-hidden-assign-company th.col-head-assign-company,
-        #assign-unassigned-table.col-hidden-assign-start-date th.col-head-assign-start-date,
-        #assign-unassigned-table.col-hidden-assign-end-date th.col-head-assign-end-date,
-        #assigned-placements-table.col-hidden-placement-student th.col-head-placement-student,
-        #assigned-placements-table.col-hidden-placement-assessor th.col-head-placement-assessor,
-        #assigned-placements-table.col-hidden-placement-company th.col-head-placement-company,
-        #assigned-placements-table.col-hidden-placement-duration th.col-head-placement-duration {
-            width: 34px;
-            min-width: 34px;
-            max-width: 34px;
-            padding-left: 4px;
-            padding-right: 4px;
-            text-align: center;
-        }
-
-        #assign-unassigned-table.col-hidden-assign-student-id th.col-head-assign-student-id .column-header-label,
-        #assign-unassigned-table.col-hidden-assign-student-name th.col-head-assign-student-name .column-header-label,
-        #assign-unassigned-table.col-hidden-assign-company th.col-head-assign-company .column-header-label,
-        #assign-unassigned-table.col-hidden-assign-start-date th.col-head-assign-start-date .column-header-label,
-        #assign-unassigned-table.col-hidden-assign-end-date th.col-head-assign-end-date .column-header-label,
-        #assigned-placements-table.col-hidden-placement-student th.col-head-placement-student .column-header-label,
-        #assigned-placements-table.col-hidden-placement-assessor th.col-head-placement-assessor .column-header-label,
-        #assigned-placements-table.col-hidden-placement-company th.col-head-placement-company .column-header-label,
-        #assigned-placements-table.col-hidden-placement-duration th.col-head-placement-duration .column-header-label {
-            display: none;
-        }
-
-        #assign-unassigned-table.col-hidden-assign-student-id td.col-assign-student-id,
-        #assign-unassigned-table.col-hidden-assign-student-name td.col-assign-student-name,
-        #assign-unassigned-table.col-hidden-assign-company td.col-assign-company,
-        #assign-unassigned-table.col-hidden-assign-start-date td.col-assign-start-date,
-        #assign-unassigned-table.col-hidden-assign-end-date td.col-assign-end-date,
-        #assigned-placements-table.col-hidden-placement-student td.col-placement-student,
-        #assigned-placements-table.col-hidden-placement-assessor td.col-placement-assessor,
-        #assigned-placements-table.col-hidden-placement-company td.col-placement-company,
-        #assigned-placements-table.col-hidden-placement-duration td.col-placement-duration {
-            font-size: 0;
-            color: transparent;
-            min-width: 0;
-            max-width: 1px;
-            width: 1px;
-            overflow: hidden;
-            white-space: nowrap;
-            padding-left: 0;
-            padding-right: 0;
-        }
-
-        #assign-unassigned-table.col-hidden-assign-student-id td.col-assign-student-id *,
-        #assign-unassigned-table.col-hidden-assign-student-name td.col-assign-student-name *,
-        #assign-unassigned-table.col-hidden-assign-company td.col-assign-company *,
-        #assign-unassigned-table.col-hidden-assign-start-date td.col-assign-start-date *,
-        #assign-unassigned-table.col-hidden-assign-end-date td.col-assign-end-date *,
-        #assigned-placements-table.col-hidden-placement-student td.col-placement-student *,
-        #assigned-placements-table.col-hidden-placement-assessor td.col-placement-assessor *,
-        #assigned-placements-table.col-hidden-placement-company td.col-placement-company *,
-        #assigned-placements-table.col-hidden-placement-duration td.col-placement-duration * {
-            visibility: hidden;
-        }
-
-        .internship-title-compact {
-            margin-top: 8px !important;
-            margin-bottom: 12px !important;
-        }
-
-        .assigned-title-tight {
-            margin-bottom: 6px !important;
-        }
-
-        .assigned-header-tight {
-            margin-bottom: 8px !important;
-        }
-
-        .internship-section-title {
-            font-family: 'Times New Roman', serif;
-            font-size: 32px;
-            font-weight: bold;
-            color: #004285 !important;
-        }
-
-        .assign-header-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            gap: 12px;
-            margin-bottom: 12px;
-            flex-wrap: wrap;
-        }
-
-        .assign-header-left {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .assign-assessor-title {
-            margin: 0 !important;
-            text-align: left !important;
-        }
-
-        .assign-header-right {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        @media (max-width: 768px) {
-            .manage-filter-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-    </style>
 </head>
 <body class="background">
     
-<nav class="navbar navbar-expand-md navbar-dark main-navbar">
-    <div class="container-fluid">
-        <a class="navbar-brand navbar-home" href="main.php">Home</a>
-        <div class="collapse navbar-collapse" id="navbar">
-            <ul class="navbar-nav ms-auto mt-2">
-                <li class="nav-item">
-                    <a class="nav-link navbar-logout" href="logout.php">Log Out</a>
-                </li>
-            </ul>
+<nav class="main-nav">
+    <div class="nav-container">
+        <a class="navbar-logo" href="main.php">Home</a>
+        <div class="nav-right">
+            <a class="logout-btn" href="logout.php">Log Out</a>
         </div>
     </div>
 </nav>
 
-    <div class="internships-page-shell">
-    <div class="internships-page-container" style="margin-top: 12px;">
+    <div class="container mt-5">
         <?php echo $message; ?>
 
-        <div class="results-header-row">
-            <a href="admin_dashboard.php" class="header-action-btn back-link-btn">Back</a>
-            <h2 class="page-title">Manage Internship</h2>
-            <div class="header-action-spacer" aria-hidden="true"></div>
-        </div>
-
         <div class="card p-4 shadow-sm mb-5">
-            <form method="POST" action="internships.php" id="assign-internships-form">
-                <div class="assign-header-row">
-                    <div class="assign-header-left">
-                        <button type="button" id="assign-table-fold-btn" class="section-fold-btn" aria-expanded="true" aria-controls="assign-table-panel" title="Fold/Unfold Assign Table">
-                            ^
-                        </button>
-                        <h2 class="page-title internship-section-title assign-assessor-title">Assign Assessor</h2>
-                    </div>
-                    <div class="assign-header-right">
-                        <button type="submit" name="assign_selected_internships" id="assign-selected-btn" class="btn btn-primary px-4" style="display:none;">
-                            Assign Selected
-                        </button>
-                        <button type="button" id="assign-filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false" aria-controls="assign-filter-panel">
-                            Filter
-                        </button>
-                    </div>
-                </div>
-
-                <div class="mb-3">
-                    <select name="assessor_id" class="form-select" required>
-                        <option value="">-- Select Assessor --</option>
+            <h2 class="mb-4">Assign Internship Placement</h2>
+            <form method="POST" class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label fw-bold">Select Student</label>
+                    <select name="student_id" class="form-select" required>
+                        <option value="">-- Select Student --</option>
                         <?php
-                        $res = mysqli_query($conn, "SELECT assessor_id, full_name FROM users WHERE role='assessor' AND assessor_id IS NOT NULL ORDER BY full_name ASC");
+                        $res = mysqli_query($conn, "SELECT student_id, student_name FROM students ORDER BY student_name ASC");
                         while($row = mysqli_fetch_assoc($res)) {
-                            echo "<option value='" . htmlspecialchars($row['assessor_id'], ENT_QUOTES) . "'>" . htmlspecialchars($row['full_name']) . " (" . htmlspecialchars($row['assessor_id']) . ")</option>";
+                            echo "<option value='{$row['student_id']}'>{$row['student_name']} ({$row['student_id']})</option>";
                         }
                         ?>
                     </select>
                 </div>
-
-                <div id="assign-filter-panel" class="filter-panel manage-filter-panel" hidden>
-                    <div class="filter-panel-inner">
-                        <h3 class="filter-title">Filter Options</h3>
-                        <div class="filter-mode-selector">
-                            <label class="filter-mode-label">
-                                <input type="radio" name="assign-filter-match-mode" value="startsWith" checked> Starts with
-                            </label>
-                            <label class="filter-mode-label">
-                                <input type="radio" name="assign-filter-match-mode" value="includes"> Includes
-                            </label>
-                        </div>
-                        <div class="manage-filter-grid">
-                            <div class="manage-filter-field">
-                                <label for="assign-filter-student-id">Student ID</label>
-                                <input type="text" id="assign-filter-student-id" placeholder="Search Student ID">
-                            </div>
-                            <div class="manage-filter-field">
-                                <label for="assign-filter-student-name">Student Name</label>
-                                <input type="text" id="assign-filter-student-name" placeholder="Search Student Name">
-                            </div>
-                            <div class="manage-filter-field">
-                                <label for="assign-filter-import-from">Import From</label>
-                                <select id="assign-filter-import-from">
-                                    <option value="all">All</option>
-                                    <option value="manual">manual</option>
-                                    <option value="csv">csv</option>
-                                </select>
-                            </div>
-                            <div class="manage-filter-field" id="assign-csv-source-field" hidden>
-                                <label for="assign-filter-csv-source">CSV File</label>
-                                <select id="assign-filter-csv-source">
-                                    <option value="all">All CSV Files</option>
-                                    <?php foreach ($unassigned_csv_sources as $csv_source): ?>
-                                        <option value="<?php echo htmlspecialchars($csv_source); ?>"><?php echo htmlspecialchars($csv_source); ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="manage-filter-actions">
-                            <button type="button" id="assign-filter-reset-btn" class="manage-filter-btn reset">Reset</button>
-                            <button type="button" id="assign-filter-apply-btn" class="manage-filter-btn">Apply</button>
-                        </div>
-                    </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-bold">Assign Assessor</label>
+                    <select name="assessor_id" class="form-select" required>
+                        <option value="">-- Select Assessor --</option>
+                        <?php
+                        $res = mysqli_query($conn, "SELECT user_id, full_name FROM users WHERE role='assessor' ORDER BY full_name ASC");
+                        while($row = mysqli_fetch_assoc($res)) {
+                            echo "<option value='{$row['user_id']}'>{$row['full_name']}</option>";
+                        }
+                        ?>
+                    </select>
                 </div>
-
-                <div id="assign-table-panel">
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle" id="assign-unassigned-table">
-                        <thead class="table-dark">
-                            <tr>
-                                <th class="selection-cell"><input type="checkbox" id="select-all-unassigned" aria-label="Select all unassigned students"></th>
-                                <th class="column-head col-head-assign-no"><span class="column-header-label">No.</span></th>
-                                <th class="column-head col-head-assign-student-id"><span class="column-header-label">Student ID</span><span class="column-visibility-btn assign-column-toggle" data-column-key="assign-student-id" aria-pressed="false" aria-label="Toggle Student ID column" role="button" tabindex="0">&lt;&gt;</span></th>
-                                <th class="column-head col-head-assign-student-name"><span class="column-header-label">Student Name</span><span class="column-visibility-btn assign-column-toggle" data-column-key="assign-student-name" aria-pressed="false" aria-label="Toggle Student Name column" role="button" tabindex="0">&lt;&gt;</span></th>
-                                <th class="column-head col-head-assign-company"><span class="column-header-label">Company</span><span class="column-visibility-btn assign-column-toggle" data-column-key="assign-company" aria-pressed="false" aria-label="Toggle Company column" role="button" tabindex="0">&lt;&gt;</span></th>
-                                <th class="column-head col-head-assign-start-date"><span class="column-header-label">Start Date</span><span class="column-visibility-btn assign-column-toggle" data-column-key="assign-start-date" aria-pressed="false" aria-label="Toggle Start Date column" role="button" tabindex="0">&lt;&gt;</span></th>
-                                <th class="column-head col-head-assign-end-date"><span class="column-header-label">End Date</span><span class="column-visibility-btn assign-column-toggle" data-column-key="assign-end-date" aria-pressed="false" aria-label="Toggle End Date column" role="button" tabindex="0">&lt;&gt;</span></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php
-                            if (!empty($unassigned_students)) {
-                                $no = 1;
-                                foreach ($unassigned_students as $student) {
-                                    $student_id_escaped = htmlspecialchars($student['student_id'], ENT_QUOTES);
-                                    $student_name_escaped = htmlspecialchars($student['student_name']);
-                                    $import_type_escaped = htmlspecialchars($student['import_type']);
-                                    $import_source_escaped = htmlspecialchars($student['import_source']);
-
-                                    echo "<tr data-import-type='{$import_type_escaped}' data-import-source='{$import_source_escaped}'>";
-                                    echo "<td class='selection-cell'><input type='checkbox' class='selection-checkbox select-unassigned-student' name='selected_students[]' value='{$student_id_escaped}' aria-label='Select student {$student_id_escaped}'></td>";
-                                    echo "<td class='assign-row-number col-assign-no'><strong>{$no}</strong></td>";
-                                    echo "<td class='assign-student-id col-assign-student-id'>{$student_id_escaped}</td>";
-                                    echo "<td class='assign-student-name col-assign-student-name'>{$student_name_escaped}</td>";
-                                    echo "<td class='col-assign-company'><input type='text' name='company_name[{$student_id_escaped}]' class='form-control form-control-sm' placeholder='Company name'></td>";
-                                    echo "<td class='col-assign-start-date'><input type='date' name='start_date[{$student_id_escaped}]' class='form-control form-control-sm'></td>";
-                                    echo "<td class='col-assign-end-date'><input type='date' name='end_date[{$student_id_escaped}]' class='form-control form-control-sm'></td>";
-                                    echo "</tr>";
-
-                                    $no++;
-                                }
-                            } else {
-                                echo "<tr><td colspan='7' class='text-center text-muted'>All students are already assigned.</td></tr>";
-                            }
-                            ?>
-                        </tbody>
-                    </table>
+                <div class="col-md-12">
+                    <label class="form-label fw-bold">Company Name</label>
+                    <input type="text" name="company_name" class="form-control" required>
                 </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-bold">Start Date</label>
+                    <input type="date" name="start_date" class="form-control" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-bold">End Date</label>
+                    <input type="date" name="end_date" class="form-control" required>
+                </div>
+                <div class="col-12 text-end">
+                    <button type="submit" name="assign_internship" class="btn btn-primary px-5">Assign Internship</button>
                 </div>
             </form>
         </div>
 
         <div class="card p-4 shadow-sm">
-            <div class="d-flex justify-content-between align-items-center mb-4 assigned-header-tight">
-                <div class="d-flex align-items-center gap-2">
-                    <button type="button" id="assigned-table-fold-btn" class="section-fold-btn" aria-expanded="true" aria-controls="assigned-table-panel" title="Fold/Unfold Assigned Internships Table">
-                        ^
-                    </button>
-                    <h2 class="page-title internship-title-compact assigned-title-tight internship-section-title mb-0">Assigned Internships</h2>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                    <button type="submit" form="active-placements-form" name="delete_selected_placements" id="delete-selected-placements-btn" class="manage-bulk-delete-btn" onclick="return confirm('Delete selected placement(s)?');">
-                        Delete Selected
-                    </button>
-                    <button type="button" id="assigned-filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false" aria-controls="assigned-filter-panel">
-                        Filter
-                    </button>
-                </div>
-            </div>
+            <h2 class="mb-4">Active Placements</h2>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Student</th>
+                            <th>Assessor</th>
+                            <th>Company</th>
+                            <th>Duration</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php
+                        $query = "SELECT i.internship_id, s.student_name, u.full_name AS assessor_name, 
+                                         i.company_name, i.start_date, i.end_date 
+                                  FROM internships i
+                                  JOIN students s ON i.student_id = s.student_id
+                                  JOIN users u ON i.assessor_id = u.user_id";
+                        $result = mysqli_query($conn, $query);
 
-            <div id="assigned-filter-panel" class="filter-panel manage-filter-panel" hidden>
-                <div class="filter-panel-inner">
-                    <h3 class="filter-title">Filter Options</h3>
-                    <div class="filter-mode-selector">
-                        <label class="filter-mode-label">
-                            <input type="radio" name="assigned-filter-match-mode" value="startsWith" checked> Starts with
-                        </label>
-                        <label class="filter-mode-label">
-                            <input type="radio" name="assigned-filter-match-mode" value="includes"> Includes
-                        </label>
-                    </div>
-                    <div class="manage-filter-grid">
-                        <div class="manage-filter-field">
-                            <label for="assigned-filter-student">Student</label>
-                            <input type="text" id="assigned-filter-student" placeholder="Search Student">
-                        </div>
-                        <div class="manage-filter-field">
-                            <label for="assigned-filter-assessor">Assessor</label>
-                            <input type="text" id="assigned-filter-assessor" placeholder="Search Assessor">
-                        </div>
-                        <div class="manage-filter-field">
-                            <label for="assigned-filter-company">Company</label>
-                            <input type="text" id="assigned-filter-company" placeholder="Search Company">
-                        </div>
-                        <div class="manage-filter-field">
-                            <label for="assigned-filter-import-from">Import From</label>
-                            <select id="assigned-filter-import-from">
-                                <option value="all">All</option>
-                                <option value="manual">manual</option>
-                                <option value="csv">csv</option>
-                            </select>
-                        </div>
-                        <div class="manage-filter-field" id="assigned-csv-source-field" hidden>
-                            <label for="assigned-filter-csv-source">CSV File</label>
-                            <select id="assigned-filter-csv-source">
-                                <option value="all">All CSV Files</option>
-                                <?php foreach ($assigned_csv_sources as $csv_source): ?>
-                                    <option value="<?php echo htmlspecialchars($csv_source); ?>"><?php echo htmlspecialchars($csv_source); ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="manage-filter-actions">
-                        <button type="button" id="assigned-filter-reset-btn" class="manage-filter-btn reset">Reset</button>
-                        <button type="button" id="assigned-filter-apply-btn" class="manage-filter-btn">Apply</button>
-                    </div>
-                </div>
-            </div>
-
-            <form method="POST" action="internships.php" id="active-placements-form">
-                <div id="assigned-table-panel">
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle" id="assigned-placements-table">
-                        <thead class="table-dark">
-                            <tr>
-                                <th class="selection-cell"><input type="checkbox" id="select-all-placements" aria-label="Select all placements"></th>
-                                <th class="column-head col-head-placement-no"><span class="column-header-label">No.</span></th>
-                                <th class="column-head col-head-placement-student"><span class="column-header-label">Student</span><span class="column-visibility-btn placement-column-toggle" data-column-key="placement-student" aria-pressed="false" aria-label="Toggle Student column" role="button" tabindex="0">&lt;&gt;</span></th>
-                                <th class="column-head col-head-placement-assessor"><span class="column-header-label">Assessor</span><span class="column-visibility-btn placement-column-toggle" data-column-key="placement-assessor" aria-pressed="false" aria-label="Toggle Assessor column" role="button" tabindex="0">&lt;&gt;</span></th>
-                                <th class="column-head col-head-placement-company"><span class="column-header-label">Company</span><span class="column-visibility-btn placement-column-toggle" data-column-key="placement-company" aria-pressed="false" aria-label="Toggle Company column" role="button" tabindex="0">&lt;&gt;</span></th>
-                                <th class="column-head col-head-placement-duration"><span class="column-header-label">Duration</span><span class="column-visibility-btn placement-column-toggle" data-column-key="placement-duration" aria-pressed="false" aria-label="Toggle Duration column" role="button" tabindex="0">&lt;&gt;</span></th>
-                            </tr>
-                        </thead>
-                        <tbody id="assigned-placements-body">
-                            <?php
-                            if (!empty($assigned_placements)) {
-                                $no = 1;
-                                foreach ($assigned_placements as $row) {
-                                    $placement_id = (int)$row['internship_id'];
-                                    $student_name = htmlspecialchars($row['student_name']);
-                                    $assessor_name = htmlspecialchars($row['assessor_name']);
-                                    $company_name = htmlspecialchars($row['company_name']);
-                                    $import_type = htmlspecialchars($row['import_type']);
-                                    $import_source = htmlspecialchars($row['import_source']);
-                                    echo "<tr>
-                                            <td class='selection-cell'><input type='checkbox' class='selection-checkbox select-placement' name='selected_internships[]' value='{$placement_id}' aria-label='Select placement {$placement_id}'></td>
-                                            <td class='assigned-row-number col-placement-no'><strong>{$no}</strong></td>
-                                            <td class='assigned-student col-placement-student' data-import-type='{$import_type}' data-import-source='{$import_source}'>{$student_name}</td>
-                                            <td class='assigned-assessor col-placement-assessor'>{$assessor_name}</td>
-                                            <td class='assigned-company col-placement-company'>{$company_name}</td>
-                                            <td class='col-placement-duration'>" . date('d M Y', strtotime($row['start_date'])) . " to " . date('d M Y', strtotime($row['end_date'])) . "</td>
-                                          </tr>";
-                                    $no++;
-                                }
-                            } else {
-                                echo "<tr><td colspan='6' class='text-center text-muted'>No active placements found.</td></tr>";
+                        if(mysqli_num_rows($result) > 0) {
+                            while ($row = mysqli_fetch_assoc($result)) {
+                                echo "<tr>
+                                        <td>{$row['student_name']}</td>
+                                        <td>{$row['assessor_name']}</td>
+                                        <td>{$row['company_name']}</td>
+                                        <td>" . date('d M Y', strtotime($row['start_date'])) . " to " . date('d M Y', strtotime($row['end_date'])) . "</td>
+                                        <td>
+                                            <a href='?delete_id={$row['internship_id']}' class='btn btn-danger btn-sm' onclick=\"return confirm('Delete this assignment?')\">Remove</a>
+                                        </td>
+                                      </tr>";
                             }
-                            ?>
-                        </tbody>
-                    </table>
-                </div>
-                </div>
-            </form>
+                        } else {
+                            echo "<tr><td colspan='5' class='text-center text-muted'>No active placements found.</td></tr>";
+                        }
+                        ?>
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
-    </div>
-
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    var assignFilterToggleBtn = document.getElementById('assign-filter-toggle-btn');
-    var assignFilterPanel = document.getElementById('assign-filter-panel');
-    var assignFilterStudentIdInput = document.getElementById('assign-filter-student-id');
-    var assignFilterStudentNameInput = document.getElementById('assign-filter-student-name');
-    var assignFilterImportFrom = document.getElementById('assign-filter-import-from');
-    var assignCsvSourceField = document.getElementById('assign-csv-source-field');
-    var assignFilterCsvSource = document.getElementById('assign-filter-csv-source');
-    var assignFilterApplyBtn = document.getElementById('assign-filter-apply-btn');
-    var assignFilterResetBtn = document.getElementById('assign-filter-reset-btn');
-    var assignTable = document.getElementById('assign-unassigned-table');
-    var assignColumnToggleButtons = document.querySelectorAll('.assign-column-toggle');
-    var assignTableFoldBtn = document.getElementById('assign-table-fold-btn');
-    var assignTablePanel = document.getElementById('assign-table-panel');
-
-    var selectAllUnassigned = document.getElementById('select-all-unassigned');
-    var assignSelectedBtn = document.getElementById('assign-selected-btn');
-    var unassignedCheckboxes = document.querySelectorAll('.select-unassigned-student');
-    var unassignedTableBody = document.querySelector('#assign-unassigned-table tbody');
-
-    var selectAllPlacements = document.getElementById('select-all-placements');
-    var deleteSelectedPlacementsBtn = document.getElementById('delete-selected-placements-btn');
-    var placementCheckboxes = document.querySelectorAll('.select-placement');
-    var assignedFilterToggleBtn = document.getElementById('assigned-filter-toggle-btn');
-    var assignedFilterPanel = document.getElementById('assigned-filter-panel');
-    var assignedFilterStudentInput = document.getElementById('assigned-filter-student');
-    var assignedFilterAssessorInput = document.getElementById('assigned-filter-assessor');
-    var assignedFilterCompanyInput = document.getElementById('assigned-filter-company');
-    var assignedFilterImportFrom = document.getElementById('assigned-filter-import-from');
-    var assignedCsvSourceField = document.getElementById('assigned-csv-source-field');
-    var assignedFilterCsvSource = document.getElementById('assigned-filter-csv-source');
-    var assignedFilterApplyBtn = document.getElementById('assigned-filter-apply-btn');
-    var assignedFilterResetBtn = document.getElementById('assigned-filter-reset-btn');
-    var assignedPlacementsBody = document.getElementById('assigned-placements-body');
-    var assignedPlacementsTable = document.getElementById('assigned-placements-table');
-    var placementColumnToggleButtons = document.querySelectorAll('.placement-column-toggle');
-    var assignedTableFoldBtn = document.getElementById('assigned-table-fold-btn');
-    var assignedTablePanel = document.getElementById('assigned-table-panel');
-
-    function updateColumnButtonState(button, isHidden) {
-        if (!button) {
-            return;
-        }
-
-        button.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
-    }
-
-    function setupColumnToggles(tableElement, buttons) {
-        if (!tableElement || !buttons || buttons.length === 0) {
-            return;
-        }
-
-        buttons.forEach(function (button) {
-            function toggleColumn() {
-                var columnKey = button.getAttribute('data-column-key');
-                if (!columnKey) {
-                    return;
-                }
-
-                var tableClassName = 'col-hidden-' + columnKey;
-                var isHidden = tableElement.classList.toggle(tableClassName);
-                updateColumnButtonState(button, isHidden);
-            }
-
-            button.addEventListener('click', function () {
-                toggleColumn();
-            });
-
-            button.addEventListener('keydown', function (event) {
-                if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    toggleColumn();
-                }
-            });
-        });
-    }
-
-    function refreshAssignButtonState() {
-        var checkedCount = 0;
-        unassignedCheckboxes.forEach(function (checkbox) {
-            if (checkbox.checked) {
-                checkedCount++;
-            }
-        });
-
-        if (assignSelectedBtn) {
-            assignSelectedBtn.style.display = checkedCount > 0 ? 'inline-block' : 'none';
-        }
-
-        if (selectAllUnassigned) {
-            if (checkedCount === 0) {
-                selectAllUnassigned.checked = false;
-                selectAllUnassigned.indeterminate = false;
-            } else if (checkedCount === unassignedCheckboxes.length) {
-                selectAllUnassigned.checked = true;
-                selectAllUnassigned.indeterminate = false;
-            } else {
-                selectAllUnassigned.checked = false;
-                selectAllUnassigned.indeterminate = true;
-            }
-        }
-    }
-
-    function refreshDeleteButtonState() {
-        var checkedCount = 0;
-        var visibleCheckboxes = getVisiblePlacementCheckboxes();
-
-        visibleCheckboxes.forEach(function (checkbox) {
-            if (checkbox.checked) {
-                checkedCount++;
-            }
-        });
-
-        if (deleteSelectedPlacementsBtn) {
-            deleteSelectedPlacementsBtn.style.display = checkedCount > 0 ? 'inline-block' : 'none';
-        }
-
-        if (selectAllPlacements) {
-            if (visibleCheckboxes.length === 0 || checkedCount === 0) {
-                selectAllPlacements.checked = false;
-                selectAllPlacements.indeterminate = false;
-            } else if (checkedCount === visibleCheckboxes.length) {
-                selectAllPlacements.checked = true;
-                selectAllPlacements.indeterminate = false;
-            } else {
-                selectAllPlacements.checked = false;
-                selectAllPlacements.indeterminate = true;
-            }
-        }
-    }
-
-    function getVisiblePlacementCheckboxes() {
-        var visible = [];
-
-        if (!assignedPlacementsBody) {
-            placementCheckboxes.forEach(function (checkbox) {
-                visible.push(checkbox);
-            });
-            return visible;
-        }
-
-        placementCheckboxes.forEach(function (checkbox) {
-            var row = checkbox.closest('tr');
-            if (row && row.style.display !== 'none') {
-                visible.push(checkbox);
-            }
-        });
-
-        return visible;
-    }
-
-    function renumberVisibleAssignedRows() {
-        if (!assignedPlacementsBody) {
-            return;
-        }
-
-        var rows = assignedPlacementsBody.querySelectorAll('tr');
-        var counter = 1;
-
-        rows.forEach(function (row) {
-            if (row.style.display === 'none') {
-                return;
-            }
-
-            var numberCell = row.querySelector('.assigned-row-number');
-            if (numberCell) {
-                numberCell.innerHTML = '<strong>' + counter + '</strong>';
-                counter++;
-            }
-        });
-    }
-
-    function toggleAssignedCsvSourceField() {
-        if (!assignedFilterImportFrom || !assignedCsvSourceField) {
-            return;
-        }
-
-        assignedCsvSourceField.hidden = assignedFilterImportFrom.value !== 'csv';
-    }
-
-    function applyAssignedTableFilter() {
-        if (!assignedPlacementsBody) {
-            return;
-        }
-
-        var matchModeChecked = document.querySelector('input[name="assigned-filter-match-mode"]:checked');
-        var matchMode = matchModeChecked ? matchModeChecked.value : 'startsWith';
-
-        var studentQuery = (assignedFilterStudentInput ? assignedFilterStudentInput.value : '').trim().toLowerCase();
-        var assessorQuery = (assignedFilterAssessorInput ? assignedFilterAssessorInput.value : '').trim().toLowerCase();
-        var companyQuery = (assignedFilterCompanyInput ? assignedFilterCompanyInput.value : '').trim().toLowerCase();
-        var importFromValue = assignedFilterImportFrom ? assignedFilterImportFrom.value : 'all';
-        var csvSourceValue = assignedFilterCsvSource ? assignedFilterCsvSource.value : 'all';
-
-        function textMatches(textValue, queryValue) {
-            if (queryValue === '') {
-                return true;
-            }
-
-            if (matchMode === 'includes') {
-                return textValue.indexOf(queryValue) !== -1;
-            }
-
-            return textValue.indexOf(queryValue) === 0;
-        }
-
-        var rows = assignedPlacementsBody.querySelectorAll('tr');
-        rows.forEach(function (row) {
-            var studentCell = row.querySelector('.assigned-student');
-            var assessorCell = row.querySelector('.assigned-assessor');
-            var companyCell = row.querySelector('.assigned-company');
-
-            var studentText = studentCell ? studentCell.textContent.trim().toLowerCase() : '';
-            var assessorText = assessorCell ? assessorCell.textContent.trim().toLowerCase() : '';
-            var companyText = companyCell ? companyCell.textContent.trim().toLowerCase() : '';
-            var importType = studentCell ? (studentCell.dataset.importType || '').toLowerCase() : '';
-            var importSource = studentCell ? (studentCell.dataset.importSource || '').toLowerCase() : '';
-
-            var studentMatch = textMatches(studentText, studentQuery);
-            var assessorMatch = textMatches(assessorText, assessorQuery);
-            var companyMatch = textMatches(companyText, companyQuery);
-
-            var importMatch = true;
-            if (importFromValue === 'manual') {
-                importMatch = importType === 'manual';
-            } else if (importFromValue === 'csv') {
-                importMatch = importType === 'csv';
-                if (importMatch && csvSourceValue !== 'all') {
-                    importMatch = importSource === csvSourceValue.toLowerCase();
-                }
-            }
-
-            var isVisible = studentMatch && assessorMatch && companyMatch && importMatch;
-            row.style.display = isVisible ? '' : 'none';
-
-            if (!isVisible) {
-                var rowCheckbox = row.querySelector('.select-placement');
-                if (rowCheckbox) {
-                    rowCheckbox.checked = false;
-                }
-            }
-        });
-
-        renumberVisibleAssignedRows();
-        refreshDeleteButtonState();
-    }
-
-    function resetAssignedTableFilter() {
-        if (assignedFilterStudentInput) {
-            assignedFilterStudentInput.value = '';
-        }
-        if (assignedFilterAssessorInput) {
-            assignedFilterAssessorInput.value = '';
-        }
-        if (assignedFilterCompanyInput) {
-            assignedFilterCompanyInput.value = '';
-        }
-        if (assignedFilterImportFrom) {
-            assignedFilterImportFrom.value = 'all';
-        }
-        if (assignedFilterCsvSource) {
-            assignedFilterCsvSource.value = 'all';
-        }
-
-        var startsWithMode = document.querySelector('input[name="assigned-filter-match-mode"][value="startsWith"]');
-        if (startsWithMode) {
-            startsWithMode.checked = true;
-        }
-
-        toggleAssignedCsvSourceField();
-        applyAssignedTableFilter();
-    }
-
-    if (selectAllUnassigned) {
-        selectAllUnassigned.addEventListener('change', function () {
-            unassignedCheckboxes.forEach(function (checkbox) {
-                checkbox.checked = selectAllUnassigned.checked;
-            });
-            refreshAssignButtonState();
-        });
-    }
-
-    function renumberVisibleAssignRows() {
-        if (!unassignedTableBody) {
-            return;
-        }
-
-        var rows = unassignedTableBody.querySelectorAll('tr');
-        var counter = 1;
-
-        rows.forEach(function (row) {
-            if (row.style.display === 'none') {
-                return;
-            }
-
-            var numberCell = row.querySelector('.assign-row-number');
-            if (numberCell) {
-                numberCell.innerHTML = '<strong>' + counter + '</strong>';
-                counter++;
-            }
-        });
-    }
-
-    function applyAssignTableFilter() {
-        if (!unassignedTableBody) {
-            return;
-        }
-
-        var matchModeChecked = document.querySelector('input[name="assign-filter-match-mode"]:checked');
-        var matchMode = matchModeChecked ? matchModeChecked.value : 'startsWith';
-        var idQuery = (assignFilterStudentIdInput ? assignFilterStudentIdInput.value : '').trim().toLowerCase();
-        var nameQuery = (assignFilterStudentNameInput ? assignFilterStudentNameInput.value : '').trim().toLowerCase();
-        var importFromValue = assignFilterImportFrom ? assignFilterImportFrom.value : 'all';
-        var csvSourceValue = assignFilterCsvSource ? assignFilterCsvSource.value : 'all';
-
-        function textMatches(textValue, queryValue) {
-            if (queryValue === '') {
-                return true;
-            }
-
-            if (matchMode === 'includes') {
-                return textValue.indexOf(queryValue) !== -1;
-            }
-
-            return textValue.indexOf(queryValue) === 0;
-        }
-
-        var rows = unassignedTableBody.querySelectorAll('tr');
-        rows.forEach(function (row) {
-            var idText = (row.querySelector('.assign-student-id') ? row.querySelector('.assign-student-id').textContent : '').trim().toLowerCase();
-            var nameText = (row.querySelector('.assign-student-name') ? row.querySelector('.assign-student-name').textContent : '').trim().toLowerCase();
-            var importType = (row.dataset.importType || '').toLowerCase();
-            var importSource = (row.dataset.importSource || '').toLowerCase();
-
-            var idMatch = textMatches(idText, idQuery);
-            var nameMatch = textMatches(nameText, nameQuery);
-
-            var importMatch = true;
-            if (importFromValue === 'manual') {
-                importMatch = importType === 'manual';
-            } else if (importFromValue === 'csv') {
-                importMatch = importType === 'csv';
-                if (importMatch && csvSourceValue !== 'all') {
-                    importMatch = importSource === csvSourceValue.toLowerCase();
-                }
-            }
-
-            var isVisible = idMatch && nameMatch && importMatch;
-
-            row.style.display = isVisible ? '' : 'none';
-            if (!isVisible) {
-                var rowCheckbox = row.querySelector('.select-unassigned-student');
-                if (rowCheckbox) {
-                    rowCheckbox.checked = false;
-                }
-            }
-        });
-
-        renumberVisibleAssignRows();
-        refreshAssignButtonState();
-    }
-
-    function toggleAssignCsvSourceField() {
-        if (!assignFilterImportFrom || !assignCsvSourceField) {
-            return;
-        }
-
-        assignCsvSourceField.hidden = assignFilterImportFrom.value !== 'csv';
-    }
-
-    function resetAssignTableFilter() {
-        if (assignFilterStudentIdInput) {
-            assignFilterStudentIdInput.value = '';
-        }
-        if (assignFilterStudentNameInput) {
-            assignFilterStudentNameInput.value = '';
-        }
-        var startsWithMode = document.querySelector('input[name="assign-filter-match-mode"][value="startsWith"]');
-        if (startsWithMode) {
-            startsWithMode.checked = true;
-        }
-        if (assignFilterImportFrom) {
-            assignFilterImportFrom.value = 'all';
-        }
-        if (assignFilterCsvSource) {
-            assignFilterCsvSource.value = 'all';
-        }
-        toggleAssignCsvSourceField();
-        applyAssignTableFilter();
-    }
-
-    if (assignFilterToggleBtn && assignFilterPanel) {
-        assignFilterToggleBtn.addEventListener('click', function () {
-            var isHidden = assignFilterPanel.hidden;
-            assignFilterPanel.hidden = !isHidden;
-            assignFilterToggleBtn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
-        });
-    }
-
-    if (assignTableFoldBtn && assignTablePanel) {
-        assignTableFoldBtn.addEventListener('click', function () {
-            var isExpanded = assignTableFoldBtn.getAttribute('aria-expanded') === 'true';
-            assignTablePanel.hidden = isExpanded;
-            assignTableFoldBtn.setAttribute('aria-expanded', isExpanded ? 'false' : 'true');
-            assignTableFoldBtn.textContent = isExpanded ? 'v' : '^';
-        });
-    }
-
-    if (assignFilterApplyBtn) {
-        assignFilterApplyBtn.addEventListener('click', applyAssignTableFilter);
-    }
-
-    if (assignFilterResetBtn) {
-        assignFilterResetBtn.addEventListener('click', resetAssignTableFilter);
-    }
-
-    if (assignFilterImportFrom) {
-        assignFilterImportFrom.addEventListener('change', function () {
-            toggleAssignCsvSourceField();
-            applyAssignTableFilter();
-        });
-    }
-
-    if (assignFilterCsvSource) {
-        assignFilterCsvSource.addEventListener('change', applyAssignTableFilter);
-    }
-
-    var assignMatchModeRadios = document.querySelectorAll('input[name="assign-filter-match-mode"]');
-    assignMatchModeRadios.forEach(function (radio) {
-        radio.addEventListener('change', applyAssignTableFilter);
-    });
-
-    unassignedCheckboxes.forEach(function (checkbox) {
-        checkbox.addEventListener('change', refreshAssignButtonState);
-    });
-
-    if (selectAllPlacements) {
-        selectAllPlacements.addEventListener('change', function () {
-            var visibleCheckboxes = getVisiblePlacementCheckboxes();
-            visibleCheckboxes.forEach(function (checkbox) {
-                checkbox.checked = selectAllPlacements.checked;
-            });
-            refreshDeleteButtonState();
-        });
-    }
-
-    placementCheckboxes.forEach(function (checkbox) {
-        checkbox.addEventListener('change', refreshDeleteButtonState);
-    });
-
-    setupColumnToggles(assignTable, assignColumnToggleButtons);
-    setupColumnToggles(assignedPlacementsTable, placementColumnToggleButtons);
-
-    if (assignedFilterToggleBtn && assignedFilterPanel) {
-        assignedFilterToggleBtn.addEventListener('click', function () {
-            var isHidden = assignedFilterPanel.hidden;
-            assignedFilterPanel.hidden = !isHidden;
-            assignedFilterToggleBtn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
-        });
-    }
-
-    if (assignedTableFoldBtn && assignedTablePanel) {
-        assignedTableFoldBtn.addEventListener('click', function () {
-            var isExpanded = assignedTableFoldBtn.getAttribute('aria-expanded') === 'true';
-            assignedTablePanel.hidden = isExpanded;
-            assignedTableFoldBtn.setAttribute('aria-expanded', isExpanded ? 'false' : 'true');
-            assignedTableFoldBtn.textContent = isExpanded ? 'v' : '^';
-        });
-    }
-
-    if (assignedFilterApplyBtn) {
-        assignedFilterApplyBtn.addEventListener('click', applyAssignedTableFilter);
-    }
-
-    if (assignedFilterResetBtn) {
-        assignedFilterResetBtn.addEventListener('click', resetAssignedTableFilter);
-    }
-
-    if (assignedFilterImportFrom) {
-        assignedFilterImportFrom.addEventListener('change', function () {
-            toggleAssignedCsvSourceField();
-            applyAssignedTableFilter();
-        });
-    }
-
-    if (assignedFilterCsvSource) {
-        assignedFilterCsvSource.addEventListener('change', applyAssignedTableFilter);
-    }
-
-    var assignedMatchModeRadios = document.querySelectorAll('input[name="assigned-filter-match-mode"]');
-    assignedMatchModeRadios.forEach(function (radio) {
-        radio.addEventListener('change', applyAssignedTableFilter);
-    });
-
-    renumberVisibleAssignRows();
-    renumberVisibleAssignedRows();
-    toggleAssignCsvSourceField();
-    toggleAssignedCsvSourceField();
-    refreshAssignButtonState();
-    refreshDeleteButtonState();
-});
-</script>
 </body>
 </html>

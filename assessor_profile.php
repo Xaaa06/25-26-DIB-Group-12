@@ -33,9 +33,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_password'])) {
         $user = $result->fetch_assoc();
 
         if ($user && password_verify($current_pass, $user['password'])) {
-            if (password_verify($new_pass, $user['password'])) {
-                $message = "<div class='alert alert-primary shadow-sm'>The password you changed is the same.</div>";
-            } else {
             $new_hashed_pass = password_hash($new_pass, PASSWORD_DEFAULT);
             $update = $conn->prepare("UPDATE users SET password = ? WHERE id = ?");
             $update->bind_param("si", $new_hashed_pass, $userId);
@@ -46,7 +43,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_password'])) {
                 $message = "<div class='alert alert-danger shadow-sm'>Database Error. Please try again.</div>";
             }
             $update->close();
-            }
         } else {
             $message = "<div class='alert alert-danger shadow-sm'>Current password is incorrect.</div>";
         }
@@ -74,43 +70,14 @@ $stmt->close();
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="style.css">
-    <style>
-        .password-light {
-            display: inline-block;
-            width: 10px;
-            height: 10px;
-            border-radius: 50%;
-            margin-left: 8px;
-            background-color: #adb5bd;
-            vertical-align: middle;
-        }
-
-        .password-hint-hidden {
-            display: none;
-        }
-
-        .password-input-valid {
-            border-color: #198754 !important;
-            box-shadow: 0 0 0 0.2rem rgba(25, 135, 84, 0.2) !important;
-        }
-
-        .password-input-invalid {
-            border-color: #0d6efd !important;
-            box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.2) !important;
-        }
-    </style>
 </head>
 <body class="background">
 
-<nav class="navbar navbar-expand-md navbar-dark main-navbar">
-    <div class="container-fluid">
-        <a class="navbar-brand navbar-home" href="main.php">Home</a>
-        <div class="collapse navbar-collapse" id="navbar">
-            <ul class="navbar-nav ms-auto mt-2">
-                <li class="nav-item">
-                    <a class="nav-link navbar-logout" href="logout.php">Log Out</a>
-                </li>
-            </ul>
+<nav class="main-nav">
+    <div class="nav-container">
+        <a class="navbar-logo" href="main.php">My Profile</a>
+        <div class="nav-right">
+            <a class="logout-btn" href="logout.php">Log Out</a>
         </div>
     </div>
 </nav>
@@ -196,19 +163,12 @@ $stmt->close();
                         
                         <div class="row">
                             <div class="col-md-6 mb-3">
-                                <label class="form-label fw-bold text-secondary" for="new_password">
-                                    New Password
-                                    <span id="newPasswordLight" class="password-light" aria-hidden="true"></span>
-                                </label>
-                                <input type="password" id="new_password" name="new_password" class="form-control" placeholder="Min. 8 characters" required>
-                                <small id="newPasswordHint" class="text-primary password-hint-hidden">Must be at least 8 characters.</small>
+                                <label class="form-label fw-bold text-secondary">New Password</label>
+                                <input type="password" name="new_password" class="form-control" placeholder="Min. 8 characters" required>
                             </div>
                             <div class="col-md-6 mb-3">
-                                <label class="form-label fw-bold text-secondary" for="confirm_password">
-                                    Confirm New Password
-                                    <span id="confirmPasswordLight" class="password-light" aria-hidden="true"></span>
-                                </label>
-                                <input type="password" id="confirm_password" name="confirm_password" class="form-control" placeholder="Re-type new password" required>
+                                <label class="form-label fw-bold text-secondary">Confirm New Password</label>
+                                <input type="password" name="confirm_password" class="form-control" placeholder="Re-type new password" required>
                             </div>
                         </div>
 
@@ -224,74 +184,6 @@ $stmt->close();
         </div>
     </div>
 </div>
-
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    var newPasswordInput = document.getElementById('new_password');
-    var confirmPasswordInput = document.getElementById('confirm_password');
-    var newPasswordLight = document.getElementById('newPasswordLight');
-    var confirmPasswordLight = document.getElementById('confirmPasswordLight');
-    var newPasswordHint = document.getElementById('newPasswordHint');
-
-    if (!newPasswordInput || !confirmPasswordInput || !newPasswordLight || !confirmPasswordLight) {
-        return;
-    }
-
-    function setInputState(input, isValid) {
-        input.classList.remove('password-input-valid', 'password-input-invalid');
-        input.classList.add(isValid ? 'password-input-valid' : 'password-input-invalid');
-    }
-
-    function setLightState(light, state) {
-        if (state === null) {
-            light.style.backgroundColor = '#adb5bd';
-            return;
-        }
-        light.style.backgroundColor = state ? '#198754' : '#0d6efd';
-    }
-
-    function validatePasswords() {
-        var newPassword = newPasswordInput.value;
-        var confirmPassword = confirmPasswordInput.value;
-        var hasNewPasswordInput = newPassword.length > 0;
-        var hasConfirmPasswordInput = confirmPassword.length > 0;
-
-        var isLengthValid = newPassword.length >= 8;
-        var isConfirmValid = hasConfirmPasswordInput && confirmPassword === newPassword;
-
-        if (!hasNewPasswordInput) {
-            newPasswordInput.classList.remove('password-input-valid', 'password-input-invalid');
-            setLightState(newPasswordLight, null);
-            if (newPasswordHint) {
-                newPasswordHint.classList.add('password-hint-hidden');
-            }
-        } else {
-            setInputState(newPasswordInput, isLengthValid);
-            setLightState(newPasswordLight, isLengthValid);
-            if (newPasswordHint) {
-                if (isLengthValid) {
-                    newPasswordHint.classList.add('password-hint-hidden');
-                } else {
-                    newPasswordHint.classList.remove('password-hint-hidden');
-                }
-            }
-        }
-
-        if (!hasConfirmPasswordInput) {
-            confirmPasswordInput.classList.remove('password-input-valid', 'password-input-invalid');
-            setLightState(confirmPasswordLight, null);
-        } else {
-            setInputState(confirmPasswordInput, isConfirmValid);
-            setLightState(confirmPasswordLight, isConfirmValid);
-        }
-    }
-
-    newPasswordInput.addEventListener('input', validatePasswords);
-    confirmPasswordInput.addEventListener('input', validatePasswords);
-
-    validatePasswords();
-});
-</script>
 
 </body>
 </html>
