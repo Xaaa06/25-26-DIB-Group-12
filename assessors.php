@@ -32,6 +32,7 @@ if (isset($_POST['add_assessor'])) {
     $office_ph   = trim($_POST['office_phone']);
     $specialisation = trim($_POST['specialisation']);
     $max_students   = intval($_POST['max_students']);
+    $assessor_type  = $_POST['assessor_type'];
 
     // Check duplicate email
     $check = $conn->prepare("SELECT id FROM users WHERE email = ?");
@@ -51,8 +52,8 @@ if (isset($_POST['add_assessor'])) {
 
         if ($stmt->execute()) {
             // Insert into assessor_profiles
-            $prof = $conn->prepare("INSERT INTO assessor_profiles (assessor_id, department, academic_title, office_location, office_phone, specialisation, max_students, available) VALUES (?, ?, ?, ?, ?, ?, ?, 1)");
-            $prof->bind_param("ssssssi", $new_assessor_id, $department, $title, $office_loc, $office_ph, $specialisation, $max_students);
+            $prof = $conn->prepare("INSERT INTO assessor_profiles (assessor_id, department, academic_title, office_location, office_phone, specialisation, max_students, assessor_type, available) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)");            
+            $prof->bind_param("ssssssis", $new_assessor_id, $department, $title, $office_loc, $office_ph, $specialisation, $max_students, $assessor_type);
             $prof->execute();
 
             $message = "<div class='alert alert-success'>Assessor <strong>" . htmlspecialchars($name) . "</strong> registered with ID <strong>{$new_assessor_id}</strong>.</div>";
@@ -183,6 +184,14 @@ if (isset($_GET['reset_password'])) {
                 <input type="text" name="specialisation" class="form-input" placeholder="e.g. Data Science, Machine Learning">
             </div>
 
+            <div class="form-field">
+                <label class="form-label">Assessor Type</label>
+                <select name="assessor_type" class="form-select" required>
+                    <option value="Lecturer">University Lecturer</option>
+                    <option value="Industry Supervisor">Industry Supervisor</option>
+                </select>
+            </div>
+
             <div class="form-actions2">
                 <button type="submit" name="add_assessor" class="button button-primary">Register Assessor</button>
             </div>
@@ -204,6 +213,7 @@ if (isset($_GET['reset_password'])) {
                         <th>Office</th>
                         <th>Max Students</th>
                         <th>Available</th>
+                        <th>Type</th>
                         <th>Action</th>
                     </tr>
                 </thead>
@@ -211,8 +221,8 @@ if (isset($_GET['reset_password'])) {
                     <?php
                     $result = $conn->query("
                         SELECT u.assessor_id, u.full_name, u.email,
-                               ap.department, ap.academic_title, ap.office_location,
-                               ap.max_students, ap.available
+                            ap.department, ap.academic_title, ap.office_location,
+                            ap.max_students, ap.available, ap.assessor_type
                         FROM users u
                         LEFT JOIN assessor_profiles ap ON u.assessor_id = ap.assessor_id
                         WHERE u.role = 'assessor'
@@ -234,6 +244,11 @@ if (isset($_GET['reset_password'])) {
                                 <?php else: ?>
                                     <span class="badge badge-secondary">No</span>
                                 <?php endif; ?>
+                            </td>
+                            <td>
+                                <span class="badge <?php echo ($row['assessor_type'] == 'Lecturer') ? 'badge-primary' : 'badge-info'; ?>">
+                                    <?php echo htmlspecialchars($row['assessor_type'] ?? 'Not Set'); ?>
+                                </span>
                             </td>
                             <td>
                                 <a href="<?php echo basename(__FILE__); ?>?reset_password=<?php echo urlencode($row['assessor_id']); ?>"
