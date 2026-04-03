@@ -439,6 +439,32 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
             color: #004285 !important;
         }
 
+        .assign-header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+
+        .assign-header-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .assign-assessor-title {
+            margin: 0 !important;
+            text-align: left !important;
+        }
+
+        .assign-header-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
         @media (max-width: 768px) {
             .manage-filter-grid {
                 grid-template-columns: 1fr;
@@ -473,25 +499,14 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
 
         <div class="card p-4 shadow-sm mb-5">
             <form method="POST" action="internships.php" id="assign-internships-form">
-                <div class="row g-3 mb-3">
-                    <div class="col-md-6">
-                        <div class="d-flex align-items-center mb-2">
-                            <button type="button" id="assign-table-fold-btn" class="section-fold-btn" aria-expanded="true" aria-controls="assign-table-panel" title="Fold/Unfold Assign Table">
-                                ^
-                            </button>
-                        </div>
-                        <label class="form-label page-title internship-title-compact internship-section-title">Assign Assessor</label>
-                        <select name="assessor_id" class="form-select" required>
-                            <option value="">-- Select Assessor --</option>
-                            <?php
-                            $res = mysqli_query($conn, "SELECT assessor_id, full_name FROM users WHERE role='assessor' AND assessor_id IS NOT NULL ORDER BY full_name ASC");
-                            while($row = mysqli_fetch_assoc($res)) {
-                                echo "<option value='" . htmlspecialchars($row['assessor_id'], ENT_QUOTES) . "'>" . htmlspecialchars($row['full_name']) . " (" . htmlspecialchars($row['assessor_id']) . ")</option>";
-                            }
-                            ?>
-                        </select>
+                <div class="assign-header-row">
+                    <div class="assign-header-left">
+                        <button type="button" id="assign-table-fold-btn" class="section-fold-btn" aria-expanded="true" aria-controls="assign-table-panel" title="Fold/Unfold Assign Table">
+                            ^
+                        </button>
+                        <h2 class="page-title internship-section-title assign-assessor-title">Assign Assessor</h2>
                     </div>
-                    <div class="col-md-6 d-flex align-items-end justify-content-md-end gap-2">
+                    <div class="assign-header-right">
                         <button type="submit" name="assign_selected_internships" id="assign-selected-btn" class="btn btn-primary px-4" style="display:none;">
                             Assign Selected
                         </button>
@@ -499,6 +514,18 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                             Filter
                         </button>
                     </div>
+                </div>
+
+                <div class="mb-3">
+                    <select name="assessor_id" class="form-select" required>
+                        <option value="">-- Select Assessor --</option>
+                        <?php
+                        $res = mysqli_query($conn, "SELECT assessor_id, full_name FROM users WHERE role='assessor' AND assessor_id IS NOT NULL ORDER BY full_name ASC");
+                        while($row = mysqli_fetch_assoc($res)) {
+                            echo "<option value='" . htmlspecialchars($row['assessor_id'], ENT_QUOTES) . "'>" . htmlspecialchars($row['full_name']) . " (" . htmlspecialchars($row['assessor_id']) . ")</option>";
+                        }
+                        ?>
+                    </select>
                 </div>
 
                 <div id="assign-filter-panel" class="filter-panel manage-filter-panel" hidden>
@@ -552,7 +579,12 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                         <thead class="table-dark">
                             <tr>
                                 <th class="selection-cell"><input type="checkbox" id="select-all-unassigned" aria-label="Select all unassigned students"></th>
-                                <th class="column-head col-head-assign-no"><span class=internships.phpbindex="0">&lt;&gt;</span></th>
+                                <th class="column-head col-head-assign-no"><span class="column-header-label">No.</span></th>
+                                <th class="column-head col-head-assign-student-id"><span class="column-header-label">Student ID</span><span class="column-visibility-btn assign-column-toggle" data-column-key="assign-student-id" aria-pressed="false" aria-label="Toggle Student ID column" role="button" tabindex="0">&lt;&gt;</span></th>
+                                <th class="column-head col-head-assign-student-name"><span class="column-header-label">Student Name</span><span class="column-visibility-btn assign-column-toggle" data-column-key="assign-student-name" aria-pressed="false" aria-label="Toggle Student Name column" role="button" tabindex="0">&lt;&gt;</span></th>
+                                <th class="column-head col-head-assign-company"><span class="column-header-label">Company</span><span class="column-visibility-btn assign-column-toggle" data-column-key="assign-company" aria-pressed="false" aria-label="Toggle Company column" role="button" tabindex="0">&lt;&gt;</span></th>
+                                <th class="column-head col-head-assign-start-date"><span class="column-header-label">Start Date</span><span class="column-visibility-btn assign-column-toggle" data-column-key="assign-start-date" aria-pressed="false" aria-label="Toggle Start Date column" role="button" tabindex="0">&lt;&gt;</span></th>
+                                <th class="column-head col-head-assign-end-date"><span class="column-header-label">End Date</span><span class="column-visibility-btn assign-column-toggle" data-column-key="assign-end-date" aria-pressed="false" aria-label="Toggle End Date column" role="button" tabindex="0">&lt;&gt;</span></th>
                             </tr>
                         </thead>
                         <tbody>
