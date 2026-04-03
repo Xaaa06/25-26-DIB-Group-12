@@ -1,0 +1,4 @@
+student_id,email,student_name,programme_id,current_year
+2080AE83,hcyw8@gmail.com,Steven Tan,(Leave blank if none),3
+2080AE84,jdwe4@monash.edu.my,Jacob Lee,BSc1007,1
+"______________  Above are example row, delete from this row before modify  _________________",,,,

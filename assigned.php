@@ -22,7 +22,8 @@ if ($conn->connect_error) {
 }
 
 $stmt = $conn->prepare("
-    SELECT s.student_id, s.student_name, p.programme_id, p.programme_name, i.company_name
+    SELECT s.student_id, s.student_name, s.import_from_csv, s.import_file_name,
+           p.programme_id, p.programme_name, i.company_name
     FROM students s
     JOIN internships i ON s.student_id = i.student_id
     JOIN programmes p ON s.programme_id = p.programme_id
@@ -31,6 +32,25 @@ $stmt = $conn->prepare("
 $stmt->bind_param("s", $assessor_id);
 $stmt->execute();
 $result = $stmt->get_result();
+
+$assigned_rows = [];
+$csv_sources = [];
+while ($row = $result->fetch_assoc()) {
+    $is_csv = isset($row['import_from_csv']) && (int)$row['import_from_csv'] === 1;
+    $source_name = trim((string)($row['import_file_name'] ?? ''));
+
+    $row['import_type'] = $is_csv ? 'csv' : 'manual';
+    $row['import_source'] = $is_csv ? ($source_name !== '' ? $source_name : 'csv_import') : 'manual';
+
+    if ($is_csv) {
+        $csv_sources[$row['import_source']] = true;
+    }
+
+    $assigned_rows[] = $row;
+}
+
+$csv_source_list = array_keys($csv_sources);
+sort($csv_source_list, SORT_NATURAL | SORT_FLAG_CASE);
 ?>
 
 <html>
@@ -61,9 +81,7 @@ $result = $stmt->get_result();
 <div class="results-header-row">
     <a href="assessor_dashboard.php" class="header-action-btn back-link-btn">Back</a>
     <h2 class="page-title">My Assigned Students</h2>
-    <button type="button" id="filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false" aria-controls="filter-panel">
-        Filter
-    </button>
+    <div class="header-action-spacer" aria-hidden="true"></div>
 </div>
 
 <!-- Filter Panel -->
@@ -88,8 +106,21 @@ $result = $stmt->get_result();
                 <input type="text" id="filter-student-name" class="filter-input" placeholder="Search Student Name">
             </div>
             <div class="filter-field">
-                <label for="filter-company">Company</label>
-                <input type="text" id="filter-company" class="filter-input" placeholder="Search Company">
+                <label for="filter-import-from">Import From</label>
+                <select id="filter-import-from" class="filter-input">
+                    <option value="all">All</option>
+                    <option value="manual">manual</option>
+                    <option value="csv">csv</option>
+                </select>
+            </div>
+            <div class="filter-field" id="csv-file-select-field" hidden>
+                <label for="filter-csv-file">CSV File</label>
+                <select id="filter-csv-file" class="filter-input">
+                    <option value="all">All CSV Files</option>
+                    <?php foreach ($csv_source_list as $csv_file): ?>
+                        <option value="<?php echo htmlspecialchars($csv_file); ?>"><?php echo htmlspecialchars($csv_file); ?></option>
+                    <?php endforeach; ?>
+                </select>
             </div>
         </div>
         <div class="filter-actions">
@@ -101,6 +132,11 @@ $result = $stmt->get_result();
 
 <!-- Assigned Students Table -->
 <div class="table-wrapper">
+    <div class="d-flex justify-content-end mb-2">
+        <button type="button" id="filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false" aria-controls="filter-panel">
+            Filter
+        </button>
+    </div>
     <div class="table-responsive">
         <table class="table table-bordered assigned-table assigned-students-table">
             <thead>
@@ -113,15 +149,15 @@ $result = $stmt->get_result();
                 </tr>
             </thead>
             <tbody>
-                <?php while ($row = $result->fetch_assoc()): ?>
-                    <tr>
+                <?php foreach ($assigned_rows as $row): ?>
+                    <tr data-import-type="<?php echo htmlspecialchars($row['import_type']); ?>" data-import-source="<?php echo htmlspecialchars($row['import_source']); ?>">
                         <td class="id-col"><?php echo htmlspecialchars($row['student_id']); ?></td>
                         <td class="name-col"><?php echo htmlspecialchars($row['student_name']); ?></td>
                         <td><?php echo htmlspecialchars($row['programme_id']); ?></td>
                         <td><?php echo htmlspecialchars($row['programme_name']); ?></td>
                         <td class="company-col"><?php echo htmlspecialchars($row['company_name']); ?></td>
                     </tr>
-                <?php endwhile; ?>
+                <?php endforeach; ?>
             </tbody>
         </table>
     </div>

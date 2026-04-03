@@ -7,6 +7,9 @@
 -- Server version: 5.7.24
 -- PHP Version: 8.3.1
 
+CREATE DATABASE IF NOT EXISTS `comp1044_database`;
+USE `comp1044_database`;
+
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
 SET time_zone = "+00:00";
@@ -46,10 +49,7 @@ INSERT INTO `users` (`id`, `user_id`, `assessor_id`, `email`, `password`, `full_
 (3, 3,    NULL,   'hcyjw4@nottingham.edu.my',            'hcyjw4@nottingham.edu.my',            'Wong Jun Bin',                                 'admin'),
 (4, NULL, 'A001', 'ChyeCheah.Tan@nottingham.edu.my',     'ChyeCheah.Tan@nottingham.edu.my',     'Dr Tan Chye Cheah',                            'assessor'),
 (5, NULL, 'A002', 'hcxwm1@nottingham.edu.my',            'hcxwm1@nottingham.edu.my',            'Ms Kelly Tan Kai Ling',                        'assessor'),
-(6, NULL, 'A003', 'hcymt2@nottingham.edu.my',            'hcymt2@nottingham.edu.my',            'Ms Chinthanika Nelummali Jayani Iddamaloda',   'assessor'),
-(7, NULL, 'A004', 'meiqi.lee@apple.com', 'meiqi.lee@apple.com', 'Lee Mei Qi', 'assessor'),
-(8, NULL, 'A005', 'ahmad.zaki@microsoft.com', 'ahmad.zaki@microsoft.com', 'Ahmad Zaki Bin Idris', 'assessor'),
-(9, NULL, 'A006', 'pravin.kumar@google.com', 'pravin.kumar@google.com', 'Pravin Kumar', 'assessor');
+(6, NULL, 'A003', 'hcymt2@nottingham.edu.my',            'hcymt2@nottingham.edu.my',            'Ms Chinthanika Nelummali Jayani Iddamaloda',   'assessor');
 
 -- ========================================================
 -- TABLE: assessor_profiles
@@ -58,26 +58,26 @@ INSERT INTO `users` (`id`, `user_id`, `assessor_id`, `email`, `password`, `full_
 -- ========================================================
 
 CREATE TABLE `assessor_profiles` (
-  `assessor_id`     varchar(20)  NOT NULL,
-  `department`      varchar(150) NOT NULL,
-  `academic_title`  varchar(50)  DEFAULT NULL,
-  `office_location` varchar(100) DEFAULT NULL,
-  `office_phone`    varchar(30)  DEFAULT NULL,
-  `specialisation`  varchar(255) DEFAULT NULL,
-  `max_students`    int(11)      NOT NULL DEFAULT 10,
-  `available`       tinyint(1)   NOT NULL DEFAULT 1,
-  `assessor_type`   ENUM('Lecturer', 'Industry Supervisor') NOT NULL DEFAULT 'Lecturer',
+  `assessor_id`        varchar(20)  NOT NULL,             -- FK → users.assessor_id
+  `department`         varchar(150) NOT NULL,             -- e.g. "School of Computer Science"
+  `academic_title`     varchar(50)  DEFAULT NULL,         -- e.g. "Dr", "Prof", "Ms"
+  `office_location`    varchar(100) DEFAULT NULL,         -- e.g. "Block A, Room 203"
+  `office_phone`       varchar(30)  DEFAULT NULL,         -- e.g. "+60 3-8924 8000"
+  `specialisation`     varchar(255) DEFAULT NULL,         -- research / teaching area(s)
+  `max_students`       int(11)      NOT NULL DEFAULT 10,  -- max students this assessor can supervise
+  `available`          tinyint(1)   NOT NULL DEFAULT 1,   -- 1 = accepting students, 0 = full / unavailable
   PRIMARY KEY (`assessor_id`),
-  CONSTRAINT `assessor_profiles_ibfk_1` FOREIGN KEY (`assessor_id`) REFERENCES `users` (`assessor_id`) ON DELETE CASCADE ON UPDATE CASCADE
+  CONSTRAINT `assessor_profiles_ibfk_1`
+    FOREIGN KEY (`assessor_id`) REFERENCES `users` (`assessor_id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
-INSERT INTO `assessor_profiles` (`assessor_id`, `department`, `academic_title`, `office_location`, `office_phone`, `specialisation`, `max_students`, `available`, `assessor_type`) VALUES
-('A001', 'School of Computer Science', 'Dr', 'Block A, Room 101', '+60 3-8924 8101', 'Data Science, Machine Learning', 10, 1, 'Lecturer'),
-('A002', 'School of Computer Science', 'Ms', 'Block A, Room 102', '+60 3-8924 8102', 'Software Engineering, Web Development', 10, 1, 'Lecturer'),
-('A003', 'School of Mathematical Sciences', 'Ms', 'Block B, Room 203', '+60 3-8924 8203', 'Applied Mathematics, Statistics', 10, 1, 'Lecturer'),
-('A004', 'iOS Engineering Unit', 'Ms', 'The Exchange TRX, Kuala Lumpur', '+60 3-2109 4000', 'Swift & Mobile Ecosystems', 10, 1, 'Industry Supervisor'),
-('A005', 'Cloud Solutions Architecture', 'Mr', 'Menara Shell, KL Sentral', '+60 3-2260 1088', 'Azure Cloud & Data Security', 10, 1, 'Industry Supervisor'),
-('A006', 'Search Quality & Operations', 'Mr', 'Axiata Tower, KL Sentral', '+60 3-2203 2800', 'Machine Learning & Local Search', 10, 1, 'Industry Supervisor');-- ========================================================
+INSERT INTO `assessor_profiles` (`assessor_id`, `department`, `academic_title`, `office_location`, `office_phone`, `specialisation`, `max_students`, `available`) VALUES
+('A001', 'School of Computer Science',     'Dr', 'Block A, Room 101', '+60 3-8924 8101', 'Data Science, Machine Learning',             10, 1),
+('A002', 'School of Computer Science',     'Ms', 'Block A, Room 102', '+60 3-8924 8102', 'Software Engineering, Web Development',      10, 1),
+('A003', 'School of Mathematical Sciences','Ms', 'Block B, Room 203', '+60 3-8924 8203', 'Applied Mathematics, Statistics',            10, 1);
+
+
+-- ========================================================
 -- TABLE: programmes  (unchanged)
 -- ========================================================
 
