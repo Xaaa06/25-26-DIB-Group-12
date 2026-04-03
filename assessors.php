@@ -42,6 +42,7 @@ if (isset($_POST['add_assessor'])) {
     $office_ph   = trim($_POST['office_phone']);
     $specialisation = trim($_POST['specialisation']);
     $max_students   = intval($_POST['max_students']);
+    $assessor_type = $_POST['assessor_type'];
 
     // Check duplicate email
     $check = $conn->prepare("SELECT id FROM users WHERE email = ?");
@@ -63,8 +64,8 @@ if (isset($_POST['add_assessor'])) {
             // Insert into assessor_profiles
             $import_from_csv = 0;
             $import_file_name = null;
-            $prof = $conn->prepare("INSERT INTO assessor_profiles (assessor_id, department, academic_title, office_location, office_phone, specialisation, max_students, available, import_from_csv, import_file_name) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)");
-            $prof->bind_param("ssssssiis", $new_assessor_id, $department, $title, $office_loc, $office_ph, $specialisation, $max_students, $import_from_csv, $import_file_name);
+            $prof = $conn->prepare("INSERT INTO assessor_profiles (assessor_id, department, academic_title, office_location, office_phone, specialisation, max_students, assessor_type, available) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)");
+            $prof->bind_param("ssssssis", $new_assessor_id, $department, $title, $office_loc, $office_ph, $specialisation, $max_students, $assessor_type);
             $prof->execute();
 
             $message = "<div class='alert alert-success'>Assessor <strong>" . htmlspecialchars($name) . "</strong> registered with ID <strong>{$new_assessor_id}</strong>.</div>";
@@ -1073,7 +1074,13 @@ if (isset($_POST['update_password'])) {
                 <label class="form-label">Specialisation</label>
                 <input type="text" name="specialisation" class="form-input" placeholder="e.g. Data Science, Machine Learning">
             </div>
-
+            <div class="form-field">
+                <label class="form-label">Assessor Type</label>
+                <select name="assessor_type" class="form-select" required>
+                    <option value="Lecturer">University Lecturer</option>
+                    <option value="Industry Supervisor">Industry Supervisor</option>
+                </select>
+            </div>
             <div class="form-actions2">
                 <button type="submit" name="add_assessor" class="button button-primary">Register Assessor</button>
             </div>
@@ -1225,17 +1232,18 @@ if (isset($_POST['update_password'])) {
                             <th class="column-head col-head-assessor-office"><span class="column-header-label">Office</span><span class="column-visibility-btn" data-column-key="assessor-office" aria-pressed="false" aria-label="Toggle Office column" role="button" tabindex="0">&lt;&gt;</span></th>
                             <th class="column-head col-head-assessor-max-students"><span class="column-header-label">Max Students</span><span class="column-visibility-btn" data-column-key="assessor-max-students" aria-pressed="false" aria-label="Toggle Max Students column" role="button" tabindex="0">&lt;&gt;</span></th>
                             <th class="column-head col-head-assessor-available"><span class="column-header-label">Available</span><span class="column-visibility-btn" data-column-key="assessor-available" aria-pressed="false" aria-label="Toggle Available column" role="button" tabindex="0">&lt;&gt;</span></th>
+                            <th class="column-head col-head-assessor-type"><span class="column-header-label">Type</span><span class="column-visibility-btn" data-column-key="assessor-type" aria-pressed="false" aria-label="Toggle Type column" role="button" tabindex="0">&lt;&gt;</span></th>
                         </tr>
                     </thead>
                     <tbody id="current-assessors-body">
                         <?php
                         $display_index = 1;
-                        $result = $conn->query(" 
+                        $result = $conn->query("
                             SELECT u.assessor_id, u.full_name, u.email,
-                                   ap.department, ap.academic_title, ap.office_location,
-                                   ap.max_students, ap.available
-                            FROM assessor_profiles ap
-                            INNER JOIN users u ON ap.assessor_id = u.assessor_id
+                                ap.department, ap.academic_title, ap.office_location,
+                                ap.max_students, ap.available, ap.assessor_type
+                            FROM users u
+                            LEFT JOIN assessor_profiles ap ON u.assessor_id = ap.assessor_id
                             WHERE u.role = 'assessor'
                             ORDER BY u.assessor_id ASC
                         ");
@@ -1258,6 +1266,11 @@ if (isset($_POST['update_password'])) {
                                         <span class="badge badge-secondary">No</span>
                                     <?php endif; ?>
                                 </td>
+                                <td>
+                                    <span class="badge <?php echo ($row['assessor_type'] == 'Lecturer') ? 'badge-primary' : 'badge-info'; ?>">
+                                        <?php echo htmlspecialchars($row['assessor_type']); ?>
+                                    </span>
+                                </td>                                                                
                             </tr>
                             <?php $display_index++; ?>
                         <?php endwhile; ?>
