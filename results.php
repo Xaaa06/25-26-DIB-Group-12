@@ -122,6 +122,66 @@ $components = [
     <link rel="stylesheet" href="style.css">
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="style.js"></script>
+    <style>
+        .results-table .column-visibility-btn {
+            margin-left: 6px;
+            color: #6d87aa;
+            background: transparent;
+            border: 0;
+            padding: 0;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            line-height: 1.1;
+            user-select: none;
+        }
+
+        .results-table .column-visibility-btn:hover {
+            color: #1b4f90;
+        }
+
+        .results-table .column-visibility-btn[aria-pressed='true'] {
+            color: #ffffff;
+            text-shadow: 0 0 8px rgba(255, 255, 255, 0.35);
+        }
+
+        .results-table .column-header-label {
+            vertical-align: middle;
+        }
+
+        .results-table.col-hidden-student-id th.col-head-student-id,
+        .results-table.col-hidden-student-name th.col-head-student-name {
+            width: 34px;
+            min-width: 34px;
+            max-width: 34px;
+            padding-left: 4px;
+            padding-right: 4px;
+            text-align: center;
+        }
+
+        .results-table.col-hidden-student-id th.col-head-student-id .column-header-label,
+        .results-table.col-hidden-student-name th.col-head-student-name .column-header-label {
+            display: none;
+        }
+
+        .results-table.col-hidden-student-id td.id-col,
+        .results-table.col-hidden-student-name td.name-col {
+            font-size: 0;
+            color: transparent;
+            min-width: 0;
+            max-width: 1px;
+            width: 1px;
+            overflow: hidden;
+            white-space: nowrap;
+            padding-left: 0;
+            padding-right: 0;
+        }
+
+        .results-table.col-hidden-student-id td.id-col *,
+        .results-table.col-hidden-student-name td.name-col * {
+            visibility: hidden;
+        }
+    </style>
 </head>
 
 <body class="background">
@@ -188,11 +248,11 @@ $components = [
     </div>
 
     <div class="table-wrapper">
-        <table class="results-table">
+        <table id="results-table-main" class="results-table">
             <thead>
                 <tr>
-                    <th class="id-col">Student ID</th>
-                    <th class="name-col">Student Name</th>
+                    <th class="id-col col-head-student-id"><span class="column-header-label">Student ID</span><span class="column-visibility-btn" data-column-key="student-id" aria-pressed="false" aria-label="Toggle Student ID column" role="button" tabindex="0">&lt;&gt;</span></th>
+                    <th class="name-col col-head-student-name"><span class="column-header-label">Student Name</span><span class="column-visibility-btn" data-column-key="student-name" aria-pressed="false" aria-label="Toggle Student Name column" role="button" tabindex="0">&lt;&gt;</span></th>
                     <th class="company-col">
                         <span class="sort-label">Company</span>
                         <button type="button" id="company-sequence-toggle" class="sort-btn"
@@ -290,5 +350,44 @@ $components = [
             </tbody>
         </table>
     </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var resultsTable = document.getElementById('results-table-main');
+        if (!resultsTable) {
+            return;
+        }
+
+        var columnVisibilityButtons = resultsTable.querySelectorAll('.column-visibility-btn');
+        if (!columnVisibilityButtons.length) {
+            return;
+        }
+
+        function setToggleState(toggle, isHidden) {
+            toggle.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
+        }
+
+        columnVisibilityButtons.forEach(function (toggle) {
+            function toggleColumn() {
+                var columnKey = toggle.getAttribute('data-column-key');
+                if (!columnKey) {
+                    return;
+                }
+
+                var className = 'col-hidden-' + columnKey;
+                var isHidden = resultsTable.classList.toggle(className);
+                setToggleState(toggle, isHidden);
+            }
+
+            toggle.addEventListener('click', toggleColumn);
+            toggle.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    toggleColumn();
+                }
+            });
+        });
+    });
+    </script>
 </body>
 </html>
