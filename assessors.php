@@ -368,7 +368,7 @@ if (isset($_POST['import_assessors_csv'])) {
                                 $available = $row_data['available'];
                                 $import_from_csv = 1;
 
-                                $profile_stmt->bind_param('sssssisiis', $assessor_id, $department, $academic_title, $specialisation, $max_students, $assessor_type, $available, $import_from_csv, $import_file_name);
+                                $profile_stmt->bind_param('ssssisiis', $assessor_id, $department, $academic_title, $specialisation, $max_students, $assessor_type, $available, $import_from_csv, $import_file_name);
                                 if (!$profile_stmt->execute()) {
                                     throw new Exception("Profile insert failed at row " . $row_data['row_number'] . ": " . $profile_stmt->error);
                                 }
@@ -610,6 +610,14 @@ if (isset($_POST['update_password'])) {
         }
     }
 }
+
+$assessor_csv_sources = [];
+$assessor_csv_result = $conn->query("SELECT DISTINCT import_file_name FROM assessor_profiles WHERE import_from_csv = 1 AND import_file_name IS NOT NULL AND import_file_name <> '' ORDER BY import_file_name ASC");
+if ($assessor_csv_result) {
+    while ($csv_row = $assessor_csv_result->fetch_assoc()) {
+        $assessor_csv_sources[] = $csv_row['import_file_name'];
+    }
+}
 ?>
 
 <!DOCTYPE html>
@@ -618,6 +626,7 @@ if (isset($_POST['update_password'])) {
     <meta charset="UTF-8">
     <title>Manage Assessors - Admin</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <style>
         .assessors-page-container {
@@ -660,6 +669,54 @@ if (isset($_POST['update_password'])) {
             padding: 7px 10px;
             font-size: 14px;
             background-color: #ffffff;
+        }
+
+        .manage-filter-field .select2-container {
+            width: 100% !important;
+        }
+
+        .manage-filter-field .select2-container--default .select2-selection--single {
+            border: 1px solid #b7c8e2;
+            border-radius: 6px;
+            background: #ffffff;
+            min-height: 0;
+            height: auto;
+            padding: 7px 10px;
+        }
+
+        .manage-filter-field .select2-container--default .select2-selection--single .select2-selection__rendered {
+            padding-left: 0;
+            padding-right: 22px;
+            color: #1d2e4d;
+            font-size: 14px;
+            line-height: normal;
+        }
+
+        .manage-filter-field .select2-container--default .select2-selection--single .select2-selection__arrow {
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            height: auto;
+            width: 16px;
+        }
+
+        .manage-filter-field .select2-container--default.select2-container--focus .select2-selection--single,
+        .manage-filter-field .select2-container--default.select2-container--open .select2-selection--single {
+            border-color: #0c5bad;
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(12, 91, 173, 0.15);
+        }
+
+        .manage-filter-field .select2-dropdown {
+            border: 1px solid #b7c8e2;
+            border-radius: 6px;
+        }
+
+        .manage-filter-field .select2-search--dropdown .select2-search__field {
+            border: 1px solid #b7c8e2;
+            border-radius: 6px;
+            padding: 7px 10px;
+            font-size: 14px;
         }
 
         .manage-filter-actions {
@@ -1195,7 +1252,7 @@ if (isset($_POST['update_password'])) {
                         </div>
 
                         <div class="csv-sample">
-                            <div class="csv-sample-title">Required Header</div>
+                            <div class="csv-sample-title">Required Header (OPTIONAL VALUE CAN BE BLANK)</div>
                             <code>assessor_id,full_name,email,password,department,academic_title,specialisation,max_students,assessor_type,available</code>
                         </div>
                     </div>
@@ -1287,7 +1344,12 @@ if (isset($_POST['update_password'])) {
                     </div>
                     <div class="manage-filter-field" id="assessor-csv-file-search-field" hidden>
                         <label for="filter-assessor-csv-file-name">CSV File Name</label>
-                        <input type="text" id="filter-assessor-csv-file-name" placeholder="Search CSV file name">
+                        <select id="filter-assessor-csv-file-name">
+                            <option value="all">All CSV Files</option>
+                            <?php foreach ($assessor_csv_sources as $csv_source): ?>
+                                <option value="<?php echo htmlspecialchars($csv_source); ?>"><?php echo htmlspecialchars($csv_source); ?></option>
+                            <?php endforeach; ?>
+                        </select>
                     </div>
                 </div>
 
@@ -1316,7 +1378,6 @@ if (isset($_POST['update_password'])) {
                             <th class="column-head col-head-assessor-type"><span class="column-header-label">Role</span><span class="column-visibility-btn" data-column-key="assessor-type" aria-pressed="false" aria-label="Toggle Type column" role="button" tabindex="0">&lt;&gt;</span></th>
                             <th class="column-head col-head-assessor-import"><span class="column-header-label">Import</span><span class="column-visibility-btn" data-column-key="assessor-import" aria-pressed="false" aria-label="Toggle Import column" role="button" tabindex="0">&lt;&gt;</span></th>
                             <th class="column-head col-head-assessor-available"><span class="column-header-label">Available</span><span class="column-visibility-btn" data-column-key="assessor-available" aria-pressed="false" aria-label="Toggle Available column" role="button" tabindex="0">&lt;&gt;</span></th>
-                        <th>Actions</th>
                     </tr>
                 </thead>
                     <tbody id="current-assessors-body">
@@ -1352,10 +1413,6 @@ if (isset($_POST['update_password'])) {
                                         <span class="badge-secondary">No</span>
                                     <?php endif; ?>
                                 </td>
-                                <td class="action-buttons">
-                                    <a href="?edit_password=<?php echo urlencode($row['assessor_id']); ?>" class="btn btn-sm btn-warning">Reset Pwd</a>
-                                    <a href="?delete_assessor=<?php echo urlencode($row['assessor_id']); ?>" class="btn btn-sm btn-danger" onclick="return confirm('Delete this assessor? This will also remove all their assessment records.');">Delete</a>
-                                </td>
                             </tr>
                             <?php $display_index++; ?>
                         <?php endwhile; ?>
@@ -1366,6 +1423,8 @@ if (isset($_POST['update_password'])) {
     </div>
 </div>
 
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     var modalOverlay = document.getElementById('importCsvModal');
@@ -1386,6 +1445,13 @@ document.addEventListener('DOMContentLoaded', function () {
     var selectAllAssessors = document.getElementById('select-all-assessors');
     var assessorImportSelect = document.getElementById('filter-assessor-import');
     var assessorCsvFileSearchField = document.getElementById('assessor-csv-file-search-field');
+    var assessorCsvFileNameSelect = document.getElementById('filter-assessor-csv-file-name');
+
+    if (window.jQuery && window.jQuery.fn && window.jQuery.fn.select2 && assessorCsvFileNameSelect) {
+        window.jQuery(assessorCsvFileNameSelect).select2({
+            width: '100%'
+        });
+    }
 
     window.openImportModal = function () {
         if (!modalOverlay) {
@@ -1477,7 +1543,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var rows = assessorsTableBody.querySelectorAll('tr');
         rows.forEach(function (row) {
             var cells = row.querySelectorAll('td');
-            if (cells.length < 13) {
+            if (cells.length < 11) {
                 return;
             }
 
@@ -1486,9 +1552,10 @@ document.addEventListener('DOMContentLoaded', function () {
             var emailValue = cells[4].textContent;
             var departmentValue = cells[5].textContent;
             var titleValue = cells[6].textContent;
-            var typeValue = normalizeText(cells[9].textContent);
-            var importValue = normalizeText(cells[10].textContent);
-            var availableValue = normalizeText(cells[11].textContent);
+            var typeValue = normalizeText(cells[8].textContent);
+            var importValue = normalizeText(cells[9].textContent);
+            var availableValue = normalizeText(cells[10].textContent);
+            var importSourceValue = normalizeText(row.getAttribute('data-import-source'));
 
             var textPass =
                 textMatches(idValue, idFilter, matchMode) &&
@@ -1509,8 +1576,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 importPass = importValue === 'manual';
             } else if (importFilter === 'csv') {
                 importPass = importValue !== 'manual';
-                if (importPass && normalizeText(csvFileNameFilter) !== '') {
-                    importPass = textMatches(importValue, csvFileNameFilter, matchMode);
+                if (importPass && csvFileNameFilter !== 'all') {
+                    importPass = importSourceValue === normalizeText(csvFileNameFilter);
                 }
             }
 
@@ -1624,7 +1691,10 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('filter-assessor-title').value = '';
         document.getElementById('filter-assessor-type').value = 'all';
         document.getElementById('filter-assessor-import').value = 'all';
-        document.getElementById('filter-assessor-csv-file-name').value = '';
+        document.getElementById('filter-assessor-csv-file-name').value = 'all';
+        if (window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
+            window.jQuery('#filter-assessor-csv-file-name').trigger('change.select2');
+        }
         document.getElementById('filter-assessor-available').value = 'all';
 
         var startsWith = document.querySelector('input[name="assessor-filter-match-mode"][value="startsWith"]');
@@ -1693,9 +1763,8 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    var assessorCsvFileNameInput = document.getElementById('filter-assessor-csv-file-name');
-    if (assessorCsvFileNameInput) {
-        assessorCsvFileNameInput.addEventListener('input', applyAssessorTableFilter);
+    if (assessorCsvFileNameSelect) {
+        assessorCsvFileNameSelect.addEventListener('change', applyAssessorTableFilter);
     }
 
     if (assessorsTableBody) {

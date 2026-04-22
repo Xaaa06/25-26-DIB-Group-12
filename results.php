@@ -10,6 +10,7 @@ if (!isset($_SESSION['user_id']) || !isset($_SESSION['role'])) {
 
 $user_id = $_SESSION['user_id'];
 $role = $_SESSION['role'];
+$page_message = '';
 
 if ($role === 'admin') {
     $dashboard_link = 'admin_dashboard.php';
@@ -176,6 +177,258 @@ $components = [
     'project_management',
     'time_management',
 ];
+
+if (isset($_POST['export_selected_results'])) {
+    $selected_results = $_POST['selected_results'] ?? [];
+    if (!is_array($selected_results) || empty($selected_results)) {
+        $page_message = "<div class='alert alert-warning'>Please select at least one row to export.</div>";
+    } else {
+        $clean_student_ids = [];
+        foreach ($selected_results as $student_id) {
+            $student_id = trim((string)$student_id);
+            if ($student_id !== '') {
+                $clean_student_ids[$student_id] = true;
+            }
+        }
+
+        if (!empty($clean_student_ids)) {
+            $student_ids = array_keys($clean_student_ids);
+            $placeholders = implode(',', array_fill(0, count($student_ids), '?'));
+
+            if ($role === 'admin') {
+                $export_sql = "SELECT
+                                students.student_id,
+                                students.student_name,
+                                internships.internship_id,
+                                internships.company_name,
+
+                                MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.undertaking_tasks END) AS lecturer_undertaking_tasks,
+                                MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.health_safety END) AS lecturer_health_safety,
+                                MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.theory_use END) AS lecturer_theory_use,
+                                MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.report_presentation END) AS lecturer_report_presentation,
+                                MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.language_clarity END) AS lecturer_language_clarity,
+                                MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.lifelong_learning END) AS lecturer_lifelong_learning,
+                                MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.project_management END) AS lecturer_project_management,
+                                MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.time_management END) AS lecturer_time_management,
+                                MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.final_score END) AS lecturer_final_score,
+                                MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.comments END) AS lecturer_comments,
+
+                                MAX(CASE WHEN a.assessor_role = 'Supervisor' THEN a.undertaking_tasks END) AS supervisor_undertaking_tasks,
+                                MAX(CASE WHEN a.assessor_role = 'Supervisor' THEN a.health_safety END) AS supervisor_health_safety,
+                                MAX(CASE WHEN a.assessor_role = 'Supervisor' THEN a.theory_use END) AS supervisor_theory_use,
+                                MAX(CASE WHEN a.assessor_role = 'Supervisor' THEN a.report_presentation END) AS supervisor_report_presentation,
+                                MAX(CASE WHEN a.assessor_role = 'Supervisor' THEN a.language_clarity END) AS supervisor_language_clarity,
+                                MAX(CASE WHEN a.assessor_role = 'Supervisor' THEN a.lifelong_learning END) AS supervisor_lifelong_learning,
+                                MAX(CASE WHEN a.assessor_role = 'Supervisor' THEN a.project_management END) AS supervisor_project_management,
+                                MAX(CASE WHEN a.assessor_role = 'Supervisor' THEN a.time_management END) AS supervisor_time_management,
+                                MAX(CASE WHEN a.assessor_role = 'Supervisor' THEN a.final_score END) AS supervisor_final_score,
+                                MAX(CASE WHEN a.assessor_role = 'Supervisor' THEN a.comments END) AS supervisor_comments
+
+                            FROM students
+                            LEFT JOIN internships ON students.student_id = internships.student_id
+                            LEFT JOIN assessments a ON internships.internship_id = a.internship_id
+                            WHERE students.student_id IN ({$placeholders})
+                            GROUP BY students.student_id, students.student_name, internships.internship_id, internships.company_name
+                            ORDER BY students.student_id ASC";
+
+                $export_stmt = $conn->prepare($export_sql);
+                if ($export_stmt) {
+                    $types = str_repeat('s', count($student_ids));
+                    $export_stmt->bind_param($types, ...$student_ids);
+                    $export_stmt->execute();
+                    $export_result = $export_stmt->get_result();
+
+                    $filename = 'selected_assessment_results_' . date('Ymd_His') . '.csv';
+                    header('Content-Type: text/csv; charset=utf-8');
+                    header('Content-Disposition: attachment; filename=' . $filename);
+
+                    $output = fopen('php://output', 'w');
+                    fputcsv($output, [
+                        'student_id',
+                        'student_name',
+                        'company_name',
+                        'undertaking_tasks',
+                        'health_safety',
+                        'theory_use',
+                        'report_presentation',
+                        'language_clarity',
+                        'lifelong_learning',
+                        'project_management',
+                        'time_management',
+                        'final_score',
+                        'status',
+                        'lecturer_comments',
+                        'supervisor_comments'
+                    ]);
+
+                    while ($row = $export_result->fetch_assoc()) {
+                        $lecturer_graded = !is_null($row['lecturer_final_score']);
+                        $supervisor_graded = !is_null($row['supervisor_final_score']);
+                        $both_graded = $lecturer_graded && $supervisor_graded;
+                        $partial_graded = ($lecturer_graded || $supervisor_graded) && !$both_graded;
+
+                        $avg_scores = [];
+                        foreach ($components as $comp) {
+                            $lecturer_val = floatval($row['lecturer_' . $comp] ?? -1);
+                            $supervisor_val = floatval($row['supervisor_' . $comp] ?? -1);
+
+                            if ($lecturer_val >= 0 && $supervisor_val >= 0) {
+                                $avg_scores[$comp] = ($lecturer_val + $supervisor_val) / 2;
+                            } elseif ($lecturer_val >= 0) {
+                                $avg_scores[$comp] = $lecturer_val;
+                            } elseif ($supervisor_val >= 0) {
+                                $avg_scores[$comp] = $supervisor_val;
+                            } else {
+                                $avg_scores[$comp] = null;
+                            }
+                        }
+
+                        if ($both_graded) {
+                            $avg_final_score = (floatval($row['lecturer_final_score']) + floatval($row['supervisor_final_score'])) / 2;
+                            $status = 'Both Graded';
+                        } elseif ($partial_graded) {
+                            $avg_final_score = $lecturer_graded ? floatval($row['lecturer_final_score']) : floatval($row['supervisor_final_score']);
+                            $status = 'Partially Graded';
+                        } else {
+                            $avg_final_score = null;
+                            $status = 'Not Graded';
+                        }
+
+                        fputcsv($output, [
+                            $row['student_id'],
+                            $row['student_name'],
+                            $row['company_name'] ?? 'Not assigned',
+                            $avg_scores['undertaking_tasks'] !== null ? number_format($avg_scores['undertaking_tasks'], 2, '.', '') : '-',
+                            $avg_scores['health_safety'] !== null ? number_format($avg_scores['health_safety'], 2, '.', '') : '-',
+                            $avg_scores['theory_use'] !== null ? number_format($avg_scores['theory_use'], 2, '.', '') : '-',
+                            $avg_scores['report_presentation'] !== null ? number_format($avg_scores['report_presentation'], 2, '.', '') : '-',
+                            $avg_scores['language_clarity'] !== null ? number_format($avg_scores['language_clarity'], 2, '.', '') : '-',
+                            $avg_scores['lifelong_learning'] !== null ? number_format($avg_scores['lifelong_learning'], 2, '.', '') : '-',
+                            $avg_scores['project_management'] !== null ? number_format($avg_scores['project_management'], 2, '.', '') : '-',
+                            $avg_scores['time_management'] !== null ? number_format($avg_scores['time_management'], 2, '.', '') : '-',
+                            $avg_final_score !== null ? number_format($avg_final_score, 2, '.', '') : '-',
+                            $status,
+                            $row['lecturer_comments'] ?? '',
+                            $row['supervisor_comments'] ?? ''
+                        ]);
+                    }
+
+                    fclose($output);
+                    exit;
+                }
+            } else {
+                $assessor_id = $_SESSION['assessor_id'] ?? '';
+                $assessor_role = 'Lecturer';
+                $role_query = "SELECT assessor_type FROM assessor_profiles WHERE assessor_id = ?";
+                $role_stmt = $conn->prepare($role_query);
+                if ($role_stmt) {
+                    $role_stmt->bind_param('s', $assessor_id);
+                    $role_stmt->execute();
+                    $role_result = $role_stmt->get_result();
+                    $assessor_role_row = $role_result ? $role_result->fetch_assoc() : null;
+                    $assessor_role = $assessor_role_row ? $assessor_role_row['assessor_type'] : 'Lecturer';
+                    $role_stmt->close();
+                }
+
+                if ($assessor_role === 'Lecturer') {
+                    $export_sql = "SELECT
+                                    students.student_id,
+                                    students.student_name,
+                                    internships.company_name,
+                                    a.undertaking_tasks,
+                                    a.health_safety,
+                                    a.theory_use,
+                                    a.report_presentation,
+                                    a.language_clarity,
+                                    a.lifelong_learning,
+                                    a.project_management,
+                                    a.time_management,
+                                    a.final_score,
+                                    a.comments
+                                FROM students
+                                INNER JOIN internships ON students.student_id = internships.student_id
+                                LEFT JOIN assessments a ON internships.internship_id = a.internship_id AND a.assessor_role = 'Lecturer'
+                                WHERE internships.lecturer_id = ? AND students.student_id IN ({$placeholders})
+                                ORDER BY students.student_id ASC";
+                } else {
+                    $export_sql = "SELECT
+                                    students.student_id,
+                                    students.student_name,
+                                    internships.company_name,
+                                    a.undertaking_tasks,
+                                    a.health_safety,
+                                    a.theory_use,
+                                    a.report_presentation,
+                                    a.language_clarity,
+                                    a.lifelong_learning,
+                                    a.project_management,
+                                    a.time_management,
+                                    a.final_score,
+                                    a.comments
+                                FROM students
+                                INNER JOIN internships ON students.student_id = internships.student_id
+                                LEFT JOIN assessments a ON internships.internship_id = a.internship_id AND a.assessor_role = 'Supervisor'
+                                WHERE internships.supervisor_id = ? AND students.student_id IN ({$placeholders})
+                                ORDER BY students.student_id ASC";
+                }
+
+                $export_stmt = $conn->prepare($export_sql);
+                if ($export_stmt) {
+                    $types = 's' . str_repeat('s', count($student_ids));
+                    $params = array_merge([$assessor_id], $student_ids);
+                    $export_stmt->bind_param($types, ...$params);
+                    $export_stmt->execute();
+                    $export_result = $export_stmt->get_result();
+
+                    $filename = 'selected_assessment_results_' . date('Ymd_His') . '.csv';
+                    header('Content-Type: text/csv; charset=utf-8');
+                    header('Content-Disposition: attachment; filename=' . $filename);
+
+                    $output = fopen('php://output', 'w');
+                    fputcsv($output, [
+                        'student_id',
+                        'student_name',
+                        'company_name',
+                        'undertaking_tasks',
+                        'health_safety',
+                        'theory_use',
+                        'report_presentation',
+                        'language_clarity',
+                        'lifelong_learning',
+                        'project_management',
+                        'time_management',
+                        'final_score',
+                        'status',
+                        'comments'
+                    ]);
+
+                    while ($row = $export_result->fetch_assoc()) {
+                        $is_graded = !is_null($row['final_score']);
+                        fputcsv($output, [
+                            $row['student_id'],
+                            $row['student_name'],
+                            $row['company_name'] ?? 'Not assigned',
+                            $is_graded ? number_format((float)$row['undertaking_tasks'], 2, '.', '') : '-',
+                            $is_graded ? number_format((float)$row['health_safety'], 2, '.', '') : '-',
+                            $is_graded ? number_format((float)$row['theory_use'], 2, '.', '') : '-',
+                            $is_graded ? number_format((float)$row['report_presentation'], 2, '.', '') : '-',
+                            $is_graded ? number_format((float)$row['language_clarity'], 2, '.', '') : '-',
+                            $is_graded ? number_format((float)$row['lifelong_learning'], 2, '.', '') : '-',
+                            $is_graded ? number_format((float)$row['project_management'], 2, '.', '') : '-',
+                            $is_graded ? number_format((float)$row['time_management'], 2, '.', '') : '-',
+                            $is_graded ? number_format((float)$row['final_score'], 2, '.', '') : '-',
+                            $is_graded ? 'Graded' : 'Not Graded',
+                            $row['comments'] ?? ''
+                        ]);
+                    }
+
+                    fclose($output);
+                    exit;
+                }
+            }
+        }
+    }
+}
 ?>
 
 <!DOCTYPE html>
@@ -263,6 +516,27 @@ $components = [
             font-size: 11px;
             color: #666;
         }
+
+        .results-select-cell {
+            width: 46px;
+            min-width: 46px;
+            text-align: center;
+        }
+
+        .results-no-col {
+            width: 64px;
+            min-width: 64px;
+            text-align: center;
+            font-weight: 700;
+        }
+
+        .results-header-actions {
+            grid-column: 3;
+            justify-self: end;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
     </style>
 </head>
 
@@ -281,12 +555,18 @@ $components = [
     </nav>
 
     <br>
+    <?php echo $page_message; ?>
     <div class="results-header-row">
         <a href="<?php echo htmlspecialchars($dashboard_link); ?>" class="header-action-btn back-link-btn">Back</a>
         <h2 class="page-title">Assessment Results</h2>
-        <button type="button" id="filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false" aria-controls="filter-panel">
-            Filter
-        </button>
+        <div class="results-header-actions">
+            <button type="submit" form="results-export-form" name="export_selected_results" id="selected-results-export-btn" class="header-action-btn" style="display:none;">
+                Export as CSV
+            </button>
+            <button type="button" id="filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false" aria-controls="filter-panel">
+                Filter
+            </button>
+        </div>
     </div>
 
     <div id="filter-panel" class="filter-panel" hidden>
@@ -330,10 +610,15 @@ $components = [
         </div>
     </div>
 
+    <form id="results-export-form" method="POST" action="<?php echo basename(__FILE__); ?>">
     <div class="table-wrapper">
         <table id="results-table-main" class="results-table">
             <thead>
                 <tr>
+                    <th class="results-select-cell">
+                        <input type="checkbox" id="select-all-results" aria-label="Select all rows">
+                    </th>
+                    <th class="results-no-col">No.</th>
                     <th class="id-col col-head-student-id"><span class="column-header-label">Student ID</span><span class="column-visibility-btn" data-column-key="student-id" aria-pressed="false" aria-label="Toggle Student ID column" role="button" tabindex="0">&lt;&gt;</span></th>
                     <th class="name-col col-head-student-name"><span class="column-header-label">Student Name</span><span class="column-visibility-btn" data-column-key="student-name" aria-pressed="false" aria-label="Toggle Student Name column" role="button" tabindex="0">&lt;&gt;</span></th>
                     <th class="company-col">
@@ -341,47 +626,47 @@ $components = [
                         <button type="button" id="company-sequence-toggle" class="sort-btn"
                             data-unassigned-first="false" aria-label="Toggle company sequence">⇅</button>
                     </th>
-                    <th class="num-col sortable-mark-header" data-sort-col="3">
+                    <th class="num-col sortable-mark-header" data-sort-col="5">
                         <span class="sort-label">Undertaking (10%)</span>
                         <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort undertaking highest first">▲</button>
                         <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort undertaking lowest first">▼</button>
                     </th>
-                    <th class="num-col sortable-mark-header" data-sort-col="4">
+                    <th class="num-col sortable-mark-header" data-sort-col="6">
                         <span class="sort-label">Health (10%)</span>
                         <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort health highest first">▲</button>
                         <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort health lowest first">▼</button>
                     </th>
-                    <th class="num-col sortable-mark-header" data-sort-col="5">
+                    <th class="num-col sortable-mark-header" data-sort-col="7">
                         <span class="sort-label">Theory (10%)</span>
                         <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort theory highest first">▲</button>
                         <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort theory lowest first">▼</button>
                     </th>
-                    <th class="num-col sortable-mark-header" data-sort-col="6">
+                    <th class="num-col sortable-mark-header" data-sort-col="8">
                         <span class="sort-label">Report (15%)</span>
                         <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort report highest first">▲</button>
                         <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort report lowest first">▼</button>
                     </th>
-                    <th class="num-col sortable-mark-header" data-sort-col="7">
+                    <th class="num-col sortable-mark-header" data-sort-col="9">
                         <span class="sort-label">Language (10%)</span>
                         <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort language highest first">▲</button>
                         <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort language lowest first">▼</button>
                     </th>
-                    <th class="num-col sortable-mark-header" data-sort-col="8">
+                    <th class="num-col sortable-mark-header" data-sort-col="10">
                         <span class="sort-label">Lifelong (15%)</span>
                         <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort lifelong highest first">▲</button>
                         <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort lifelong lowest first">▼</button>
                     </th>
-                    <th class="num-col sortable-mark-header" data-sort-col="9">
+                    <th class="num-col sortable-mark-header" data-sort-col="11">
                         <span class="sort-label">Project (15%)</span>
                         <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort project highest first">▲</button>
                         <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort project lowest first">▼</button>
                     </th>
-                    <th class="num-col sortable-mark-header" data-sort-col="10">
+                    <th class="num-col sortable-mark-header" data-sort-col="12">
                         <span class="sort-label">Time (15%)</span>
                         <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort time highest first">▲</button>
                         <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort time lowest first">▼</button>
                     </th>
-                    <th class="num-col sortable-mark-header" data-sort-col="11">
+                    <th class="num-col sortable-mark-header" data-sort-col="13">
                         <span class="sort-label">Total (100%)</span>
                         <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort total highest first">▲</button>
                         <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort total lowest first">▼</button>
@@ -391,6 +676,7 @@ $components = [
                 </tr>
             </thead>
             <tbody>
+                <?php $row_no = 1; ?>
                 <?php while ($row = $result->fetch_assoc()): 
                     // For admin: Calculate average scores from both assessors
                     if ($role === 'admin') {
@@ -439,6 +725,10 @@ $components = [
                 ?>
                     <tr data-lecturer-graded="<?php echo $role === 'admin' ? ($lecturer_graded ? '1' : '0') : ''; ?>"
                         data-supervisor-graded="<?php echo $role === 'admin' ? ($supervisor_graded ? '1' : '0') : ''; ?>">
+                        <td class="results-select-cell">
+                            <input type="checkbox" class="results-select-checkbox" name="selected_results[]" value="<?php echo htmlspecialchars($row['student_id'], ENT_QUOTES); ?>" aria-label="Select <?php echo htmlspecialchars($row['student_id']); ?>">
+                        </td>
+                        <td class="results-no-col results-row-number"><strong><?php echo $row_no; ?></strong></td>
                         <td class="id-col"><?php echo htmlspecialchars($row['student_id']); ?></td>
                         <td class="name-col" title="<?php echo htmlspecialchars($row['student_name']); ?>">
                             <?php echo htmlspecialchars($row['student_name']); ?>
@@ -525,10 +815,12 @@ $components = [
                             <?php endif; ?>
                         </td>
                     </tr>
+                    <?php $row_no++; ?>
                 <?php endwhile; ?>
             </tbody>
         </table>
     </div>
+    </form>
 
     <script>
     document.addEventListener('DOMContentLoaded', function () {
@@ -576,6 +868,59 @@ $components = [
         var filterStatus = document.getElementById('filter-status');
         var filterApplyBtn = document.getElementById('filter-apply-btn');
         var filterResetBtn = document.getElementById('filter-reset-btn');
+        var selectAllResults = document.getElementById('select-all-results');
+        var selectedResultsExportBtn = document.getElementById('selected-results-export-btn');
+
+        function renumberVisibleRows() {
+            var rows = resultsTable.querySelectorAll('tbody tr');
+            var index = 1;
+            rows.forEach(function (row) {
+                var numberCell = row.querySelector('.results-row-number');
+                if (!numberCell) {
+                    return;
+                }
+
+                if (row.style.display === 'none') {
+                    return;
+                }
+
+                numberCell.innerHTML = '<strong>' + index + '</strong>';
+                index++;
+            });
+        }
+
+        function refreshSelectAllState() {
+            if (!selectAllResults) {
+                return;
+            }
+
+            var visibleCheckboxes = Array.from(resultsTable.querySelectorAll('tbody .results-select-checkbox')).filter(function (checkbox) {
+                var row = checkbox.closest('tr');
+                return row && row.style.display !== 'none';
+            });
+
+            var checkedCount = visibleCheckboxes.filter(function (checkbox) {
+                return checkbox.checked;
+            }).length;
+
+            if (visibleCheckboxes.length === 0) {
+                selectAllResults.checked = false;
+                selectAllResults.indeterminate = false;
+            } else if (checkedCount === 0) {
+                selectAllResults.checked = false;
+                selectAllResults.indeterminate = false;
+            } else if (checkedCount === visibleCheckboxes.length) {
+                selectAllResults.checked = true;
+                selectAllResults.indeterminate = false;
+            } else {
+                selectAllResults.checked = false;
+                selectAllResults.indeterminate = true;
+            }
+
+            if (selectedResultsExportBtn) {
+                selectedResultsExportBtn.style.display = checkedCount > 0 ? 'inline-flex' : 'none';
+            }
+        }
         
         function applyFilters() {
             var idQuery = filterStudentId ? filterStudentId.value.trim().toLowerCase() : '';
@@ -627,7 +972,17 @@ $components = [
                 <?php endif; ?>
                 
                 row.style.display = (idMatch && nameMatch && companyMatch && statusMatch) ? '' : 'none';
+
+                if (row.style.display === 'none') {
+                    var rowCheckbox = row.querySelector('.results-select-checkbox');
+                    if (rowCheckbox) {
+                        rowCheckbox.checked = false;
+                    }
+                }
             });
+
+            renumberVisibleRows();
+            refreshSelectAllState();
         }
         
         function resetFilters() {
@@ -655,11 +1010,39 @@ $components = [
         
         if (filterApplyBtn) filterApplyBtn.addEventListener('click', applyFilters);
         if (filterResetBtn) filterResetBtn.addEventListener('click', resetFilters);
+
+        if (selectAllResults) {
+            selectAllResults.addEventListener('change', function () {
+                var shouldCheck = selectAllResults.checked;
+                resultsTable.querySelectorAll('tbody .results-select-checkbox').forEach(function (checkbox) {
+                    var row = checkbox.closest('tr');
+                    if (row && row.style.display !== 'none') {
+                        checkbox.checked = shouldCheck;
+                    }
+                });
+                refreshSelectAllState();
+            });
+        }
+
+        resultsTable.addEventListener('change', function (event) {
+            if (event.target && event.target.classList.contains('results-select-checkbox')) {
+                refreshSelectAllState();
+            }
+        });
+
+        var tbodyObserver = new MutationObserver(function () {
+            renumberVisibleRows();
+            refreshSelectAllState();
+        });
+        tbodyObserver.observe(resultsTable.querySelector('tbody'), { childList: true });
         
         var matchModeRadios = document.querySelectorAll('input[name="filter-match-mode"]');
         matchModeRadios.forEach(function(radio) {
             radio.addEventListener('change', applyFilters);
         });
+
+        renumberVisibleRows();
+        refreshSelectAllState();
     });
     </script>
 </body>

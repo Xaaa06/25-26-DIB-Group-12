@@ -57,6 +57,8 @@
 
 .center-bridge {
     width: 100vw;
+    max-width: 95%;
+    margin-top: clamp(2rem, 8vh, 18rem);
     max-width: none;
     height: auto;
     display: block;
@@ -985,6 +987,86 @@
 .graded {
     color: #ffffff;
     font-weight: 600;
+}
+
+/* Light-theme table styling using site theme hooks (not browser media query). */
+body.background:not(.dark-mode):not([data-theme="dark"]) .results-table,
+body.light-mode .results-table,
+body[data-theme="light"] .results-table,
+html[data-theme="light"] body .results-table {
+    background-color: #ffffff;
+    color: #1f2937;
+}
+
+body.background:not(.dark-mode):not([data-theme="dark"]) .results-table thead tr,
+body.light-mode .results-table thead tr,
+body[data-theme="light"] .results-table thead tr,
+html[data-theme="light"] body .results-table thead tr {
+    background-color: #000000;
+}
+
+body.background:not(.dark-mode):not([data-theme="dark"]) .results-table thead th,
+body.light-mode .results-table thead th,
+body[data-theme="light"] .results-table thead th,
+html[data-theme="light"] body .results-table thead th {
+    color: #ffffff;
+}
+
+body.background:not(.dark-mode):not([data-theme="dark"]) .results-table td,
+body.light-mode .results-table td,
+body[data-theme="light"] .results-table td,
+html[data-theme="light"] body .results-table td {
+    color: #1f2937;
+}
+
+body.background:not(.dark-mode):not([data-theme="dark"]) .results-table tbody tr.row-odd,
+body.light-mode .results-table tbody tr.row-odd,
+body[data-theme="light"] .results-table tbody tr.row-odd,
+html[data-theme="light"] body .results-table tbody tr.row-odd {
+    background-color: #ffffff;
+}
+
+body.background:not(.dark-mode):not([data-theme="dark"]) .results-table tbody tr.row-even,
+body.light-mode .results-table tbody tr.row-even,
+body[data-theme="light"] .results-table tbody tr.row-even,
+html[data-theme="light"] body .results-table tbody tr.row-even {
+    background-color: #f3f4f6;
+}
+
+body.background:not(.dark-mode):not([data-theme="dark"]) .results-table tbody tr:hover,
+body.light-mode .results-table tbody tr:hover,
+body[data-theme="light"] .results-table tbody tr:hover,
+html[data-theme="light"] body .results-table tbody tr:hover {
+    background-color: #e5e7eb;
+}
+
+body.background:not(.dark-mode):not([data-theme="dark"]) .comment-empty-row,
+body.background:not(.dark-mode):not([data-theme="dark"]) .not-graded,
+body.background:not(.dark-mode):not([data-theme="dark"]) .graded,
+body.light-mode .comment-empty-row,
+body.light-mode .not-graded,
+body.light-mode .graded,
+body[data-theme="light"] .comment-empty-row,
+body[data-theme="light"] .not-graded,
+body[data-theme="light"] .graded,
+html[data-theme="light"] body .comment-empty-row,
+html[data-theme="light"] body .not-graded,
+html[data-theme="light"] body .graded {
+    color: #374151;
+}
+
+body.background:not(.dark-mode):not([data-theme="dark"]) .comment-col a,
+body.light-mode .comment-col a,
+body[data-theme="light"] .comment-col a,
+html[data-theme="light"] body .comment-col a {
+    color: #1d4ed8;
+}
+
+body.background:not(.dark-mode):not([data-theme="dark"]) .comment-col a:hover,
+body.light-mode .comment-col a:hover,
+body[data-theme="light"] .comment-col a:hover,
+html[data-theme="light"] body .comment-col a:hover {
+    color: #1e40af;
 }
 
 #filter-panel {

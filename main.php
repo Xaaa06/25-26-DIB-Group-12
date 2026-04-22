@@ -60,13 +60,6 @@ $role = strtolower($_SESSION['role'] ?? '');
             margin-top: 30px;
         }
         
-        .center-bridge {
-            max-width: 80%;
-            height: auto;
-            border-radius: 10px;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
-        }
-        
         .role-badge {
             display: inline-block;
             background-color: #17a2b8;
@@ -89,9 +82,6 @@ $role = strtolower($_SESSION['role'] ?? '');
                 font-size: 1rem;
             }
             
-            .center-bridge {
-                max-width: 95%;
-            }
         }
     </style>
 </head>

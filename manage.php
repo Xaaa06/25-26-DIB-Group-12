@@ -321,6 +321,14 @@ if (isset($_POST['import_students_csv'])) {
 
 import_done:
 
+$student_csv_sources = [];
+$student_csv_result = mysqli_query($conn, "SELECT DISTINCT import_file_name FROM students WHERE import_from_csv = 1 AND import_file_name IS NOT NULL AND import_file_name <> '' ORDER BY import_file_name ASC");
+if ($student_csv_result) {
+    while ($csv_row = mysqli_fetch_assoc($student_csv_result)) {
+        $student_csv_sources[] = $csv_row['import_file_name'];
+    }
+}
+
 // Logic to EXPORT selected students (CSV)
 if (isset($_POST['export_selected_students'])) {
     $selected_students = $_POST['selected_students'] ?? [];
@@ -711,6 +719,11 @@ if (isset($_GET['delete_student'])) {
             background-color: #ffc107;
             color: #212529;
         }
+
+        .badge-partially-graded {
+            background-color: #0dcaf0;
+            color: #083344;
+        }
         
         .badge-graded {
             background-color: #28a745;
@@ -752,6 +765,55 @@ if (isset($_GET['delete_student'])) {
 
         .select2-dropdown {
             border-color: #c7d4e8;
+        }
+
+        /* Keep CSV filter Select2 visually identical to other filter selects. */
+        #csv-file-search-field .select2-container {
+            width: 100% !important;
+        }
+
+        #csv-file-search-field .select2-container--default .select2-selection--single {
+            border: 1px solid #b7c8e2;
+            border-radius: 6px;
+            background-color: #ffffff;
+            min-height: 0;
+            height: auto;
+            padding: 7px 10px;
+            display: block;
+        }
+
+        #csv-file-search-field .select2-container--default .select2-selection--single .select2-selection__rendered {
+            color: #1d2e4d;
+            font-size: 14px;
+            line-height: 1.2;
+            padding-left: 0;
+            padding-right: 20px;
+        }
+
+        #csv-file-search-field .select2-container--default .select2-selection--single .select2-selection__arrow {
+            height: 100%;
+            right: 10px;
+            top: 0;
+        }
+
+        #csv-file-search-field .select2-container--default.select2-container--focus .select2-selection--single,
+        #csv-file-search-field .select2-container--default.select2-container--open .select2-selection--single {
+            border-color: #b7c8e2;
+            box-shadow: none;
+        }
+
+        #csv-file-search-field .select2-dropdown {
+            border: 1px solid #b7c8e2;
+            border-radius: 6px;
+        }
+
+        #csv-file-search-field .select2-search--dropdown .select2-search__field {
+            border: 1px solid #b7c8e2;
+            border-radius: 6px;
+            padding: 7px 10px;
+            min-height: 0;
+            font-size: 14px;
+            line-height: 1.2;
         }
 
         .modal-overlay {
@@ -971,7 +1033,7 @@ if (isset($_GET['delete_student'])) {
                         </div>
 
                         <div class="csv-sample">
-                            <div class="csv-sample-title">Required Header</div>
+                            <div class="csv-sample-title">Required Header (OPTIONAL VALUE CAN BE BLANK)</div>
                             <code>student_id,email,student_name,programme_id,current_year</code>
                         </div>
                     </div>
@@ -1050,7 +1112,12 @@ if (isset($_GET['delete_student'])) {
                     </div>
                     <div class="manage-filter-field" id="csv-file-search-field" hidden>
                         <label for="filter-csv-file-name">CSV File Name</label>
-                        <input type="text" id="filter-csv-file-name" placeholder="Search CSV file name">
+                        <select id="filter-csv-file-name">
+                            <option value="all">All CSV Files</option>
+                            <?php foreach ($student_csv_sources as $csv_source): ?>
+                                <option value="<?php echo htmlspecialchars($csv_source); ?>"><?php echo htmlspecialchars($csv_source); ?></option>
+                            <?php endforeach; ?>
+                        </select>
                     </div>
                     <div class="manage-filter-field">
                         <label for="filter-student-status">Status</label>
@@ -1058,6 +1125,7 @@ if (isset($_GET['delete_student'])) {
                             <option value="all">All</option>
                             <option value="not_assigned">Not Assigned</option>
                             <option value="assigned">Assigned</option>
+                            <option value="partially_graded">Partially Graded</option>
                             <option value="graded">Graded</option>
                         </select>
                     </div>
@@ -1090,21 +1158,25 @@ if (isset($_GET['delete_student'])) {
                     </thead>
                     <tbody id="registered-students-body">
                     <?php
-                        // Updated query to check for assignments (lecturer_id or supervisor_id) and assessments
-                        $query = "SELECT s.*, 
-                        i.internship_id, 
-                        i.lecturer_id, 
+                        // Determine status from number of assessor roles that have graded each internship.
+                        $query = "SELECT s.*,
+                        i.internship_id,
+                        i.lecturer_id,
                         i.supervisor_id,
-                        a.assessment_id,
-                        CASE 
-                            WHEN a.assessment_id IS NOT NULL THEN 'graded'
-                            WHEN i.internship_id IS NOT NULL THEN 'assigned'
-                            ELSE 'not_assigned'
-                                END as student_status
+                        COALESCE(ag.graded_role_count, 0) AS graded_role_count,
+                        CASE
+                            WHEN i.internship_id IS NULL THEN 'not_assigned'
+                            WHEN COALESCE(ag.graded_role_count, 0) >= 2 THEN 'graded'
+                            WHEN COALESCE(ag.graded_role_count, 0) = 1 THEN 'partially_graded'
+                            ELSE 'assigned'
+                        END AS student_status
                         FROM students s
                         LEFT JOIN internships i ON s.student_id = i.student_id
-                        LEFT JOIN assessments a ON i.internship_id = a.internship_id
-                        GROUP BY s.student_id, i.internship_id, i.lecturer_id, i.supervisor_id, a.assessment_id
+                        LEFT JOIN (
+                            SELECT internship_id, COUNT(DISTINCT assessor_role) AS graded_role_count
+                            FROM assessments
+                            GROUP BY internship_id
+                        ) ag ON i.internship_id = ag.internship_id
                         ORDER BY s.student_id ASC";
                     $result = mysqli_query($conn, $query);
                         $display_index = 1;
@@ -1122,6 +1194,9 @@ if (isset($_GET['delete_student'])) {
                         if ($status_label === 'graded') {
                             $badge_class = 'badge-graded';
                             $display_status = 'Graded';
+                        } elseif ($status_label === 'partially_graded') {
+                            $badge_class = 'badge-partially-graded';
+                            $display_status = 'Partially Graded';
                         } elseif ($status_label === 'assigned') {
                             $badge_class = 'badge-assigned';
                             $display_status = 'Assigned';
@@ -1130,7 +1205,7 @@ if (isset($_GET['delete_student'])) {
                             $display_status = 'Not Assigned';
                         }
 
-                        echo "<tr data-student-status='{$status_label}'>
+                        echo "<tr data-student-status='{$status_label}' data-import-source='" . htmlspecialchars($import_label, ENT_QUOTES) . "'>
                             <td class='student-select-cell'><input type='checkbox' class='student-select-checkbox' name='selected_students[]' value='" . htmlspecialchars($row['student_id'], ENT_QUOTES) . "' aria-label='Select student {$row['student_id']}'></td>
                             <td class='student-row-number'><strong>{$display_index}</strong></td>
                             <td class='col-student-id'>{$row['student_id']}</td>
@@ -1160,6 +1235,10 @@ document.addEventListener('DOMContentLoaded', function () {
         window.jQuery('#programme-select').select2({
             width: '100%',
             placeholder: '-- Select Programme --'
+        });
+
+        window.jQuery('#filter-csv-file-name').select2({
+            width: '100%'
         });
     }
 
@@ -1278,6 +1357,7 @@ document.addEventListener('DOMContentLoaded', function () {
             var year = normalizeText(cells[6].textContent);
             var importValue = normalizeText(cells[7].textContent);
             var statusValue = row.getAttribute('data-student-status') || normalizeText(cells[8].textContent);
+            var importSourceValue = normalizeText(row.getAttribute('data-import-source'));
 
             var textPass =
                 textMatches(studentId, studentIdFilter, matchMode) &&
@@ -1297,8 +1377,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 importPass = importValue === 'manual';
             } else if (importFilter === 'csv') {
                 importPass = importValue !== 'manual';
-                if (importPass && normalizeText(csvFileNameFilter) !== '') {
-                    importPass = textMatches(importValue, csvFileNameFilter, matchMode);
+                if (importPass && csvFileNameFilter !== 'all') {
+                    importPass = importSourceValue === normalizeText(csvFileNameFilter);
                 }
             }
 
@@ -1400,7 +1480,10 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('filter-student-programme').value = '';
         document.getElementById('filter-student-year').value = 'all';
         document.getElementById('filter-student-import').value = 'all';
-        document.getElementById('filter-csv-file-name').value = '';
+        document.getElementById('filter-csv-file-name').value = 'all';
+        if (window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
+            window.jQuery('#filter-csv-file-name').trigger('change.select2');
+        }
         document.getElementById('filter-student-status').value = 'all';
 
         var startsWith = document.querySelector('input[name="student-filter-match-mode"][value="startsWith"]');
@@ -1482,9 +1565,9 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    var csvFileNameInput = document.getElementById('filter-csv-file-name');
-    if (csvFileNameInput) {
-        csvFileNameInput.addEventListener('input', applyStudentTableFilter);
+    var csvFileNameSelect = document.getElementById('filter-csv-file-name');
+    if (csvFileNameSelect) {
+        csvFileNameSelect.addEventListener('change', applyStudentTableFilter);
     }
     
     if (filterApplyBtn) {

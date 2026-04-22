@@ -12,7 +12,14 @@ $selected_internship_id = isset($_GET['internship_id']) ? (int) $_GET['internshi
 $selected_assessor_role = isset($_GET['role']) ? $_GET['role'] : null;
 
 if ($role === 'admin') {
-    // For admin: Show all assessments with comments from both Lecturer and Supervisor
+    // Default to Lecturer comments unless Supervisor is explicitly requested.
+    if ($selected_assessor_role !== 'Supervisor') {
+        $selected_assessor_role = 'Lecturer';
+    }
+}
+
+if ($role === 'admin') {
+    // For admin: Show comments for one selected assessor role only.
     $sql = "SELECT
                 students.student_id,
                 students.student_name,
@@ -25,14 +32,16 @@ if ($role === 'admin') {
                 ON students.student_id = internships.student_id
             LEFT JOIN assessments
                 ON internships.internship_id = assessments.internship_id
-            WHERE assessments.comments IS NOT NULL AND assessments.comments != ''
+            WHERE assessments.comments IS NOT NULL
+            AND assessments.comments != ''
+            AND assessments.assessor_role = ?
             ORDER BY
                 CASE WHEN internships.internship_id = ? THEN 0 ELSE 1 END,
                 students.student_name ASC,
                 assessments.assessor_role ASC";
 
     $stmt = $conn->prepare($sql);
-    $stmt->bind_param('i', $selected_internship_id);
+    $stmt->bind_param('si', $selected_assessor_role, $selected_internship_id);
 
 } elseif ($role === 'assessor') {
     $assessor_id = $_SESSION['assessor_id'];
@@ -247,6 +256,67 @@ $result = $stmt->get_result();
             color: #6c757d;
             padding: 40px;
         }
+
+        .comment-view-table {
+            table-layout: fixed;
+        }
+
+        .comment-view-table .id-col {
+            width: 14%;
+            min-width: 130px;
+        }
+
+        .comment-view-table .name-col {
+            width: 24%;
+            min-width: 220px;
+            max-width: none;
+        }
+
+        .comment-view-table .total-col {
+            width: 12%;
+            min-width: 120px;
+        }
+
+        .comment-view-table th.total-col,
+        .comment-view-table td.total-col {
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .comment-view-table th.total-col .sort-label {
+            white-space: nowrap;
+        }
+
+        .comment-view-table .comment-text-col {
+            width: 50%;
+            min-width: 420px;
+        }
+
+        .comment-view-table.comment-view-admin .id-col {
+            width: 12%;
+            min-width: 120px;
+        }
+
+        .comment-view-table.comment-view-admin .name-col {
+            width: 20%;
+            min-width: 180px;
+        }
+
+        .comment-view-table.comment-view-admin .role-col {
+            width: 16%;
+            min-width: 150px;
+            text-align: center;
+        }
+
+        .comment-view-table.comment-view-admin .total-col {
+            width: 12%;
+            min-width: 120px;
+        }
+
+        .comment-view-table.comment-view-admin .comment-text-col {
+            width: 40%;
+            min-width: 320px;
+        }
         
         @media (max-width: 768px) {
             .filter-grid-three {
@@ -315,9 +385,8 @@ $result = $stmt->get_result();
                 <div class="filter-field">
                     <label class="filter-label" for="filter-assessor-role">Assessor Role</label>
                     <select id="filter-assessor-role" class="filter-select">
-                        <option value="all">All</option>
-                        <option value="Lecturer">Lecturer</option>
-                        <option value="Supervisor">Supervisor</option>
+                        <option value="Lecturer" <?php echo $selected_assessor_role === 'Lecturer' ? 'selected' : ''; ?>>Lecturer</option>
+                        <option value="Supervisor" <?php echo $selected_assessor_role === 'Supervisor' ? 'selected' : ''; ?>>Supervisor</option>
                     </select>
                 </div>
                 <?php endif; ?>
@@ -330,7 +399,7 @@ $result = $stmt->get_result();
     </div>
 
     <div class="table-wrapper">
-        <table class="results-table comment-view-table">
+        <table class="results-table comment-view-table <?php echo $role === 'admin' ? 'comment-view-admin' : ''; ?>">
             <thead>
                 <tr>
                     <th class="id-col sortable-header" data-sort-col="0">Student ID</th>
@@ -398,6 +467,9 @@ $result = $stmt->get_result();
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    var isAdminView = <?php echo $role === 'admin' ? 'true' : 'false'; ?>;
+    var currentAssessorRole = <?php echo json_encode($selected_assessor_role); ?>;
+    var selectedInternshipId = <?php echo (int)$selected_internship_id; ?>;
     var filterToggleBtn = document.getElementById('filter-toggle-btn');
     var filterPanel = document.getElementById('filter-panel');
     var filterStudentId = document.getElementById('filter-student-id');
@@ -427,6 +499,15 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         return source.indexOf(filter) === 0;
     }
+
+    function redirectToAssessorRole(roleValue) {
+        var targetRole = roleValue === 'Supervisor' ? 'Supervisor' : 'Lecturer';
+        var targetUrl = 'view_comment.php?role=' + encodeURIComponent(targetRole);
+        if (selectedInternshipId > 0) {
+            targetUrl += '&internship_id=' + encodeURIComponent(String(selectedInternshipId));
+        }
+        window.location.href = targetUrl;
+    }
     
     function applyFilters() {
         if (!tableBody) return;
@@ -435,7 +516,12 @@ document.addEventListener('DOMContentLoaded', function() {
         var idQuery = filterStudentId ? filterStudentId.value.trim() : '';
         var nameQuery = filterStudentName ? filterStudentName.value.trim() : '';
         var statusFilter = filterStatus ? filterStatus.value : 'all';
-        var assessorRoleFilter = filterAssessorRole ? filterAssessorRole.value : 'all';
+        var assessorRoleFilter = filterAssessorRole ? filterAssessorRole.value : currentAssessorRole;
+
+        if (isAdminView && assessorRoleFilter !== currentAssessorRole) {
+            redirectToAssessorRole(assessorRoleFilter);
+            return;
+        }
         
         var rows = tableBody.querySelectorAll('tr');
         rows.forEach(function(row) {
@@ -460,7 +546,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             
             var roleMatch = true;
-            if (assessorRoleFilter !== 'all') {
+            if (!isAdminView && assessorRoleFilter !== 'all') {
                 roleMatch = rowAssessorRole === assessorRoleFilter;
             }
             
@@ -472,7 +558,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (filterStudentId) filterStudentId.value = '';
         if (filterStudentName) filterStudentName.value = '';
         if (filterStatus) filterStatus.value = 'all';
-        if (filterAssessorRole) filterAssessorRole.value = 'all';
+        if (filterAssessorRole) filterAssessorRole.value = isAdminView ? currentAssessorRole : 'all';
         
         var startsWithMode = document.querySelector('input[name="filter-match-mode"][value="startsWith"]');
         if (startsWithMode) startsWithMode.checked = true;
@@ -564,6 +650,15 @@ document.addEventListener('DOMContentLoaded', function() {
     
     if (filterResetBtn) {
         filterResetBtn.addEventListener('click', resetFilters);
+    }
+
+    if (isAdminView && filterAssessorRole) {
+        filterAssessorRole.addEventListener('change', function() {
+            var nextRole = filterAssessorRole.value;
+            if (nextRole !== currentAssessorRole) {
+                redirectToAssessorRole(nextRole);
+            }
+        });
     }
     
     var matchModeRadios = document.querySelectorAll('input[name="filter-match-mode"]');
