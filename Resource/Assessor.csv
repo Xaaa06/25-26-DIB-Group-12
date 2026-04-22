@@ -1,0 +1,4 @@
+assessor_id,full_name,email,password,department,academic_title,office_location,office_phone,specialisation,max_students,assessor_type,available
+C001,Dr Ahmad Faiz bin Rahman,ahmad.faiz@nottingham.edu.my,ahmad.faiz@nottingham.edu.my,School of Computer Science,Dr,"Block A, Room 201",+60 3-8924 8201,"Artificial Intelligence, Data Mining",10,Lecturer,1
+C002,Dr Nur Aina Binti Salleh,nur.aina@nottingham.edu.my,nur.aina@nottingham.edu.my,School of Computer Science,Dr,"Block A, Room 202",+60 3-8924 8202,"Software Engineering, Human Computer Interaction",10,Lecturer,1
+C003,Mr Lim Wei Jian,wei.jian@nottingham.edu.my,wei.jian@nottingham.edu.my,School of Computer Science,Mr,"Block A, Room 203",+60 3-8924 8203,"Database Systems, Web Development",10,Lecturer,1
