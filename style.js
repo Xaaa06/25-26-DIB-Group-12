@@ -45,6 +45,98 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
+    
+function initResultsPageFilter() {
+    const filterToggleBtn = document.getElementById('filter-toggle-btn');
+    const filterPanel = document.getElementById('filter-panel');
+    const filterStudentId = document.getElementById('filter-student-id');
+    const filterStudentName = document.getElementById('filter-student-name');
+    const filterCompany = document.getElementById('filter-company');
+    const filterStatus = document.getElementById('filter-status');
+    const filterApplyBtn = document.getElementById('filter-apply-btn');
+    const filterResetBtn = document.getElementById('filter-reset-btn');
+    const resultsTable = document.getElementById('results-table-main');
+    
+    if (!filterToggleBtn || !filterPanel || !resultsTable) return;
+    
+    // Toggle filter panel
+    filterToggleBtn.addEventListener('click', function() {
+        const isHidden = filterPanel.hasAttribute('hidden');
+        if (isHidden) {
+            filterPanel.removeAttribute('hidden');
+            filterToggleBtn.setAttribute('aria-expanded', 'true');
+        } else {
+            filterPanel.setAttribute('hidden', 'hidden');
+            filterToggleBtn.setAttribute('aria-expanded', 'false');
+        }
+    });
+    
+    function applyFilters() {
+        const idQuery = filterStudentId ? filterStudentId.value.trim().toLowerCase() : '';
+        const nameQuery = filterStudentName ? filterStudentName.value.trim().toLowerCase() : '';
+        const companyQuery = filterCompany ? filterCompany.value.trim().toLowerCase() : '';
+        const statusFilter = filterStatus ? filterStatus.value : 'all';
+        
+        const matchModeRadio = document.querySelector('input[name="filter-match-mode"]:checked');
+        const matchMode = matchModeRadio ? matchModeRadio.value : 'startsWith';
+        
+        function matches(text, query) {
+            if (query === '') return true;
+            if (matchMode === 'includes') {
+                return text.includes(query);
+            }
+            return text.startsWith(query);
+        }
+        
+        const rows = resultsTable.querySelectorAll('tbody tr');
+        rows.forEach(function(row) {
+            const idText = row.querySelector('.id-col')?.textContent.trim().toLowerCase() || '';
+            const nameText = row.querySelector('.name-col')?.textContent.trim().toLowerCase() || '';
+            const companyText = row.querySelector('.company-col')?.textContent.trim().toLowerCase() || '';
+            
+            const idMatch = matches(idText, idQuery);
+            const nameMatch = matches(nameText, nameQuery);
+            const companyMatch = matches(companyText, companyQuery);
+            
+            let statusMatch = true;
+            const lecturerGraded = row.getAttribute('data-lecturer-graded') === '1';
+            const supervisorGraded = row.getAttribute('data-supervisor-graded') === '1';
+            
+            if (statusFilter === 'graded') {
+                statusMatch = lecturerGraded && supervisorGraded;
+            } else if (statusFilter === 'partial') {
+                statusMatch = (lecturerGraded || supervisorGraded) && !(lecturerGraded && supervisorGraded);
+            } else if (statusFilter === 'ungraded') {
+                statusMatch = !lecturerGraded && !supervisorGraded;
+            }
+            
+            row.style.display = (idMatch && nameMatch && companyMatch && statusMatch) ? '' : 'none';
+        });
+    }
+    
+    function resetFilters() {
+        if (filterStudentId) filterStudentId.value = '';
+        if (filterStudentName) filterStudentName.value = '';
+        if (filterCompany) filterCompany.value = '';
+        if (filterStatus) filterStatus.value = 'all';
+        const startsWithMode = document.querySelector('input[name="filter-match-mode"][value="startsWith"]');
+        if (startsWithMode) startsWithMode.checked = true;
+        applyFilters();
+    }
+    
+    if (filterApplyBtn) filterApplyBtn.addEventListener('click', applyFilters);
+    if (filterResetBtn) filterResetBtn.addEventListener('click', resetFilters);
+    
+    const matchModeRadios = document.querySelectorAll('input[name="filter-match-mode"]');
+    matchModeRadios.forEach(radio => {
+        radio.addEventListener('change', applyFilters);
+    });
+}
+
+if (document.getElementById('results-table-main')) {
+    initResultsPageFilter();
+}
+
     // Filter inputs
     const filterStudentIdInput = document.querySelector('#filter-student-id');
     const filterStudentNameInput = document.querySelector('#filter-student-name');
@@ -344,7 +436,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 
-// ===== Analytics Dashboard Chart (admin_dashboard.php) =====
+//Analytics Dashboard Chart
 function initDashboardChart(labels, data) {
     const chartCanvas = document.getElementById('scoreDistributionChart');
     if (!chartCanvas) return;
