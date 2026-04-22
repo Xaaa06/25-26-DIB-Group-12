@@ -1,5 +1,6 @@
-assessor_id,full_name,email,password,department,academic_title,office_location,office_phone,specialisation,max_students,available
-A001,Dr Tan Chye Cheah,ChyeCheah.Tan@nottingham.edu.my,ChyeCheah.Tan@nottingham.edu.my,School of Computer Science,Dr,"Block A, Room 101",+60 3-8924 8101,"Data Science, Machine Learning",10,1
-A002,Ms Kelly Tan Kai Ling,hcxwm1@nottingham.edu.my,hcxwm1@nottingham.edu.my,School of Computer Science,(Leave blank if none),(Leave blank if none),(Leave blank if none),(Leave blank if none),10,1
-A003,Ms Chinthanika Nelummali,ncymt2@nottingham.edu.my,ncymt2@nottingham.edu.my,School of Mathematical Sciences,Ms,,,"Applied Mathematics, Statistics",10,1
-"______________  Above are example row, delete from this row before modify  _________________",,,,,,,,,,
+assessor_id,full_name,email,password,department,academic_title,office_location,office_phone,specialisation,max_students,assessor_type,available
+A001,Dr Tan Chye Cheah,ChyeCheah.Tan@nottingham.edu.my,ChyeCheah.Tan@nottingham.edu.my,School of Computer Science,Dr,"Block A, Room 101",+60 3-8924 8101,"Data Science, Machine Learning",10,Lecturer,1
+A002,Ms Kelly Tan Kai Ling,hcxwm1@nottingham.edu.my,hcxwm1@nottingham.edu.my,School of Computer Science,(Leave blank if none),(Leave blank if none),(Leave blank if none),(Leave blank if none),10,Lecturer,1
+A003,Ms Chinthanika Nelummali,ncymt2@nottingham.edu.my,ncymt2@nottingham.edu.my,School of Mathematical Sciences,Ms,,,"Applied Mathematics, Statistics",10,Lecturer,1
+B001,Elon Musk,spacex666@email.com,spacex666@email.com,CEO,,,,,20,Industry Supervisor,0
+"______________  Above are example row, delete from this row before modify  _________________",,,,,,,,,,,

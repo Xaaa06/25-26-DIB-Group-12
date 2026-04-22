@@ -152,10 +152,11 @@ $assigned_placements = [];
 $assigned_csv_sources_map = [];
 
 $assigned_query = "SELECT i.internship_id, s.student_name, s.import_from_csv, s.import_file_name,
-                          u.full_name AS assessor_name, i.company_name, i.start_date, i.end_date
+                          u.full_name AS assessor_name, ap.assessor_type, i.company_name, i.start_date, i.end_date
                    FROM internships i
                    JOIN students s ON i.student_id = s.student_id
                    JOIN users u ON i.assessor_id = u.assessor_id
+                   LEFT JOIN assessor_profiles ap ON i.assessor_id = ap.assessor_id
                    ORDER BY s.student_name ASC, s.student_id ASC";
 $assigned_result = mysqli_query($conn, $assigned_query);
 
@@ -185,6 +186,7 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
     <meta charset="UTF-8">
     <title>Manage Internships - Admin</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <style>
         .internships-page-shell {
@@ -365,6 +367,7 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
         #assign-unassigned-table.col-hidden-assign-end-date th.col-head-assign-end-date,
         #assigned-placements-table.col-hidden-placement-student th.col-head-placement-student,
         #assigned-placements-table.col-hidden-placement-assessor th.col-head-placement-assessor,
+        #assigned-placements-table.col-hidden-placement-type th.col-head-placement-type,
         #assigned-placements-table.col-hidden-placement-company th.col-head-placement-company,
         #assigned-placements-table.col-hidden-placement-duration th.col-head-placement-duration {
             width: 34px;
@@ -382,6 +385,7 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
         #assign-unassigned-table.col-hidden-assign-end-date th.col-head-assign-end-date .column-header-label,
         #assigned-placements-table.col-hidden-placement-student th.col-head-placement-student .column-header-label,
         #assigned-placements-table.col-hidden-placement-assessor th.col-head-placement-assessor .column-header-label,
+        #assigned-placements-table.col-hidden-placement-type th.col-head-placement-type .column-header-label,
         #assigned-placements-table.col-hidden-placement-company th.col-head-placement-company .column-header-label,
         #assigned-placements-table.col-hidden-placement-duration th.col-head-placement-duration .column-header-label {
             display: none;
@@ -394,6 +398,7 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
         #assign-unassigned-table.col-hidden-assign-end-date td.col-assign-end-date,
         #assigned-placements-table.col-hidden-placement-student td.col-placement-student,
         #assigned-placements-table.col-hidden-placement-assessor td.col-placement-assessor,
+        #assigned-placements-table.col-hidden-placement-type td.col-placement-type,
         #assigned-placements-table.col-hidden-placement-company td.col-placement-company,
         #assigned-placements-table.col-hidden-placement-duration td.col-placement-duration {
             font-size: 0;
@@ -414,6 +419,7 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
         #assign-unassigned-table.col-hidden-assign-end-date td.col-assign-end-date *,
         #assigned-placements-table.col-hidden-placement-student td.col-placement-student *,
         #assigned-placements-table.col-hidden-placement-assessor td.col-placement-assessor *,
+        #assigned-placements-table.col-hidden-placement-type td.col-placement-type *,
         #assigned-placements-table.col-hidden-placement-company td.col-placement-company *,
         #assigned-placements-table.col-hidden-placement-duration td.col-placement-duration * {
             visibility: hidden;
@@ -463,6 +469,43 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
             display: flex;
             align-items: center;
             gap: 8px;
+        }
+
+        .select2-container {
+            width: 100% !important;
+        }
+
+        .select2-container .select2-selection--single {
+            min-height: 52px;
+            border: 1px solid #c7d4e8;
+            border-radius: 10px;
+            background: #f9fbff;
+            display: flex;
+            align-items: center;
+            padding: 0.85rem 1rem;
+        }
+
+        .select2-container--default .select2-selection--single .select2-selection__rendered {
+            padding-left: 0;
+            padding-right: 1.5rem;
+            color: #1d2e4d;
+            font-size: 0.98rem;
+            line-height: 1.2;
+        }
+
+        .select2-container--default .select2-selection--single .select2-selection__arrow {
+            height: 100%;
+            right: 10px;
+            top: 0;
+        }
+
+        .select2-container--default.select2-container--focus .select2-selection--single {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+
+        .select2-dropdown {
+            border-color: #c7d4e8;
         }
 
         @media (max-width: 768px) {
@@ -517,7 +560,7 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                 </div>
 
                 <div class="mb-3">
-                    <select name="assessor_id" class="form-select" required>
+                    <select name="assessor_id" id="assessor-select" class="form-select" required>
                         <option value="">-- Select Assessor --</option>
                         <?php
                         $res = mysqli_query($conn, "SELECT assessor_id, full_name FROM users WHERE role='assessor' AND assessor_id IS NOT NULL ORDER BY full_name ASC");
@@ -663,6 +706,14 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                             <input type="text" id="assigned-filter-company" placeholder="Search Company">
                         </div>
                         <div class="manage-filter-field">
+                            <label for="assigned-filter-type">Type</label>
+                            <select id="assigned-filter-type">
+                                <option value="all">All</option>
+                                <option value="lecturer">Lecturer</option>
+                                <option value="company_supervisor">Industry Supervisor</option>
+                            </select>
+                        </div>
+                        <div class="manage-filter-field">
                             <label for="assigned-filter-import-from">Import From</label>
                             <select id="assigned-filter-import-from">
                                 <option value="all">All</option>
@@ -697,6 +748,7 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                                 <th class="column-head col-head-placement-no"><span class="column-header-label">No.</span></th>
                                 <th class="column-head col-head-placement-student"><span class="column-header-label">Student</span><span class="column-visibility-btn placement-column-toggle" data-column-key="placement-student" aria-pressed="false" aria-label="Toggle Student column" role="button" tabindex="0">&lt;&gt;</span></th>
                                 <th class="column-head col-head-placement-assessor"><span class="column-header-label">Assessor</span><span class="column-visibility-btn placement-column-toggle" data-column-key="placement-assessor" aria-pressed="false" aria-label="Toggle Assessor column" role="button" tabindex="0">&lt;&gt;</span></th>
+                                <th class="column-head col-head-placement-type"><span class="column-header-label">Type</span><span class="column-visibility-btn placement-column-toggle" data-column-key="placement-type" aria-pressed="false" aria-label="Toggle Type column" role="button" tabindex="0">&lt;&gt;</span></th>
                                 <th class="column-head col-head-placement-company"><span class="column-header-label">Company</span><span class="column-visibility-btn placement-column-toggle" data-column-key="placement-company" aria-pressed="false" aria-label="Toggle Company column" role="button" tabindex="0">&lt;&gt;</span></th>
                                 <th class="column-head col-head-placement-duration"><span class="column-header-label">Duration</span><span class="column-visibility-btn placement-column-toggle" data-column-key="placement-duration" aria-pressed="false" aria-label="Toggle Duration column" role="button" tabindex="0">&lt;&gt;</span></th>
                             </tr>
@@ -709,6 +761,8 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                                     $placement_id = (int)$row['internship_id'];
                                     $student_name = htmlspecialchars($row['student_name']);
                                     $assessor_name = htmlspecialchars($row['assessor_name']);
+                                    $assessor_type = trim((string)($row['assessor_type'] ?? ''));
+                                    $assessor_type_display = $assessor_type !== '' ? htmlspecialchars($assessor_type) : '—';
                                     $company_name = htmlspecialchars($row['company_name']);
                                     $import_type = htmlspecialchars($row['import_type']);
                                     $import_source = htmlspecialchars($row['import_source']);
@@ -717,13 +771,14 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                                             <td class='assigned-row-number col-placement-no'><strong>{$no}</strong></td>
                                             <td class='assigned-student col-placement-student' data-import-type='{$import_type}' data-import-source='{$import_source}'>{$student_name}</td>
                                             <td class='assigned-assessor col-placement-assessor'>{$assessor_name}</td>
+                                            <td class='assigned-type col-placement-type'>{$assessor_type_display}</td>
                                             <td class='assigned-company col-placement-company'>{$company_name}</td>
                                             <td class='col-placement-duration'>" . date('d M Y', strtotime($row['start_date'])) . " to " . date('d M Y', strtotime($row['end_date'])) . "</td>
                                           </tr>";
                                     $no++;
                                 }
                             } else {
-                                echo "<tr><td colspan='6' class='text-center text-muted'>No active placements found.</td></tr>";
+                                echo "<tr><td colspan='7' class='text-center text-muted'>No active placements found.</td></tr>";
                             }
                             ?>
                         </tbody>
@@ -735,8 +790,17 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
     </div>
     </div>
 
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+        if (window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
+            window.jQuery('#assessor-select').select2({
+                width: '100%',
+                placeholder: '-- Select Assessor --'
+            });
+        }
+
     var assignFilterToggleBtn = document.getElementById('assign-filter-toggle-btn');
     var assignFilterPanel = document.getElementById('assign-filter-panel');
     var assignFilterStudentIdInput = document.getElementById('assign-filter-student-id');
@@ -764,6 +828,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var assignedFilterStudentInput = document.getElementById('assigned-filter-student');
     var assignedFilterAssessorInput = document.getElementById('assigned-filter-assessor');
     var assignedFilterCompanyInput = document.getElementById('assigned-filter-company');
+    var assignedFilterType = document.getElementById('assigned-filter-type');
     var assignedFilterImportFrom = document.getElementById('assigned-filter-import-from');
     var assignedCsvSourceField = document.getElementById('assigned-csv-source-field');
     var assignedFilterCsvSource = document.getElementById('assigned-filter-csv-source');
@@ -927,6 +992,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var studentQuery = (assignedFilterStudentInput ? assignedFilterStudentInput.value : '').trim().toLowerCase();
         var assessorQuery = (assignedFilterAssessorInput ? assignedFilterAssessorInput.value : '').trim().toLowerCase();
         var companyQuery = (assignedFilterCompanyInput ? assignedFilterCompanyInput.value : '').trim().toLowerCase();
+        var typeFilterValue = assignedFilterType ? assignedFilterType.value : 'all';
         var importFromValue = assignedFilterImportFrom ? assignedFilterImportFrom.value : 'all';
         var csvSourceValue = assignedFilterCsvSource ? assignedFilterCsvSource.value : 'all';
 
@@ -946,10 +1012,12 @@ document.addEventListener('DOMContentLoaded', function () {
         rows.forEach(function (row) {
             var studentCell = row.querySelector('.assigned-student');
             var assessorCell = row.querySelector('.assigned-assessor');
+            var typeCell = row.querySelector('.assigned-type');
             var companyCell = row.querySelector('.assigned-company');
 
             var studentText = studentCell ? studentCell.textContent.trim().toLowerCase() : '';
             var assessorText = assessorCell ? assessorCell.textContent.trim().toLowerCase() : '';
+            var typeText = typeCell ? typeCell.textContent.trim().toLowerCase() : '';
             var companyText = companyCell ? companyCell.textContent.trim().toLowerCase() : '';
             var importType = studentCell ? (studentCell.dataset.importType || '').toLowerCase() : '';
             var importSource = studentCell ? (studentCell.dataset.importSource || '').toLowerCase() : '';
@@ -957,6 +1025,13 @@ document.addEventListener('DOMContentLoaded', function () {
             var studentMatch = textMatches(studentText, studentQuery);
             var assessorMatch = textMatches(assessorText, assessorQuery);
             var companyMatch = textMatches(companyText, companyQuery);
+
+            var typeMatch = true;
+            if (typeFilterValue === 'lecturer') {
+                typeMatch = typeText === 'lecturer';
+            } else if (typeFilterValue === 'company_supervisor') {
+                typeMatch = typeText.indexOf('supervisor') !== -1;
+            }
 
             var importMatch = true;
             if (importFromValue === 'manual') {
@@ -968,7 +1043,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             }
 
-            var isVisible = studentMatch && assessorMatch && companyMatch && importMatch;
+            var isVisible = studentMatch && assessorMatch && companyMatch && typeMatch && importMatch;
             row.style.display = isVisible ? '' : 'none';
 
             if (!isVisible) {
@@ -992,6 +1067,9 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         if (assignedFilterCompanyInput) {
             assignedFilterCompanyInput.value = '';
+        }
+        if (assignedFilterType) {
+            assignedFilterType.value = 'all';
         }
         if (assignedFilterImportFrom) {
             assignedFilterImportFrom.value = 'all';
@@ -1223,6 +1301,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (assignedFilterCsvSource) {
         assignedFilterCsvSource.addEventListener('change', applyAssignedTableFilter);
+    }
+
+    if (assignedFilterType) {
+        assignedFilterType.addEventListener('change', applyAssignedTableFilter);
     }
 
     var assignedMatchModeRadios = document.querySelectorAll('input[name="assigned-filter-match-mode"]');

@@ -11,6 +11,8 @@ SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
 SET time_zone = "+00:00";
 
+CREATE DATABASE IF NOT EXISTS `comp1044_database`;
+USE `comp1044_database`;
 
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
 /*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
@@ -79,20 +81,26 @@ CREATE TABLE `assessor_profiles` (
   `max_students` int(11) NOT NULL DEFAULT '10',
   `available` tinyint(1) NOT NULL DEFAULT '1',
   `import_from_csv` tinyint(1) NOT NULL DEFAULT '0',
-  `import_file_name` varchar(255) DEFAULT NULL
+  `import_file_name` varchar(255) DEFAULT NULL,
+  `assessor_type`   ENUM('Lecturer', 'Industry Supervisor') NOT NULL DEFAULT 'Lecturer',
+  PRIMARY KEY (`assessor_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 --
 -- Dumping data for table `assessor_profiles`
 --
 
-INSERT INTO `assessor_profiles` (`assessor_id`, `department`, `academic_title`, `office_location`, `office_phone`, `specialisation`, `max_students`, `available`, `import_from_csv`, `import_file_name`) VALUES
-('A001', 'School of Computer Science', 'Dr', 'Block A, Room 101', '+60 3-8924 8101', 'Data Science, Machine Learning', 10, 1, 0, NULL),
-('A002', 'School of Computer Science', 'Ms', 'Block A, Room 102', '+60 3-8924 8102', 'Software Engineering, Web Development', 10, 1, 0, NULL),
-('A003', 'School of Mathematical Sciences', 'Ms', 'Block B, Room 203', '+60 3-8924 8203', 'Applied Mathematics, Statistics', 10, 1, 0, NULL),
-('B001', 'School of Computer Science', 'Dr', 'Block A Room 202', '+60 3-8924 8122', 'Data Science, Machine Learning', 10, 1, 1, 'try1_assessor'),
-('B002', 'School of Computer Science', 'Ms', 'Block A Room 303', '+60 3-8924 8126', 'Software Engineering, Web Development', 10, 1, 1, 'try1_assessor'),
-('B003', 'School of Mathematical Sciences', 'Prof', 'Boomshake 404', '+60 3-8924 8299', 'Applied Mathematics, Statistics', 8, 0, 1, 'try1_assessor');
+INSERT INTO `assessor_profiles` (`assessor_id`, `department`, `academic_title`, `office_location`, `office_phone`, `specialisation`, `max_students`, `available`, `import_from_csv`, `import_file_name`, `assessor_type`) VALUES
+('A001', 'School of Computer Science', 'Dr', 'Block A, Room 101', '+60 3-8924 8101', 'Data Science, Machine Learning', 10, 1, 0, NULL, 'Lecturer'),
+('A002', 'School of Computer Science', 'Ms', 'Block A, Room 102', '+60 3-8924 8102', 'Software Engineering, Web Development', 10, 1, 0, NULL, 'Lecturer'),
+('A003', 'School of Mathematical Sciences', 'Ms', 'Block B, Room 203', '+60 3-8924 8203', 'Applied Mathematics, Statistics', 10, 1, 0, NULL, 'Lecturer'),
+('A004', 'iOS Engineering Unit', 'Ms', 'The Exchange TRX, Kuala Lumpur', '+60 3-2109 4000', 'Swift & Mobile Ecosystems', 10, 1, 0, NULL, 'Industry Supervisor'),
+('A005', 'Cloud Solutions Architecture', 'Mr', 'Menara Shell, KL Sentral', '+60 3-2260 1088', 'Azure Cloud & Data Security', 10, 1, 0, NULL, 'Industry Supervisor'),
+('A006', 'Search Quality & Operations', 'Mr', 'Axiata Tower, KL Sentral', '+60 3-2203 2800', 'Machine Learning & Local Search', 10, 1, 0, NULL, 'Industry Supervisor'),
+('B001', 'School of Computer Science', 'Dr', 'Block A Room 202', '+60 3-8924 8122', 'Data Science, Machine Learning', 10, 1, 1, 'try1_assessor', 'Lecturer'),
+('B002', 'School of Computer Science', 'Ms', 'Block A Room 303', '+60 3-8924 8126', 'Software Engineering, Web Development', 10, 1, 1, 'try1_assessor', 'Lecturer'),
+('B003', 'School of Mathematical Sciences', 'Prof', 'Boomshake 404', '+60 3-8924 8299', 'Applied Mathematics, Statistics', 8, 0, 1, 'try1_assessor', 'Lecturer');
+
 
 -- --------------------------------------------------------
 
@@ -372,6 +380,9 @@ INSERT INTO `users` (`id`, `user_id`, `assessor_id`, `email`, `password`, `full_
 (4, NULL, 'A001', 'ChyeCheah.Tan@nottingham.edu.my', '$2y$10$b50CAwOWO.J8EBn7Vv4SreO2p2fBATKdO04jybXz2UwABfRHZ/7.O', 'Dr Tan Chye Cheah', 'assessor'),
 (5, NULL, 'A002', 'hcxwm1@nottingham.edu.my', 'hcxwm1@nottingham.edu.my', 'Ms Kelly Tan Kai Ling', 'assessor'),
 (6, NULL, 'A003', 'hcymt2@nottingham.edu.my', 'hcymt2@nottingham.edu.my', 'Ms Chinthanika Nelummali Jayani Iddamaloda', 'assessor'),
+(7, NULL, 'A004', 'meiqi.lee@apple.com', 'meiqi.lee@apple.com', 'Lee Mei Qi', 'assessor'),
+(8, NULL, 'A005', 'ahmad.zaki@microsoft.com', 'ahmad.zaki@microsoft.com', 'Ahmad Zaki Bin Idris', 'assessor'),
+(9, NULL, 'A006', 'pravin.kumar@google.com', 'pravin.kumar@google.com', 'Pravin Kumar', 'assessor'),
 (11, NULL, 'B001', 'john.tan@example.com', '$2y$10$I4o4ZsET2rl7C/8tEnKBQOb2fkgNF5EsRe3oJtYdUSv3hFWVFfR0m', 'Dr John Tan', 'assessor'),
 (12, NULL, 'B002', 'alicia.wong@example.com', '$2y$10$95qWlmZSfB5L4QH7UbrIJe.jX2n/nMhIXXbIXzwJk9KFgIfNjagQ2', 'Ms Alicia Wong', 'assessor'),
 (13, NULL, 'B003', 'lim.weijian@example.com', '$2y$10$wDuyXzQrLPMySQVtYyg9xeBhvRjv7OPfB0a5tIqhumUXSZhOrehkW', 'Prof Lim Wei Jian', 'assessor');
@@ -386,12 +397,6 @@ INSERT INTO `users` (`id`, `user_id`, `assessor_id`, `email`, `password`, `full_
 ALTER TABLE `assessments`
   ADD PRIMARY KEY (`assessment_id`),
   ADD UNIQUE KEY `internship_id` (`internship_id`);
-
---
--- Indexes for table `assessor_profiles`
---
-ALTER TABLE `assessor_profiles`
-  ADD PRIMARY KEY (`assessor_id`);
 
 --
 -- Indexes for table `internships`

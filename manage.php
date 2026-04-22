@@ -447,6 +447,7 @@ if (isset($_GET['delete_student'])) {
     <meta charset="UTF-8">
     <title>Manage Students - Admin</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <style>
         .manage-page-container {
@@ -694,6 +695,139 @@ if (isset($_GET['delete_student'])) {
             visibility: hidden;
         }
 
+        .select2-container {
+            width: 100% !important;
+        }
+
+        .select2-container .select2-selection--single {
+            min-height: 52px;
+            border: 1px solid #c7d4e8;
+            border-radius: 10px;
+            background: #f9fbff;
+            display: flex;
+            align-items: center;
+            padding: 0.85rem 1rem;
+        }
+
+        .select2-container--default .select2-selection--single .select2-selection__rendered {
+            padding-left: 0;
+            padding-right: 1.5rem;
+            color: #1d2e4d;
+            font-size: 0.98rem;
+            line-height: 1.2;
+        }
+
+        .select2-container--default .select2-selection--single .select2-selection__arrow {
+            height: 100%;
+            right: 10px;
+            top: 0;
+        }
+
+        .select2-container--default.select2-container--focus .select2-selection--single {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+
+        .select2-dropdown {
+            border-color: #c7d4e8;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(20, 36, 62, 0.55);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1200;
+            padding: 16px;
+        }
+
+        .modal-overlay.open {
+            display: flex;
+        }
+
+        .modal-dialog {
+            width: min(720px, 95vw);
+        }
+
+        .modal-content {
+            background: #ffffff;
+            border-radius: 10px;
+            border: 1px solid #cfdcf0;
+            overflow: hidden;
+            max-height: min(90vh, 1100px);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .modal-header,
+        .modal-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            border-bottom: 1px solid #e3ecfa;
+        }
+
+        .modal-footer {
+            border-bottom: 0;
+            border-top: 1px solid #e3ecfa;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+
+        .modal-title {
+            margin: 0;
+            color: #12345c;
+        }
+
+        .modal-close-button {
+            border: 0;
+            background: transparent;
+            font-size: 24px;
+            line-height: 1;
+            color: #45648d;
+            cursor: pointer;
+        }
+
+        .modal-body {
+            padding: 16px;
+            overflow-y: auto;
+            min-height: 0;
+        }
+
+        .import-message-container .alert {
+            max-height: min(25vh, 220px);
+            overflow-y: auto;
+            overflow-x: auto;
+            word-break: break-word;
+        }
+
+        .import-message-container .alert ul {
+            margin-bottom: 0;
+        }
+
+        .import-message-container .alert::-webkit-scrollbar {
+            width: 10px;
+        }
+
+        .import-message-container .alert::-webkit-scrollbar-track {
+            background: #f0f4fa;
+            border-radius: 8px;
+        }
+
+        .import-message-container .alert::-webkit-scrollbar-thumb {
+            background: #8ea5c5;
+            border-radius: 8px;
+            border: 2px solid #f0f4fa;
+        }
+
+        .import-message-container .alert {
+            scrollbar-width: thin;
+            scrollbar-color: #8ea5c5 #f0f4fa;
+        }
+
         @media (max-width: 992px) {
             .manage-filter-grid {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -756,13 +890,15 @@ if (isset($_GET['delete_student'])) {
             </div>
             <div class="form-field">
                 <label class="form-label">Programme</label>
-                <select name="programme_id" class="form-select" required>
+                <select name="programme_id" id="programme-select" class="form-select" required>
                     <option value="">-- Select Programme --</option>
                     <?php
                     // Fetch valid programme IDs from the 'programmes' table [cite: 112]
                     $p_res = mysqli_query($conn, "SELECT * FROM programmes ORDER BY programme_name ASC");
                     while($p_row = mysqli_fetch_assoc($p_res)) {
-                        echo "<option value='{$p_row['programme_id']}'>{$p_row['programme_name']}</option>";
+                        $programme_id = htmlspecialchars((string)$p_row['programme_id'], ENT_QUOTES);
+                        $programme_name = htmlspecialchars((string)$p_row['programme_name']);
+                        echo "<option value='{$programme_id}'>{$programme_name} ({$programme_id})</option>";
                     }
                     ?>
                 </select>
@@ -787,7 +923,7 @@ if (isset($_GET['delete_student'])) {
                 </div>
                 <form id="importCsvForm" method="POST" action="manage.php" enctype="multipart/form-data">
                     <div class="modal-body">
-                        <div id="importMessageContainer"><?php echo $import_message; ?></div>
+                        <div id="importMessageContainer" class="import-message-container"><?php echo $import_message; ?></div>
 
                         <p>
                             Upload a CSV file to import multiple students at once. The header must
@@ -975,8 +1111,17 @@ if (isset($_GET['delete_student'])) {
     </div>
 </div>
 
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    if (window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
+        window.jQuery('#programme-select').select2({
+            width: '100%',
+            placeholder: '-- Select Programme --'
+        });
+    }
+
     var modalOverlay = document.getElementById('importCsvModal');
     var importForm = document.getElementById('importCsvForm');
     var messageContainer = document.getElementById('importMessageContainer');
