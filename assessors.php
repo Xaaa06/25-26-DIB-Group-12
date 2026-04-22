@@ -7,14 +7,18 @@ $import_message = "";
 $open_import_modal = false;
 $editingAssessor = null;
 
-// --------------------------------------------------------
-// Auto-generate next assessor_id (A001, A002, ...)
-// --------------------------------------------------------
 function generateNextAssessorId($conn) {
-    $result = $conn->query("SELECT assessor_id FROM users WHERE assessor_id IS NOT NULL ORDER BY assessor_id DESC LIMIT 1");
+    $result = $conn->query("
+        SELECT assessor_id 
+        FROM users 
+        WHERE assessor_id IS NOT NULL AND assessor_id LIKE 'A%' 
+        ORDER BY CAST(SUBSTRING(assessor_id, 2) AS UNSIGNED) DESC 
+        LIMIT 1
+    ");
+    
     if ($result && $result->num_rows > 0) {
         $last = $result->fetch_assoc()['assessor_id'];
-        $num  = intval(substr($last, 1)) + 1;
+        $num = intval(substr($last, 1)) + 1;
     } else {
         $num = 1;
     }
@@ -25,7 +29,6 @@ function safe_strlen($value) {
     if (function_exists('mb_strlen')) {
         return mb_strlen($value);
     }
-
     return strlen($value);
 }
 
@@ -38,8 +41,6 @@ if (isset($_POST['add_assessor'])) {
     $name        = trim($_POST['full_name']);
     $department  = trim($_POST['department']);
     $title       = trim($_POST['academic_title']);
-    $office_loc  = trim($_POST['office_location']);
-    $office_ph   = trim($_POST['office_phone']);
     $specialisation = trim($_POST['specialisation']);
     $max_students   = intval($_POST['max_students']);
     $assessor_type = $_POST['assessor_type'];
@@ -64,11 +65,11 @@ if (isset($_POST['add_assessor'])) {
             // Insert into assessor_profiles
             $import_from_csv = 0;
             $import_file_name = null;
-            $prof = $conn->prepare("INSERT INTO assessor_profiles (assessor_id, department, academic_title, office_location, office_phone, specialisation, max_students, assessor_type, available) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)");
-            $prof->bind_param("ssssssis", $new_assessor_id, $department, $title, $office_loc, $office_ph, $specialisation, $max_students, $assessor_type);
+            $prof = $conn->prepare("INSERT INTO assessor_profiles (assessor_id, department, academic_title, specialisation, max_students, assessor_type, current_students, available) VALUES (?, ?, ?, ?, ?, ?, 0, 1)");
+            $prof->bind_param("ssssis", $new_assessor_id, $department, $title, $specialisation, $max_students, $assessor_type);
             $prof->execute();
 
-            $message = "<div class='alert alert-success'>Assessor <strong>" . htmlspecialchars($name) . "</strong> registered with ID <strong>{$new_assessor_id}</strong>.</div>";
+            $message = "<div class='alert alert-success'>Assessor <strong>" . htmlspecialchars($name) . "</strong> registered with ID <strong>{$new_assessor_id}</strong> as <strong>{$assessor_type}</strong>.</div>";
         } else {
             $message = "<div class='alert alert-danger'>Database error: " . htmlspecialchars($conn->error) . "</div>";
         }
@@ -79,8 +80,8 @@ if (isset($_POST['add_assessor'])) {
 // IMPORT Assessors from CSV
 // --------------------------------------------------------
 if (isset($_POST['import_assessors_csv'])) {
+    $required_header = ['assessor_id', 'full_name', 'email', 'password', 'department', 'academic_title', 'specialisation', 'max_students', 'assessor_type', 'available'];
     $open_import_modal = true;
-    $required_header = ['assessor_id', 'full_name', 'email', 'password', 'department', 'academic_title', 'office_location', 'office_phone', 'specialisation', 'max_students', 'assessor_type', 'available'];
     $skip_existing_assessors = isset($_POST['skip_existing_assessors']) && $_POST['skip_existing_assessors'] === '1';
 
     $validation_errors = [];
@@ -111,7 +112,7 @@ if (isset($_POST['import_assessors_csv'])) {
             } else {
                 $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', $header[0]);
                 if ($header !== $required_header) {
-                    $validation_errors[] = "Row 1: Invalid header. Required header is: assessor_id, full_name, email, password, department, academic_title, office_location, office_phone, specialisation, max_students, assessor_type, available";
+                    $validation_errors[] = "Row 1: Invalid header. Required header is: assessor_id, full_name, email, password, department, academic_title, specialisation, max_students, assessor_type, available";
                 }
             }
 
@@ -137,8 +138,8 @@ if (isset($_POST['import_assessors_csv'])) {
                     continue;
                 }
 
-                if (count($row) !== 12) {
-                    $validation_errors[] = "Row {$row_number}: Expected exactly 12 columns.";
+                if (count($row) !== 10) {
+                    $validation_errors[] = "Row {$row_number}: Expected exactly 10 columns.";
                     continue;
                 }
 
@@ -148,12 +149,10 @@ if (isset($_POST['import_assessors_csv'])) {
                 $password_plain = $row[3];
                 $department = $row[4];
                 $academic_title = $row[5];
-                $office_location = $row[6];
-                $office_phone = $row[7];
-                $specialisation = $row[8];
-                $max_students_raw = $row[9];
-                $assessor_type_raw = $row[10];
-                $available_raw = $row[11];
+                $specialisation = $row[6];
+                $max_students_raw = $row[7];
+                $assessor_type_raw = $row[8];
+                $available_raw = $row[9];
 
                 $available = null;
                 $assessor_type = '';
@@ -201,12 +200,6 @@ if (isset($_POST['import_assessors_csv'])) {
                 }
                 if ($academic_title !== '' && safe_strlen($academic_title) > 50) {
                     $validation_errors[] = "Row {$row_number}: academic_title exceeds 50 characters.";
-                }
-                if ($office_location !== '' && safe_strlen($office_location) > 100) {
-                    $validation_errors[] = "Row {$row_number}: office_location exceeds 100 characters.";
-                }
-                if ($office_phone !== '' && safe_strlen($office_phone) > 30) {
-                    $validation_errors[] = "Row {$row_number}: office_phone exceeds 30 characters.";
                 }
                 if ($specialisation !== '' && safe_strlen($specialisation) > 255) {
                     $validation_errors[] = "Row {$row_number}: specialisation exceeds 255 characters.";
@@ -267,8 +260,6 @@ if (isset($_POST['import_assessors_csv'])) {
                     'password_plain' => $password_plain,
                     'academic_title' => $academic_title,
                     'department' => $department,
-                    'office_location' => $office_location,
-                    'office_phone' => $office_phone,
                     'specialisation' => $specialisation,
                     'max_students' => (int)$max_students,
                     'assessor_type' => $assessor_type,
@@ -347,7 +338,7 @@ if (isset($_POST['import_assessors_csv'])) {
                     $import_message = "<div class='alert alert-success mb-3'><strong>No new rows were inserted.</strong> All uploaded rows already exist and were skipped.</div>";
                 } else {
                     $user_stmt = $conn->prepare("INSERT INTO users (user_id, assessor_id, email, password, full_name, role) VALUES (NULL, ?, ?, ?, ?, 'assessor')");
-                    $profile_stmt = $conn->prepare("INSERT INTO assessor_profiles (assessor_id, department, academic_title, office_location, office_phone, specialisation, max_students, assessor_type, available, import_from_csv, import_file_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+                    $profile_stmt = $conn->prepare("INSERT INTO assessor_profiles (assessor_id, department, academic_title, specialisation, max_students, assessor_type, current_students, available, import_from_csv, import_file_name) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?)");
 
                     if (!$user_stmt || !$profile_stmt) {
                         $import_message = "<div class='alert alert-danger mb-3'>Database Error: Unable to prepare import statements.</div>";
@@ -371,15 +362,13 @@ if (isset($_POST['import_assessors_csv'])) {
 
                                 $department = $row_data['department'];
                                 $academic_title = $row_data['academic_title'];
-                                $office_location = $row_data['office_location'];
-                                $office_phone = $row_data['office_phone'];
                                 $specialisation = $row_data['specialisation'];
                                 $max_students = $row_data['max_students'];
                                 $assessor_type = $row_data['assessor_type'];
                                 $available = $row_data['available'];
                                 $import_from_csv = 1;
 
-                                $profile_stmt->bind_param('ssssssisiis', $assessor_id, $department, $academic_title, $office_location, $office_phone, $specialisation, $max_students, $assessor_type, $available, $import_from_csv, $import_file_name);
+                                $profile_stmt->bind_param('sssssisiis', $assessor_id, $department, $academic_title, $specialisation, $max_students, $assessor_type, $available, $import_from_csv, $import_file_name);
                                 if (!$profile_stmt->execute()) {
                                     throw new Exception("Profile insert failed at row " . $row_data['row_number'] . ": " . $profile_stmt->error);
                                 }
@@ -434,12 +423,12 @@ if (isset($_POST['export_selected_assessors'])) {
 
             $in_clause = implode(',', $escaped_ids);
             $export_query = "SELECT u.assessor_id, u.full_name, u.email,
-                                   ap.department, ap.academic_title, ap.office_location,
-                                   ap.office_phone, ap.specialisation, ap.max_students, ap.available
-                            FROM users u
-                            LEFT JOIN assessor_profiles ap ON ap.assessor_id = u.assessor_id
-                            WHERE u.role = 'assessor' AND u.assessor_id IN ({$in_clause})
-                            ORDER BY u.assessor_id ASC";
+                       ap.department, ap.academic_title, ap.specialisation, ap.max_students, ap.available,
+                       ap.assessor_type
+                FROM users u
+                LEFT JOIN assessor_profiles ap ON ap.assessor_id = u.assessor_id
+                WHERE u.role = 'assessor' AND u.assessor_id IN ({$in_clause})
+                ORDER BY u.assessor_id ASC";
 
             $export_result = mysqli_query($conn, $export_query);
 
@@ -452,7 +441,7 @@ if (isset($_POST['export_selected_assessors'])) {
                 header('Content-Disposition: attachment; filename="' . $filename . '"');
 
                 $output = fopen('php://output', 'w');
-                fputcsv($output, ['assessor_id', 'full_name', 'email', 'department', 'academic_title', 'office_location', 'office_phone', 'specialisation', 'max_students', 'available']);
+                fputcsv($output, ['assessor_id', 'full_name', 'email', 'department', 'academic_title', 'specialisation', 'max_students', 'assessor_type', 'available']);
 
                 while ($row = mysqli_fetch_assoc($export_result)) {
                     fputcsv($output, [
@@ -461,13 +450,12 @@ if (isset($_POST['export_selected_assessors'])) {
                         $row['email'],
                         $row['department'],
                         $row['academic_title'],
-                        $row['office_location'],
-                        $row['office_phone'],
                         $row['specialisation'],
                         $row['max_students'],
+                        $row['assessor_type'],
                         $row['available']
-                    ]);
-                }
+                        ]);
+                    }
 
                 fclose($output);
                 exit;
@@ -568,7 +556,7 @@ if (isset($_POST['reset_password_selected_assessors'])) {
 }
 
 // --------------------------------------------------------
-// DELETE Assessor
+// DELETE Assessor (single)
 // --------------------------------------------------------
 if (isset($_GET['delete_assessor'])) {
     $del_id = $_GET['delete_assessor'];
@@ -852,8 +840,8 @@ if (isset($_POST['update_password'])) {
 
         .manage-bulk-delete-btn {
             display: none;
-            border: 1px solid #0d6efd;
-            background-color: #0d6efd;
+            border: 1px solid #dc3545;
+            background-color: #dc3545;
             color: #ffffff;
             padding: 8px 14px;
             border-radius: 6px;
@@ -863,8 +851,8 @@ if (isset($_POST['update_password'])) {
         }
 
         .manage-bulk-delete-btn:hover {
-            background-color: #0b5ed7;
-            border-color: #0b5ed7;
+            background-color: #c82333;
+            border-color: #c82333;
         }
 
         .manage-bulk-export-btn {
@@ -887,9 +875,9 @@ if (isset($_POST['update_password'])) {
 
         .manage-bulk-reset-btn {
             display: none;
-            border: 1px solid #0d6efd;
+            border: 1px solid #ffc107;
             background-color: #ffffff;
-            color: #0d6efd;
+            color: #ffc107;
             padding: 8px 14px;
             border-radius: 6px;
             font-size: 14px;
@@ -898,9 +886,9 @@ if (isset($_POST['update_password'])) {
         }
 
         .manage-bulk-reset-btn:hover {
-            background-color: #edf4ff;
-            border-color: #0b5ed7;
-            color: #0b5ed7;
+            background-color: #fff3cd;
+            border-color: #ffc107;
+            color: #ffc107;
         }
 
         .assessor-select-cell {
@@ -958,7 +946,6 @@ if (isset($_POST['update_password'])) {
         .data-table.col-hidden-assessor-email th.col-head-assessor-email,
         .data-table.col-hidden-assessor-department th.col-head-assessor-department,
         .data-table.col-hidden-assessor-title th.col-head-assessor-title,
-        .data-table.col-hidden-assessor-office th.col-head-assessor-office,
         .data-table.col-hidden-assessor-max-students th.col-head-assessor-max-students,
         .data-table.col-hidden-assessor-type th.col-head-assessor-type,
         .data-table.col-hidden-assessor-import th.col-head-assessor-import,
@@ -976,7 +963,6 @@ if (isset($_POST['update_password'])) {
         .data-table.col-hidden-assessor-email th.col-head-assessor-email .column-header-label,
         .data-table.col-hidden-assessor-department th.col-head-assessor-department .column-header-label,
         .data-table.col-hidden-assessor-title th.col-head-assessor-title .column-header-label,
-        .data-table.col-hidden-assessor-office th.col-head-assessor-office .column-header-label,
         .data-table.col-hidden-assessor-max-students th.col-head-assessor-max-students .column-header-label,
         .data-table.col-hidden-assessor-type th.col-head-assessor-type .column-header-label,
         .data-table.col-hidden-assessor-import th.col-head-assessor-import .column-header-label,
@@ -989,7 +975,6 @@ if (isset($_POST['update_password'])) {
         .data-table.col-hidden-assessor-email td.col-assessor-email,
         .data-table.col-hidden-assessor-department td.col-assessor-department,
         .data-table.col-hidden-assessor-title td.col-assessor-title,
-        .data-table.col-hidden-assessor-office td.col-assessor-office,
         .data-table.col-hidden-assessor-max-students td.col-assessor-max-students,
         .data-table.col-hidden-assessor-type td.col-assessor-type,
         .data-table.col-hidden-assessor-import td.col-assessor-import,
@@ -1010,12 +995,43 @@ if (isset($_POST['update_password'])) {
         .data-table.col-hidden-assessor-email td.col-assessor-email *,
         .data-table.col-hidden-assessor-department td.col-assessor-department *,
         .data-table.col-hidden-assessor-title td.col-assessor-title *,
-        .data-table.col-hidden-assessor-office td.col-assessor-office *,
         .data-table.col-hidden-assessor-max-students td.col-assessor-max-students *,
         .data-table.col-hidden-assessor-type td.col-assessor-type *,
         .data-table.col-hidden-assessor-import td.col-assessor-import *,
         .data-table.col-hidden-assessor-available td.col-assessor-available * {
             visibility: hidden;
+        }
+
+        .badge-primary {
+            background-color: #004285;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+        }
+
+        .badge-info {
+            background-color: #17a2b8;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+        }
+
+        .badge-success {
+            background-color: #28a745;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+        }
+
+        .badge-secondary {
+            background-color: #6c757d;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
         }
 
         @media (max-width: 992px) {
@@ -1094,15 +1110,15 @@ if (isset($_POST['update_password'])) {
         <form method="POST" action="<?php echo basename(__FILE__); ?>" class="form-grid-3">
 
             <div class="form-field">
-                <label class="form-label">Full Name</label>
+                <label class="form-label">Full Name <span class="text-danger">*</span></label>
                 <input type="text" name="full_name" class="form-input" placeholder="e.g. Dr. Adam Smith" required>
             </div>
             <div class="form-field">
-                <label class="form-label">Email Address</label>
+                <label class="form-label">Email Address <span class="text-danger">*</span></label>
                 <input type="email" name="email" class="form-input" required>
             </div>
             <div class="form-field">
-                <label class="form-label">Password</label>
+                <label class="form-label">Password <span class="text-danger">*</span></label>
                 <input type="password" name="password" class="form-input" required>
             </div>
             <div class="form-field">
@@ -1118,19 +1134,11 @@ if (isset($_POST['update_password'])) {
                 </select>
             </div>
             <div class="form-field span-2">
-                <label class="form-label">Department</label>
+                <label class="form-label">Department <span class="text-danger">*</span></label>
                 <input type="text" name="department" class="form-input" placeholder="e.g. School of Computer Science" required>
             </div>
             <div class="form-field">
-                <label class="form-label">Office Location (Optional)</label>
-                <input type="text" name="office_location" class="form-input" placeholder="e.g. Block A, Room 203">
-            </div>
-            <div class="form-field">
-                <label class="form-label">Office Phone (Optional)</label>
-                <input type="text" name="office_phone" class="form-input" placeholder="e.g. +60 3-8924 8000">
-            </div>
-            <div class="form-field">
-                <label class="form-label">Max Students</label>
+                <label class="form-label">Max Students <span class="text-danger">*</span></label>
                 <input type="number" name="max_students" class="form-input" value="10" min="1" max="100" required>
             </div>
             <div class="form-field span-3">
@@ -1138,7 +1146,7 @@ if (isset($_POST['update_password'])) {
                 <input type="text" name="specialisation" class="form-input" placeholder="e.g. Data Science, Machine Learning">
             </div>
             <div class="form-field">
-                <label class="form-label">Assessor Type</label>
+                <label class="form-label">Assessor Type <span class="text-danger">*</span></label>
                 <select name="assessor_type" class="form-select" required>
                     <option value="Lecturer">University Lecturer</option>
                     <option value="Industry Supervisor">Industry Supervisor</option>
@@ -1188,7 +1196,7 @@ if (isset($_POST['update_password'])) {
 
                         <div class="csv-sample">
                             <div class="csv-sample-title">Required Header</div>
-                            <code>assessor_id,full_name,email,password,department,academic_title,office_location,office_phone,specialisation,max_students,assessor_type,available</code>
+                            <code>assessor_id,full_name,email,password,department,academic_title,specialisation,max_students,assessor_type,available</code>
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -1211,7 +1219,7 @@ if (isset($_POST['update_password'])) {
                 <button type="submit" form="current-assessors-form" name="reset_password_selected_assessors" id="selected-assessor-reset-btn" class="manage-bulk-reset-btn" onclick="return confirm('Reset password for selected assessor(s) to their assessor ID?');">
                     Reset Password
                 </button>
-                <button type="submit" form="current-assessors-form" name="delete_selected_assessors" id="selected-assessor-delete-btn" class="manage-bulk-delete-btn" onclick="return confirm('Delete selected assessor(s)?');">
+                <button type="submit" form="current-assessors-form" name="delete_selected_assessors" id="selected-assessor-delete-btn" class="manage-bulk-delete-btn" onclick="return confirm('Delete selected assessor(s)? This will also remove all their assessment records.');">
                     Delete Selected
                 </button>
                 <button type="button" id="assessor-filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false" aria-controls="assessor-filter-panel">
@@ -1254,15 +1262,11 @@ if (isset($_POST['update_password'])) {
                         <input type="text" id="filter-assessor-title" placeholder="Search Title">
                     </div>
                     <div class="manage-filter-field">
-                        <label for="filter-assessor-office">Office</label>
-                        <input type="text" id="filter-assessor-office" placeholder="Search Office">
-                    </div>
-                    <div class="manage-filter-field">
                         <label for="filter-assessor-type">Type</label>
                         <select id="filter-assessor-type">
                             <option value="all">All</option>
                             <option value="lecturer">Lecturer</option>
-                            <option value="company_supervisor">Industry Supervisor</option>
+                            <option value="industry_supervisor">Industry Supervisor</option>
                         </select>
                     </div>
                     <div class="manage-filter-field">
@@ -1308,29 +1312,25 @@ if (isset($_POST['update_password'])) {
                             <th class="column-head col-head-assessor-email"><span class="column-header-label">Email</span><span class="column-visibility-btn" data-column-key="assessor-email" aria-pressed="false" aria-label="Toggle Email column" role="button" tabindex="0">&lt;&gt;</span></th>
                             <th class="column-head col-head-assessor-department"><span class="column-header-label">Department</span><span class="column-visibility-btn" data-column-key="assessor-department" aria-pressed="false" aria-label="Toggle Department column" role="button" tabindex="0">&lt;&gt;</span></th>
                             <th class="column-head col-head-assessor-title"><span class="column-header-label">Title</span><span class="column-visibility-btn" data-column-key="assessor-title" aria-pressed="false" aria-label="Toggle Title column" role="button" tabindex="0">&lt;&gt;</span></th>
-                            <th class="column-head col-head-assessor-office"><span class="column-header-label">Office</span><span class="column-visibility-btn" data-column-key="assessor-office" aria-pressed="false" aria-label="Toggle Office column" role="button" tabindex="0">&lt;&gt;</span></th>
                             <th class="column-head col-head-assessor-max-students"><span class="column-header-label">Max Students</span><span class="column-visibility-btn" data-column-key="assessor-max-students" aria-pressed="false" aria-label="Toggle Max Students column" role="button" tabindex="0">&lt;&gt;</span></th>
-                            <th class="column-head col-head-assessor-type"><span class="column-header-label">Type</span><span class="column-visibility-btn" data-column-key="assessor-type" aria-pressed="false" aria-label="Toggle Type column" role="button" tabindex="0">&lt;&gt;</span></th>
+                            <th class="column-head col-head-assessor-type"><span class="column-header-label">Role</span><span class="column-visibility-btn" data-column-key="assessor-type" aria-pressed="false" aria-label="Toggle Type column" role="button" tabindex="0">&lt;&gt;</span></th>
                             <th class="column-head col-head-assessor-import"><span class="column-header-label">Import</span><span class="column-visibility-btn" data-column-key="assessor-import" aria-pressed="false" aria-label="Toggle Import column" role="button" tabindex="0">&lt;&gt;</span></th>
                             <th class="column-head col-head-assessor-available"><span class="column-header-label">Available</span><span class="column-visibility-btn" data-column-key="assessor-available" aria-pressed="false" aria-label="Toggle Available column" role="button" tabindex="0">&lt;&gt;</span></th>
-                        </tr>
-                    </thead>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
                     <tbody id="current-assessors-body">
                         <?php
                         $display_index = 1;
-                        $result = $conn->query("
-                            SELECT u.assessor_id, u.full_name, u.email,
-                                ap.department, ap.academic_title, ap.office_location,
-                                ap.max_students, ap.available, ap.assessor_type,
-                                ap.import_from_csv, ap.import_file_name
-                            FROM users u
-                            LEFT JOIN assessor_profiles ap ON u.assessor_id = ap.assessor_id
-                            WHERE u.role = 'assessor'
-                            ORDER BY u.assessor_id ASC
-                        ");
+                        $result = $conn->query("SELECT u.assessor_id, u.full_name, u.email, ap.department, ap.academic_title, ap.max_students, ap.available, ap.assessor_type, ap.import_from_csv, ap.import_file_name
+                        FROM users u
+                        LEFT JOIN assessor_profiles ap ON u.assessor_id = ap.assessor_id
+                        WHERE u.role = 'assessor'
+                        ORDER BY u.assessor_id ASC");
+
                         while ($row = $result->fetch_assoc()):
                         ?>
-                            <tr>
+                            <tr data-import-type="<?php echo !empty($row['import_from_csv']) ? 'csv' : 'manual'; ?>" data-import-source="<?php echo htmlspecialchars($row['import_file_name'] ?? 'manual'); ?>">
                                 <td class="assessor-select-cell"><input type="checkbox" class="assessor-select-checkbox" name="selected_assessors[]" value="<?php echo htmlspecialchars($row['assessor_id'], ENT_QUOTES); ?>" aria-label="Select assessor <?php echo htmlspecialchars($row['assessor_id']); ?>"></td>
                                 <td class="assessor-row-number"><strong><?php echo $display_index; ?></strong></td>
                                 <td class="col-assessor-id"><?php echo htmlspecialchars($row['assessor_id']); ?></td>
@@ -1338,20 +1338,23 @@ if (isset($_POST['update_password'])) {
                                 <td class="col-assessor-email"><?php echo htmlspecialchars($row['email']); ?></td>
                                 <td class="col-assessor-department"><?php echo htmlspecialchars($row['department'] ?? '—'); ?></td>
                                 <td class="col-assessor-title"><?php echo htmlspecialchars($row['academic_title'] ?? '—'); ?></td>
-                                <td class="col-assessor-office"><?php echo htmlspecialchars($row['office_location'] ?? '—'); ?></td>
                                 <td class="col-assessor-max-students"><?php echo htmlspecialchars($row['max_students'] ?? '—'); ?></td>
                                 <td class="col-assessor-type">
-                                    <span class="badge <?php echo ($row['assessor_type'] == 'Lecturer') ? 'badge-primary' : 'badge-info'; ?>">
+                                    <span class="<?php echo ($row['assessor_type'] == 'Lecturer') ? 'badge-primary' : 'badge-info'; ?>">
                                         <?php echo htmlspecialchars($row['assessor_type']); ?>
                                     </span>
                                 </td>
                                 <td class="col-assessor-import"><?php echo htmlspecialchars(!empty($row['import_file_name']) ? $row['import_file_name'] : 'manual'); ?></td>
                                 <td class="col-assessor-available">
                                     <?php if ($row['available'] ?? false): ?>
-                                        <span class="badge badge-success">Yes</span>
+                                        <span class="badge-success">Yes</span>
                                     <?php else: ?>
-                                        <span class="badge badge-secondary">No</span>
+                                        <span class="badge-secondary">No</span>
                                     <?php endif; ?>
+                                </td>
+                                <td class="action-buttons">
+                                    <a href="?edit_password=<?php echo urlencode($row['assessor_id']); ?>" class="btn btn-sm btn-warning">Reset Pwd</a>
+                                    <a href="?delete_assessor=<?php echo urlencode($row['assessor_id']); ?>" class="btn btn-sm btn-danger" onclick="return confirm('Delete this assessor? This will also remove all their assessment records.');">Delete</a>
                                 </td>
                             </tr>
                             <?php $display_index++; ?>
@@ -1466,7 +1469,6 @@ document.addEventListener('DOMContentLoaded', function () {
         var emailFilter = document.getElementById('filter-assessor-email').value;
         var departmentFilter = document.getElementById('filter-assessor-department').value;
         var titleFilter = document.getElementById('filter-assessor-title').value;
-        var officeFilter = document.getElementById('filter-assessor-office').value;
         var typeFilter = document.getElementById('filter-assessor-type').value;
         var importFilter = document.getElementById('filter-assessor-import').value;
         var csvFileNameFilter = document.getElementById('filter-assessor-csv-file-name').value;
@@ -1475,7 +1477,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var rows = assessorsTableBody.querySelectorAll('tr');
         rows.forEach(function (row) {
             var cells = row.querySelectorAll('td');
-            if (cells.length < 12) {
+            if (cells.length < 13) {
                 return;
             }
 
@@ -1484,7 +1486,6 @@ document.addEventListener('DOMContentLoaded', function () {
             var emailValue = cells[4].textContent;
             var departmentValue = cells[5].textContent;
             var titleValue = cells[6].textContent;
-            var officeValue = cells[7].textContent;
             var typeValue = normalizeText(cells[9].textContent);
             var importValue = normalizeText(cells[10].textContent);
             var availableValue = normalizeText(cells[11].textContent);
@@ -1494,13 +1495,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 textMatches(nameValue, nameFilter, matchMode) &&
                 textMatches(emailValue, emailFilter, matchMode) &&
                 textMatches(departmentValue, departmentFilter, matchMode) &&
-                textMatches(titleValue, titleFilter, matchMode) &&
-                textMatches(officeValue, officeFilter, matchMode);
+                textMatches(titleValue, titleFilter, matchMode);
 
             var typePass = true;
             if (typeFilter === 'lecturer') {
                 typePass = typeValue === 'lecturer';
-            } else if (typeFilter === 'company_supervisor') {
+            } else if (typeFilter === 'industry_supervisor') {
                 typePass = typeValue.indexOf('supervisor') !== -1;
             }
 
@@ -1622,7 +1622,6 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('filter-assessor-email').value = '';
         document.getElementById('filter-assessor-department').value = '';
         document.getElementById('filter-assessor-title').value = '';
-        document.getElementById('filter-assessor-office').value = '';
         document.getElementById('filter-assessor-type').value = 'all';
         document.getElementById('filter-assessor-import').value = 'all';
         document.getElementById('filter-assessor-csv-file-name').value = '';

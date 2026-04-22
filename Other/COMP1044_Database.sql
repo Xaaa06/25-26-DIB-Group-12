@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: localhost
--- Generation Time: Mar 30, 2026 at 09:04 AM
+-- Generation Time: Apr 22, 2026 at 12:00 PM
 -- Server version: 5.7.24
 -- PHP Version: 8.3.1
 
@@ -32,6 +32,8 @@ USE `comp1044_database`;
 CREATE TABLE `assessments` (
   `assessment_id` int(11) NOT NULL,
   `internship_id` int(11) NOT NULL,
+  `assessor_role` ENUM('Lecturer', 'Supervisor') NOT NULL DEFAULT 'Lecturer',
+  `assessor_id` varchar(20) DEFAULT NULL,
   `undertaking_tasks` decimal(4,2) NOT NULL,
   `health_safety` decimal(4,2) NOT NULL,
   `theory_use` decimal(4,2) NOT NULL,
@@ -48,22 +50,22 @@ CREATE TABLE `assessments` (
 -- Dumping data for table `assessments`
 --
 
-INSERT INTO `assessments` (`assessment_id`, `internship_id`, `undertaking_tasks`, `health_safety`, `theory_use`, `report_presentation`, `language_clarity`, `lifelong_learning`, `project_management`, `time_management`, `final_score`, `comments`) VALUES
-(6, 1, 5.00, 5.00, 5.00, 5.00, 5.00, 5.00, 5.00, 5.00, 40.00, '55'),
-(7, 2, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 8.00, '1'),
-(8, 3, 90.00, 92.50, 88.75, 91.00, 89.50, 93.00, 87.50, 90.25, 90.81, 'An excellent performance was observed throughout the internship duration. The student consistently applied theoretical knowledge effectively in practical situations and maintained high standards in communication and reporting. Strong analytical skills, leadership potential, and efficient time management were evident. The student contributed meaningfully to projects and exceeded expectations in professional conduct.'),
-(9, 4, 74.50, 76.00, 72.25, 78.00, 75.00, 79.50, 73.75, 77.00, 75.00, 'The student showed satisfactory competency in fulfilling assigned responsibilities and maintained appropriate workplace behavior. Tasks were completed with reasonable understanding and attention to detail. Communication skills were clear, and collaboration with colleagues was positive. Continued development in analytical depth and independent problem solving is encouraged for future professional growth.'),
-(10, 5, 88.00, 85.75, 84.50, 89.25, 87.00, 90.00, 86.25, 88.50, 87.91, 'The student demonstrated high commitment and strong capability in executing internship responsibilities. Work quality was consistent, with effective application of theoretical knowledge to real-world scenarios. Communication, presentation, and organizational skills were well developed. The student exhibited professionalism, initiative, and a proactive approach toward learning and continuous improvement.'),
-(11, 19, 2.00, 2.00, 2.00, 2.00, 2.00, 2.00, 2.00, 2.00, 16.00, '2'),
-(12, 6, 8.00, 8.00, 8.00, 13.00, 8.00, 13.00, 13.00, 13.00, 84.00, 'try'),
-(13, 7, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 'Barely come to class, 0 effort for school, not good at clash'),
-(14, 8, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 8.00, '1\r\n'),
-(15, 9, 3.00, 3.00, 3.00, 3.00, 3.00, 3.00, 3.00, 3.00, 24.00, '3'),
-(16, 10, 4.00, 4.00, 4.00, 4.00, 4.00, 4.00, 4.00, 4.00, 32.00, '4\r\n'),
-(17, 11, 6.00, 6.00, 6.00, 6.00, 6.00, 6.00, 6.00, 6.00, 48.00, '6\r\n'),
-(18, 12, 7.00, 7.00, 7.00, 7.00, 7.00, 7.00, 7.00, 7.00, 56.00, '7\r\n'),
-(19, 13, 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 72.00, '9'),
-(20, 14, 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 72.00, '9\r\n9\r\n9\r\n9\r\n9\r\n9');
+INSERT INTO `assessments` (`assessment_id`, `internship_id`, `assessor_role`, `assessor_id`, `undertaking_tasks`, `health_safety`, `theory_use`, `report_presentation`, `language_clarity`, `lifelong_learning`, `project_management`, `time_management`, `final_score`, `comments`) VALUES
+(6, 1, 'Lecturer', 'A001', 5.00, 5.00, 5.00, 5.00, 5.00, 5.00, 5.00, 5.00, 40.00, '55'),
+(7, 2, 'Lecturer', 'A001', 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 8.00, '1'),
+(8, 3, 'Lecturer', 'A001', 90.00, 92.50, 88.75, 91.00, 89.50, 93.00, 87.50, 90.25, 90.81, 'An excellent performance was observed throughout the internship duration. The student consistently applied theoretical knowledge effectively in practical situations and maintained high standards in communication and reporting. Strong analytical skills, leadership potential, and efficient time management were evident. The student contributed meaningfully to projects and exceeded expectations in professional conduct.'),
+(9, 4, 'Lecturer', 'A001', 74.50, 76.00, 72.25, 78.00, 75.00, 79.50, 73.75, 77.00, 75.00, 'The student showed satisfactory competency in fulfilling assigned responsibilities and maintained appropriate workplace behavior. Tasks were completed with reasonable understanding and attention to detail. Communication skills were clear, and collaboration with colleagues was positive. Continued development in analytical depth and independent problem solving is encouraged for future professional growth.'),
+(10, 5, 'Lecturer', 'A001', 88.00, 85.75, 84.50, 89.25, 87.00, 90.00, 86.25, 88.50, 87.91, 'The student demonstrated high commitment and strong capability in executing internship responsibilities. Work quality was consistent, with effective application of theoretical knowledge to real-world scenarios. Communication, presentation, and organizational skills were well developed. The student exhibited professionalism, initiative, and a proactive approach toward learning and continuous improvement.'),
+(11, 19, 'Lecturer', 'A001', 2.00, 2.00, 2.00, 2.00, 2.00, 2.00, 2.00, 2.00, 16.00, '2'),
+(12, 6, 'Lecturer', 'A001', 8.00, 8.00, 8.00, 13.00, 8.00, 13.00, 13.00, 13.00, 84.00, 'try'),
+(13, 7, 'Lecturer', 'A001', 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 'Barely come to class, 0 effort for school, not good at clash'),
+(14, 8, 'Lecturer', 'A001', 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 8.00, '1\r\n'),
+(15, 9, 'Lecturer', 'A001', 3.00, 3.00, 3.00, 3.00, 3.00, 3.00, 3.00, 3.00, 24.00, '3'),
+(16, 10, 'Lecturer', 'A001', 4.00, 4.00, 4.00, 4.00, 4.00, 4.00, 4.00, 4.00, 32.00, '4\r\n'),
+(17, 11, 'Lecturer', 'A001', 6.00, 6.00, 6.00, 6.00, 6.00, 6.00, 6.00, 6.00, 48.00, '6\r\n'),
+(18, 12, 'Lecturer', 'A001', 7.00, 7.00, 7.00, 7.00, 7.00, 7.00, 7.00, 7.00, 56.00, '7\r\n'),
+(19, 13, 'Lecturer', 'A001', 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 72.00, '9'),
+(20, 14, 'Lecturer', 'A001', 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 72.00, '9\r\n9\r\n9\r\n9\r\n9\r\n9');
 
 -- --------------------------------------------------------
 
@@ -75,12 +77,11 @@ CREATE TABLE `assessor_profiles` (
   `assessor_id` varchar(20) NOT NULL,
   `department` varchar(150) NOT NULL,
   `academic_title` varchar(50) DEFAULT NULL,
-  `office_phone` varchar(30) DEFAULT NULL,
   `specialisation` varchar(255) DEFAULT NULL,
-  `max_students` int(11) NOT NULL DEFAULT 10,
-  `current_students` int(11) NOT NULL DEFAULT 0,
-  `available` tinyint(1) NOT NULL DEFAULT 1,
-  `import_from_csv` tinyint(1) NOT NULL DEFAULT 0,
+  `max_students` int(11) NOT NULL DEFAULT '10',
+  `current_students` int(11) NOT NULL DEFAULT '0',
+  `available` tinyint(1) NOT NULL DEFAULT '1',
+  `import_from_csv` tinyint(1) NOT NULL DEFAULT '0',
   `import_file_name` varchar(255) DEFAULT NULL,
   `assessor_type` ENUM('Lecturer', 'Industry Supervisor') NOT NULL DEFAULT 'Lecturer',
   PRIMARY KEY (`assessor_id`)
@@ -90,20 +91,16 @@ CREATE TABLE `assessor_profiles` (
 -- Dumping data for table `assessor_profiles`
 --
 
-INSERT INTO `assessor_profiles` 
-(`assessor_id`, `department`, `academic_title`, `office_phone`, `specialisation`, `max_students`, `available`, `import_from_csv`, `import_file_name`, `assessor_type`) 
-VALUES
-('A001', 'School of Computer Science', 'Dr', '+60 3-8924 8101', 'Data Science, Machine Learning', 10, 1, 0, NULL, 'Lecturer'),
-('A002', 'School of Computer Science', 'Ms', '+60 3-8924 8102', 'Software Engineering, Web Development', 10, 1, 0, NULL, 'Lecturer'),
-('A003', 'School of Mathematical Sciences', 'Ms', '+60 3-8924 8203', 'Applied Mathematics, Statistics', 10, 1, 0, NULL, 'Lecturer'),
-('A004', 'iOS Engineering Unit', 'Ms', '+60 3-2109 4000', 'Swift & Mobile Ecosystems', 10, 1, 0, NULL, 'Industry Supervisor'),
-('A005', 'Cloud Solutions Architecture', 'Mr', '+60 3-2260 1088', 'Azure Cloud & Data Security', 10, 1, 0, NULL, 'Industry Supervisor'),
-('A006', 'Search Quality & Operations', 'Mr', '+60 3-2203 2800', 'Machine Learning & Local Search', 10, 1, 0, NULL, 'Industry Supervisor'),
-('B001', 'School of Computer Science', 'Dr', '+60 3-8924 8122', 'Data Science, Machine Learning', 10, 1, 1, 'try1_assessor', 'Lecturer'),
-('B002', 'School of Computer Science', 'Ms', '+60 3-8924 8126', 'Software Engineering, Web Development', 10, 1, 1, 'try1_assessor', 'Lecturer'),
-('B003', 'School of Mathematical Sciences', 'Prof', '+60 3-8924 8299', 'Applied Mathematics, Statistics', 8, 0, 1, 'try1_assessor', 'Lecturer');
-
-
+INSERT INTO `assessor_profiles` (`assessor_id`, `department`, `academic_title`, `specialisation`, `max_students`, `current_students`, `available`, `import_from_csv`, `import_file_name`, `assessor_type`) VALUES
+('A001', 'School of Computer Science', 'Dr', 'Data Science, Machine Learning', 10, 0, 1, 0, NULL, 'Lecturer'),
+('A002', 'School of Computer Science', 'Ms', 'Software Engineering, Web Development', 10, 0, 1, 0, NULL, 'Lecturer'),
+('A003', 'School of Mathematical Sciences', 'Ms', 'Applied Mathematics, Statistics', 10, 0, 1, 0, NULL, 'Lecturer'),
+('A004', 'iOS Engineering Unit', 'Ms', 'Swift & Mobile Ecosystems', 10, 0, 1, 0, NULL, 'Industry Supervisor'),
+('A005', 'Cloud Solutions Architecture', 'Mr', 'Azure Cloud & Data Security', 10, 0, 1, 0, NULL, 'Industry Supervisor'),
+('A006', 'Search Quality & Operations', 'Mr', 'Machine Learning & Local Search', 10, 0, 1, 0, NULL, 'Industry Supervisor'),
+('B001', 'School of Computer Science', 'Dr', 'Data Science, Machine Learning', 10, 0, 1, 1, 'try1_assessor', 'Lecturer'),
+('B002', 'School of Computer Science', 'Ms', 'Software Engineering, Web Development', 10, 0, 1, 1, 'try1_assessor', 'Lecturer'),
+('B003', 'School of Mathematical Sciences', 'Prof', 'Applied Mathematics, Statistics', 8, 0, 0, 1, 'try1_assessor', 'Lecturer');
 -- --------------------------------------------------------
 
 --
@@ -114,6 +111,8 @@ CREATE TABLE `internships` (
   `internship_id` int(11) NOT NULL,
   `student_id` varchar(20) NOT NULL,
   `assessor_id` varchar(20) NOT NULL,
+  `lecturer_id` varchar(20) DEFAULT NULL,
+  `supervisor_id` varchar(20) DEFAULT NULL,
   `company_name` varchar(150) DEFAULT NULL,
   `start_date` date DEFAULT NULL,
   `end_date` date DEFAULT NULL
@@ -123,57 +122,57 @@ CREATE TABLE `internships` (
 -- Dumping data for table `internships`
 --
 
-INSERT INTO `internships` (`internship_id`, `student_id`, `assessor_id`, `company_name`, `start_date`, `end_date`) VALUES
-(1, '20676720', 'A001', 'Apple', '2026-01-01', '2026-04-01'),
-(2, '20679455', 'A001', 'Microsoft', '2026-01-15', '2026-03-15'),
-(3, '20690412', 'A001', 'Google', '2026-02-01', '2026-06-01'),
-(4, '20690663', 'A001', 'Amazon', '2026-02-15', '2026-05-15'),
-(5, '20701943', 'A001', 'Coca-Cola', '2026-03-01', '2026-07-01'),
-(6, '20703441', 'A001', 'Nike', '2026-03-10', '2026-06-10'),
-(7, '20705227', 'A001', 'Samsung', '2026-04-01', '2026-07-01'),
-(8, '20705238', 'A001', 'Toyota', '2026-04-15', '2026-08-15'),
-(9, '20705302', 'A001', 'McDonald\'s', '2026-05-01', '2026-08-01'),
-(10, '20705375', 'A001', 'Tesla', '2026-05-10', '2026-09-10'),
-(11, '20708827', 'A001', 'Apple', '2026-06-01', '2026-09-01'),
-(12, '20710895', 'A001', 'Microsoft', '2026-06-15', '2026-10-15'),
-(13, '20711344', 'A001', 'Google', '2026-07-01', '2026-10-01'),
-(14, '20711677', 'A001', 'Amazon', '2026-07-10', '2026-09-10'),
-(15, '20712542', 'A001', 'Coca-Cola', '2026-08-01', '2026-11-01'),
-(16, '20713963', 'A001', 'Nike', '2026-08-15', '2026-12-15'),
-(17, '20714943', 'A001', 'Samsung', '2026-09-01', '2026-12-01'),
-(18, '20715075', 'A001', 'Toyota', '2026-09-10', '2026-12-10'),
-(19, '20715200', 'A001', 'Tesla', '2026-10-01', '2026-12-31'),
-(20, '20715271', 'A001', 'Apple', '2026-01-05', '2026-04-05'),
-(21, '20716103', 'A002', 'Microsoft', '2026-01-10', '2026-05-10'),
-(22, '20717402', 'A002', 'Google', '2026-02-01', '2026-06-01'),
-(23, '20749006', 'A002', 'Amazon', '2026-02-15', '2026-05-15'),
-(24, '20780335', 'A002', 'Coca-Cola', '2026-03-01', '2026-07-01'),
-(25, '20782788', 'A002', 'Nike', '2026-03-15', '2026-06-15'),
-(26, '20791953', 'A002', 'Samsung', '2026-04-01', '2026-08-01'),
-(27, '20792131', 'A002', 'Toyota', '2026-04-15', '2026-07-15'),
-(28, '20792685', 'A002', 'Tesla', '2026-05-01', '2026-09-01'),
-(29, '20793088', 'A002', 'Apple', '2026-05-10', '2026-08-10'),
-(30, '20795326', 'A002', 'Microsoft', '2026-06-01', '2026-09-01'),
-(31, '20796507', 'A002', 'Google', '2026-06-15', '2026-10-15'),
-(32, '20797433', 'A002', 'Amazon', '2026-07-01', '2026-11-01'),
-(33, '20797574', 'A002', 'Coca-Cola', '2026-07-10', '2026-10-10'),
-(34, '20799618', 'A002', 'Nike', '2026-08-01', '2026-12-01'),
-(35, '20800646', 'A002', 'Samsung', '2026-08-15', '2026-11-15'),
-(36, '20801522', 'A002', 'Toyota', '2026-09-01', '2026-12-01'),
-(37, '20803979', 'A002', 'Tesla', '2026-09-10', '2026-12-10'),
-(38, '20806299', 'A002', 'Apple', '2026-10-01', '2026-12-31'),
-(39, '20806313', 'A002', 'Microsoft', '2026-01-20', '2026-04-20'),
-(40, '20806377', 'A002', 'Google', '2026-02-10', '2026-06-10'),
-(41, '20806629', 'A003', 'Amazon', '2026-03-01', '2026-06-01'),
-(42, '20806655', 'A003', 'Coca-Cola', '2026-03-15', '2026-07-15'),
-(43, '20807491', 'A003', 'Nike', '2026-04-01', '2026-08-01'),
-(44, '20809697', 'A003', 'Samsung', '2026-04-15', '2026-07-15'),
-(45, '20809748', 'A003', 'Toyota', '2026-05-01', '2026-09-01'),
-(46, '20809859', 'A003', 'Tesla', '2026-05-15', '2026-08-15'),
-(47, '20811743', 'A003', 'Apple', '2026-06-01', '2026-10-01'),
-(48, '20811803', 'A003', 'Microsoft', '2026-06-15', '2026-09-15'),
-(49, '20812516', 'A003', 'Google', '2026-07-01', '2026-11-01'),
-(50, '20814150', 'A003', 'Amazon', '2026-07-10', '2026-10-10');
+INSERT INTO `internships` (`internship_id`, `student_id`, `assessor_id`, `lecturer_id`, `supervisor_id`, `company_name`, `start_date`, `end_date`) VALUES
+(1, '20676720', 'A001', 'A001', NULL, 'Apple', '2026-01-01', '2026-04-01'),
+(2, '20679455', 'A001', 'A001', NULL, 'Microsoft', '2026-01-15', '2026-03-15'),
+(3, '20690412', 'A001', 'A001', NULL, 'Google', '2026-02-01', '2026-06-01'),
+(4, '20690663', 'A001', 'A001', NULL, 'Amazon', '2026-02-15', '2026-05-15'),
+(5, '20701943', 'A001', 'A001', NULL, 'Coca-Cola', '2026-03-01', '2026-07-01'),
+(6, '20703441', 'A001', 'A001', NULL, 'Nike', '2026-03-10', '2026-06-10'),
+(7, '20705227', 'A001', 'A001', NULL, 'Samsung', '2026-04-01', '2026-07-01'),
+(8, '20705238', 'A001', 'A001', NULL, 'Toyota', '2026-04-15', '2026-08-15'),
+(9, '20705302', 'A001', 'A001', NULL, 'McDonald\'s', '2026-05-01', '2026-08-01'),
+(10, '20705375', 'A001', 'A001', NULL, 'Tesla', '2026-05-10', '2026-09-10'),
+(11, '20708827', 'A001', 'A001', NULL, 'Apple', '2026-06-01', '2026-09-01'),
+(12, '20710895', 'A001', 'A001', NULL, 'Microsoft', '2026-06-15', '2026-10-15'),
+(13, '20711344', 'A001', 'A001', NULL, 'Google', '2026-07-01', '2026-10-01'),
+(14, '20711677', 'A001', 'A001', NULL, 'Amazon', '2026-07-10', '2026-09-10'),
+(15, '20712542', 'A001', 'A001', NULL, 'Coca-Cola', '2026-08-01', '2026-11-01'),
+(16, '20713963', 'A001', 'A001', NULL, 'Nike', '2026-08-15', '2026-12-15'),
+(17, '20714943', 'A001', 'A001', NULL, 'Samsung', '2026-09-01', '2026-12-01'),
+(18, '20715075', 'A001', 'A001', NULL, 'Toyota', '2026-09-10', '2026-12-10'),
+(19, '20715200', 'A001', 'A001', NULL, 'Tesla', '2026-10-01', '2026-12-31'),
+(20, '20715271', 'A001', 'A001', NULL, 'Apple', '2026-01-05', '2026-04-05'),
+(21, '20716103', 'A002', 'A002', NULL, 'Microsoft', '2026-01-10', '2026-05-10'),
+(22, '20717402', 'A002', 'A002', NULL, 'Google', '2026-02-01', '2026-06-01'),
+(23, '20749006', 'A002', 'A002', NULL, 'Amazon', '2026-02-15', '2026-05-15'),
+(24, '20780335', 'A002', 'A002', NULL, 'Coca-Cola', '2026-03-01', '2026-07-01'),
+(25, '20782788', 'A002', 'A002', NULL, 'Nike', '2026-03-15', '2026-06-15'),
+(26, '20791953', 'A002', 'A002', NULL, 'Samsung', '2026-04-01', '2026-08-01'),
+(27, '20792131', 'A002', 'A002', NULL, 'Toyota', '2026-04-15', '2026-07-15'),
+(28, '20792685', 'A002', 'A002', NULL, 'Tesla', '2026-05-01', '2026-09-01'),
+(29, '20793088', 'A002', 'A002', NULL, 'Apple', '2026-05-10', '2026-08-10'),
+(30, '20795326', 'A002', 'A002', NULL, 'Microsoft', '2026-06-01', '2026-09-01'),
+(31, '20796507', 'A002', 'A002', NULL, 'Google', '2026-06-15', '2026-10-15'),
+(32, '20797433', 'A002', 'A002', NULL, 'Amazon', '2026-07-01', '2026-11-01'),
+(33, '20797574', 'A002', 'A002', NULL, 'Coca-Cola', '2026-07-10', '2026-10-10'),
+(34, '20799618', 'A002', 'A002', NULL, 'Nike', '2026-08-01', '2026-12-01'),
+(35, '20800646', 'A002', 'A002', NULL, 'Samsung', '2026-08-15', '2026-11-15'),
+(36, '20801522', 'A002', 'A002', NULL, 'Toyota', '2026-09-01', '2026-12-01'),
+(37, '20803979', 'A002', 'A002', NULL, 'Tesla', '2026-09-10', '2026-12-10'),
+(38, '20806299', 'A002', 'A002', NULL, 'Apple', '2026-10-01', '2026-12-31'),
+(39, '20806313', 'A002', 'A002', NULL, 'Microsoft', '2026-01-20', '2026-04-20'),
+(40, '20806377', 'A002', 'A002', NULL, 'Google', '2026-02-10', '2026-06-10'),
+(41, '20806629', 'A003', 'A003', NULL, 'Amazon', '2026-03-01', '2026-06-01'),
+(42, '20806655', 'A003', 'A003', NULL, 'Coca-Cola', '2026-03-15', '2026-07-15'),
+(43, '20807491', 'A003', 'A003', NULL, 'Nike', '2026-04-01', '2026-08-01'),
+(44, '20809697', 'A003', 'A003', NULL, 'Samsung', '2026-04-15', '2026-07-15'),
+(45, '20809748', 'A003', 'A003', NULL, 'Toyota', '2026-05-01', '2026-09-01'),
+(46, '20809859', 'A003', 'A003', NULL, 'Tesla', '2026-05-15', '2026-08-15'),
+(47, '20811743', 'A003', 'A003', NULL, 'Apple', '2026-06-01', '2026-10-01'),
+(48, '20811803', 'A003', 'A003', NULL, 'Microsoft', '2026-06-15', '2026-09-15'),
+(49, '20812516', 'A003', 'A003', NULL, 'Google', '2026-07-01', '2026-11-01'),
+(50, '20814150', 'A003', 'A003', NULL, 'Amazon', '2026-07-10', '2026-10-10');
 
 -- --------------------------------------------------------
 
@@ -398,7 +397,8 @@ INSERT INTO `users` (`id`, `user_id`, `assessor_id`, `email`, `password`, `full_
 --
 ALTER TABLE `assessments`
   ADD PRIMARY KEY (`assessment_id`),
-  ADD UNIQUE KEY `internship_id` (`internship_id`);
+  ADD KEY `internship_id` (`internship_id`),
+  ADD KEY `fk_assessments_assessor` (`assessor_id`);
 
 --
 -- Indexes for table `internships`
@@ -406,7 +406,9 @@ ALTER TABLE `assessments`
 ALTER TABLE `internships`
   ADD PRIMARY KEY (`internship_id`),
   ADD KEY `student_id` (`student_id`),
-  ADD KEY `assessor_id` (`assessor_id`);
+  ADD KEY `assessor_id` (`assessor_id`),
+  ADD KEY `fk_internships_lecturer` (`lecturer_id`),
+  ADD KEY `fk_internships_supervisor` (`supervisor_id`);
 
 --
 -- Indexes for table `programmes`
@@ -461,7 +463,8 @@ ALTER TABLE `users`
 -- Constraints for table `assessments`
 --
 ALTER TABLE `assessments`
-  ADD CONSTRAINT `assessments_ibfk_1` FOREIGN KEY (`internship_id`) REFERENCES `internships` (`internship_id`) ON DELETE CASCADE;
+  ADD CONSTRAINT `assessments_ibfk_1` FOREIGN KEY (`internship_id`) REFERENCES `internships` (`internship_id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `fk_assessments_assessor` FOREIGN KEY (`assessor_id`) REFERENCES `assessor_profiles` (`assessor_id`) ON DELETE SET NULL;
 
 --
 -- Constraints for table `assessor_profiles`
@@ -473,6 +476,8 @@ ALTER TABLE `assessor_profiles`
 -- Constraints for table `internships`
 --
 ALTER TABLE `internships`
+  ADD CONSTRAINT `fk_internships_lecturer` FOREIGN KEY (`lecturer_id`) REFERENCES `assessor_profiles` (`assessor_id`) ON DELETE SET NULL,
+  ADD CONSTRAINT `fk_internships_supervisor` FOREIGN KEY (`supervisor_id`) REFERENCES `assessor_profiles` (`assessor_id`) ON DELETE SET NULL,
   ADD CONSTRAINT `internships_ibfk_1` FOREIGN KEY (`student_id`) REFERENCES `students` (`student_id`),
   ADD CONSTRAINT `internships_ibfk_2` FOREIGN KEY (`assessor_id`) REFERENCES `users` (`assessor_id`) ON UPDATE CASCADE;
 
@@ -482,6 +487,19 @@ ALTER TABLE `internships`
 ALTER TABLE `students`
   ADD CONSTRAINT `students_ibfk_1` FOREIGN KEY (`programme_id`) REFERENCES `programmes` (`programme_id`);
 COMMIT;
+
+ALTER TABLE `assessments` MODIFY COLUMN `assessor_id` VARCHAR(20) NULL;
+
+ALTER TABLE `assessments` DROP FOREIGN KEY `fk_assessments_assessor`;
+ALTER TABLE `assessments` ADD CONSTRAINT `fk_assessments_assessor` 
+FOREIGN KEY (`assessor_id`) REFERENCES `assessor_profiles` (`assessor_id`) 
+ON DELETE SET NULL;
+
+ALTER TABLE `internships` DROP FOREIGN KEY `internships_ibfk_2`;
+ALTER TABLE `internships` DROP COLUMN `assessor_id`;
+
+COMMIT;
+
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
 /*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;

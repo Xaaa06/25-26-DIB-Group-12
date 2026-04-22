@@ -34,18 +34,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_password'])) {
 
         if ($user && password_verify($current_pass, $user['password'])) {
             if (password_verify($new_pass, $user['password'])) {
-                $message = "<div class='alert alert-primary shadow-sm'>The password you changed is the same.</div>";
+                $message = "<div class='alert alert-primary shadow-sm'>The new password is the same as your current password.</div>";
             } else {
-            $new_hashed_pass = password_hash($new_pass, PASSWORD_DEFAULT);
-            $update = $conn->prepare("UPDATE users SET password = ? WHERE id = ?");
-            $update->bind_param("si", $new_hashed_pass, $userId);
-            
-            if ($update->execute()) {
-                $message = "<div class='alert alert-success shadow-sm'>✔ Password updated successfully!</div>";
-            } else {
-                $message = "<div class='alert alert-danger shadow-sm'>Database Error. Please try again.</div>";
-            }
-            $update->close();
+                $new_hashed_pass = password_hash($new_pass, PASSWORD_DEFAULT);
+                $update = $conn->prepare("UPDATE users SET password = ? WHERE id = ?");
+                $update->bind_param("si", $new_hashed_pass, $userId);
+                
+                if ($update->execute()) {
+                    $message = "<div class='alert alert-success shadow-sm'>✔ Password updated successfully!</div>";
+                } else {
+                    $message = "<div class='alert alert-danger shadow-sm'>Database Error. Please try again.</div>";
+                }
+                $update->close();
             }
         } else {
             $message = "<div class='alert alert-danger shadow-sm'>Current password is incorrect.</div>";
@@ -55,7 +55,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_password'])) {
 }
 
 // 3. Fetch Comprehensive Profile Data (User + Assessor Specifics)
-$query = "SELECT u.full_name, u.email, u.role, ap.* FROM users u 
+$query = "SELECT u.full_name, u.email, u.role, u.assessor_id,
+                 ap.* 
+          FROM users u 
           LEFT JOIN assessor_profiles ap ON u.assessor_id = ap.assessor_id 
           WHERE u.id = ?";
 $stmt = $conn->prepare($query);
@@ -63,6 +65,25 @@ $stmt->bind_param("i", $userId);
 $stmt->execute();
 $profile = $stmt->get_result()->fetch_assoc();
 $stmt->close();
+
+// Calculate current students count for this assessor
+$current_students = 0;
+if ($role === 'assessor' && isset($profile['assessor_id'])) {
+    $assessor_id = $profile['assessor_id'];
+    $assessor_type = $profile['assessor_type'] ?? 'Lecturer';
+    
+    if ($assessor_type === 'Lecturer') {
+        $count_query = "SELECT COUNT(*) as count FROM internships WHERE lecturer_id = ?";
+    } else {
+        $count_query = "SELECT COUNT(*) as count FROM internships WHERE supervisor_id = ?";
+    }
+    $count_stmt = $conn->prepare($count_query);
+    $count_stmt->bind_param("s", $assessor_id);
+    $count_stmt->execute();
+    $count_result = $count_stmt->get_result();
+    $current_students = $count_result->fetch_assoc()['count'] ?? 0;
+    $count_stmt->close();
+}
 ?>
 
 <!DOCTYPE html>
@@ -70,7 +91,7 @@ $stmt->close();
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>My Profile - Management System</title>
+    <title>My Profile - Internship Management System</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="style.css">
@@ -98,6 +119,49 @@ $stmt->close();
             border-color: #0d6efd !important;
             box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.2) !important;
         }
+        
+        .role-badge {
+            display: inline-block;
+            background-color: #17a2b8;
+            color: white;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            margin-left: 10px;
+            vertical-align: middle;
+        }
+        
+        .capacity-bar {
+            background-color: #e9ecef;
+            border-radius: 10px;
+            height: 8px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+        
+        .capacity-fill {
+            background-color: #004285;
+            height: 100%;
+            border-radius: 10px;
+            transition: width 0.3s ease;
+        }
+        
+        .capacity-fill.warning {
+            background-color: #ffc107;
+        }
+        
+        .capacity-fill.danger {
+            background-color: #dc3545;
+        }
+        
+        .info-card {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        
+        .info-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1) !important;
+        }
     </style>
 </head>
 <body class="background">
@@ -119,18 +183,27 @@ $stmt->close();
     <?php echo $message; ?>
     
     <div class="row">
+        <!-- Left Column - Profile Card -->
         <div class="col-md-4 mb-4">
-            <div class="card shadow-sm border-0 text-center p-4 h-100">
+            <div class="card shadow-sm border-0 text-center p-4 h-100 info-card">
                 <div class="card-body">
                     <div class="bg-light rounded-circle d-inline-block p-4 mb-3 border">
                         <i class="bi bi-person-bounding-box" style="font-size: 3.5rem; color: #040e1c;"></i>
                     </div>
                     <h4 class="fw-bold mb-1"><?php echo htmlspecialchars($profile['full_name']); ?></h4>
-                    <span class="badge bg-secondary mb-3 text-uppercase"><?php echo htmlspecialchars($profile['role']); ?></span>
+                    <div class="mb-3">
+                        <span class="badge bg-secondary text-uppercase"><?php echo htmlspecialchars($profile['role']); ?></span>
+                        <?php if($role === 'assessor' && isset($profile['assessor_type'])): ?>
+                            <span class="role-badge"><?php echo htmlspecialchars($profile['assessor_type']); ?></span>
+                        <?php endif; ?>
+                    </div>
                     
                     <hr class="my-4">
                     
                     <div class="text-start">
+                        <p class="small text-muted text-uppercase fw-bold mb-1">Assessor ID</p>
+                        <p class="mb-3 border-bottom pb-2"><?php echo htmlspecialchars($profile['assessor_id'] ?? '—'); ?></p>
+                        
                         <p class="small text-muted text-uppercase fw-bold mb-1">Email</p>
                         <p class="mb-3 border-bottom pb-2"><?php echo htmlspecialchars($profile['email']); ?></p>
                         
@@ -138,7 +211,7 @@ $stmt->close();
                             <p class="small text-muted text-uppercase fw-bold mb-1">Department</p>
                             <p class="mb-3 border-bottom pb-2"><?php echo htmlspecialchars($profile['department'] ?? 'Not Set'); ?></p>
                             
-                            <p class="small text-muted text-uppercase fw-bold mb-1">Office</p>
+                            <p class="small text-muted text-uppercase fw-bold mb-1">Office Location</p>
                             <p class="mb-0"><?php echo htmlspecialchars($profile['office_location'] ?? 'Not Assigned'); ?></p>
                         <?php endif; ?>
                     </div>
@@ -146,38 +219,70 @@ $stmt->close();
             </div>
         </div>
 
+        <!-- Right Column - Professional Details and Security -->
         <div class="col-md-8">
             <?php if($role === 'assessor'): ?>
-            <div class="card shadow-sm border-0 mb-4">
+            <!-- Professional Details Card -->
+            <div class="card shadow-sm border-0 mb-4 info-card">
                 <div class="card-header bg-white py-3">
                     <h5 class="mb-0 fw-bold" style="color: #040e1c;"><i class="bi bi-briefcase me-2"></i>Professional Details</h5>
                 </div>
                 <div class="card-body p-4">
                     <div class="row g-3">
-                        <div class="col-6">
+                        <div class="col-md-6">
                             <label class="text-muted small">Academic Title</label>
-                            <p class="fw-bold"><?php echo htmlspecialchars($profile['academic_title'] ?? '—'); ?></p>
+                            <p class="fw-bold mb-0"><?php echo htmlspecialchars($profile['academic_title'] ?? '—'); ?></p>
                         </div>
-                        <div class="col-6">
+                        <div class="col-md-6">
+                            <label class="text-muted small">Assessor Type</label>
+                            <p class="fw-bold mb-0">
+                                <span class="badge <?php echo ($profile['assessor_type'] == 'Lecturer') ? 'bg-primary' : 'bg-info'; ?>">
+                                    <?php echo htmlspecialchars($profile['assessor_type'] ?? '—'); ?>
+                                </span>
+                            </p>
+                        </div>
+                        <div class="col-md-6">
                             <label class="text-muted small">Specialisation</label>
-                            <p class="fw-bold"><?php echo htmlspecialchars($profile['specialisation'] ?? '—'); ?></p>
+                            <p class="fw-bold mb-0"><?php echo htmlspecialchars($profile['specialisation'] ?? '—'); ?></p>
                         </div>
-                        <div class="col-6">
-                            <label class="text-muted small">Max Students</label>
-                            <p class="fw-bold"><?php echo htmlspecialchars($profile['max_students'] ?? '0'); ?></p>
+                        <div class="col-md-6">
+                            <label class="text-muted small">Office Phone</label>
+                            <p class="fw-bold mb-0"><?php echo htmlspecialchars($profile['office_phone'] ?? '—'); ?></p>
                         </div>
-                        <div class="col-6">
-                            <label class="text-muted small">Availability</label>
-                            <p><span class="badge <?php echo ($profile['available'] ?? false) ? 'bg-success' : 'bg-danger'; ?>">
-                                <?php echo ($profile['available'] ?? false) ? 'Accepting Students' : 'Full / Unavailable'; ?>
-                            </span></p>
+                        <div class="col-md-6">
+                            <label class="text-muted small">Max Students Capacity</label>
+                            <p class="fw-bold mb-0"><?php echo htmlspecialchars($profile['max_students'] ?? '0'); ?></p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="text-muted small">Currently Assigned</label>
+                            <p class="fw-bold mb-0"><?php echo $current_students; ?> students</p>
+                            <?php 
+                            $max_capacity = $profile['max_students'] ?? 10;
+                            $capacity_percent = $max_capacity > 0 ? ($current_students / $max_capacity) * 100 : 0;
+                            $fill_class = '';
+                            if ($capacity_percent >= 90) $fill_class = 'danger';
+                            elseif ($capacity_percent >= 70) $fill_class = 'warning';
+                            ?>
+                            <div class="capacity-bar">
+                                <div class="capacity-fill <?php echo $fill_class; ?>" style="width: <?php echo min($capacity_percent, 100); ?>%"></div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="text-muted small">Availability Status</label>
+                            <p>
+                                <span class="badge <?php echo ($profile['available'] ?? false) ? 'bg-success' : 'bg-danger'; ?>">
+                                    <i class="bi <?php echo ($profile['available'] ?? false) ? 'bi-check-circle' : 'bi-x-circle'; ?> me-1"></i>
+                                    <?php echo ($profile['available'] ?? false) ? 'Accepting Students' : 'Full / Unavailable'; ?>
+                                </span>
+                            </p>
                         </div>
                     </div>
                 </div>
             </div>
             <?php endif; ?>
 
-            <div class="card shadow-sm border-0">
+            <!-- Security Settings Card -->
+            <div class="card shadow-sm border-0 info-card">
                 <div class="card-header bg-white py-3 border-bottom">
                     <h5 class="mb-0 fw-bold" style="color: #040e1c;">
                         <i class="bi bi-shield-lock-fill me-2"></i>
@@ -220,6 +325,16 @@ $stmt->close();
                         </div>
                     </form>
                 </div>
+            </div>
+            
+            <!-- Navigation Links -->
+            <div class="mt-4 text-center">
+                <a href="assessor_dashboard.php" class="btn btn-outline-secondary me-2">
+                    <i class="bi bi-arrow-left"></i> Back to Dashboard
+                </a>
+                <a href="assigned.php" class="btn btn-outline-primary">
+                    <i class="bi bi-people"></i> View Assigned Students
+                </a>
             </div>
         </div>
     </div>

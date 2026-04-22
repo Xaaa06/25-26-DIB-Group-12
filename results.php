@@ -13,29 +13,48 @@ $role = $_SESSION['role'];
 
 if ($role === 'admin') {
     $dashboard_link = 'admin_dashboard.php';
+    // For admin: Show all students with their average score from both assessors
     $sql = "SELECT
                 students.student_id,
                 students.student_name,
                 students.email,
                 internships.internship_id,
                 internships.company_name,
-
-                assessments.undertaking_tasks,
-                assessments.health_safety,
-                assessments.theory_use,
-                assessments.report_presentation,
-                assessments.language_clarity,
-                assessments.lifelong_learning,
-                assessments.project_management,
-                assessments.time_management,
-                assessments.final_score,
-                assessments.comments
+                internships.lecturer_id,
+                internships.supervisor_id,
+                
+                -- Lecturer assessment scores
+                MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.undertaking_tasks END) AS lecturer_undertaking_tasks,
+                MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.health_safety END) AS lecturer_health_safety,
+                MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.theory_use END) AS lecturer_theory_use,
+                MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.report_presentation END) AS lecturer_report_presentation,
+                MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.language_clarity END) AS lecturer_language_clarity,
+                MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.lifelong_learning END) AS lecturer_lifelong_learning,
+                MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.project_management END) AS lecturer_project_management,
+                MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.time_management END) AS lecturer_time_management,
+                MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.final_score END) AS lecturer_final_score,
+                MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.comments END) AS lecturer_comments,
+                
+                -- Supervisor assessment scores
+                MAX(CASE WHEN a.assessor_role = 'Supervisor' THEN a.undertaking_tasks END) AS supervisor_undertaking_tasks,
+                MAX(CASE WHEN a.assessor_role = 'Supervisor' THEN a.health_safety END) AS supervisor_health_safety,
+                MAX(CASE WHEN a.assessor_role = 'Supervisor' THEN a.theory_use END) AS supervisor_theory_use,
+                MAX(CASE WHEN a.assessor_role = 'Supervisor' THEN a.report_presentation END) AS supervisor_report_presentation,
+                MAX(CASE WHEN a.assessor_role = 'Supervisor' THEN a.language_clarity END) AS supervisor_language_clarity,
+                MAX(CASE WHEN a.assessor_role = 'Supervisor' THEN a.lifelong_learning END) AS supervisor_lifelong_learning,
+                MAX(CASE WHEN a.assessor_role = 'Supervisor' THEN a.project_management END) AS supervisor_project_management,
+                MAX(CASE WHEN a.assessor_role = 'Supervisor' THEN a.time_management END) AS supervisor_time_management,
+                MAX(CASE WHEN a.assessor_role = 'Supervisor' THEN a.final_score END) AS supervisor_final_score,
+                MAX(CASE WHEN a.assessor_role = 'Supervisor' THEN a.comments END) AS supervisor_comments
 
             FROM students
             LEFT JOIN internships
                 ON students.student_id = internships.student_id
-            LEFT JOIN assessments
-                ON internships.internship_id = assessments.internship_id
+            LEFT JOIN assessments a
+                ON internships.internship_id = a.internship_id
+            GROUP BY students.student_id, students.student_name, students.email, 
+                     internships.internship_id, internships.company_name,
+                     internships.lecturer_id, internships.supervisor_id
             ORDER BY
                 CASE
                     WHEN internships.company_name IS NULL OR internships.company_name = '' THEN 1
@@ -46,40 +65,87 @@ if ($role === 'admin') {
     $stmt = $conn->prepare($sql);
 } elseif ($role === 'assessor') {
     $dashboard_link = 'assessor_dashboard.php';
-    $assessor_id = $_SESSION['assessor_id']; // varchar e.g. "A001" — was incorrectly using $user_id (int)
-    $sql = "SELECT
-                students.student_id,
-                students.student_name,
-                students.email,
-                internships.internship_id,
-                internships.company_name,
+    $assessor_id = $_SESSION['assessor_id'];
+    
+    // First get the assessor's role
+    $role_query = "SELECT assessor_type FROM assessor_profiles WHERE assessor_id = ?";
+    $role_stmt = $conn->prepare($role_query);
+    $role_stmt->bind_param("s", $assessor_id);
+    $role_stmt->execute();
+    $role_result = $role_stmt->get_result();
+    $assessor_role_row = $role_result->fetch_assoc();
+    $assessor_role = $assessor_role_row ? $assessor_role_row['assessor_type'] : 'Lecturer';
+    $role_stmt->close();
+    
+    // For assessor: Show only their assigned students with their own assessment scores
+    if ($assessor_role === 'Lecturer') {
+        $sql = "SELECT
+                    students.student_id,
+                    students.student_name,
+                    students.email,
+                    internships.internship_id,
+                    internships.company_name,
+                    
+                    -- Only this assessor's scores (as Lecturer)
+                    a.undertaking_tasks,
+                    a.health_safety,
+                    a.theory_use,
+                    a.report_presentation,
+                    a.language_clarity,
+                    a.lifelong_learning,
+                    a.project_management,
+                    a.time_management,
+                    a.final_score,
+                    a.comments
 
-                assessments.undertaking_tasks,
-                assessments.health_safety,
-                assessments.theory_use,
-                assessments.report_presentation,
-                assessments.language_clarity,
-                assessments.lifelong_learning,
-                assessments.project_management,
-                assessments.time_management,
-                assessments.final_score,
-                assessments.comments
+                FROM students
+                INNER JOIN internships
+                    ON students.student_id = internships.student_id
+                LEFT JOIN assessments a
+                    ON internships.internship_id = a.internship_id AND a.assessor_role = 'Lecturer'
+                WHERE internships.lecturer_id = ?
+                ORDER BY
+                    CASE
+                        WHEN internships.company_name IS NULL OR internships.company_name = '' THEN 1
+                        ELSE 0
+                    END,
+                    students.student_name ASC";
+    } else {
+        $sql = "SELECT
+                    students.student_id,
+                    students.student_name,
+                    students.email,
+                    internships.internship_id,
+                    internships.company_name,
+                    
+                    -- Only this assessor's scores (as Supervisor)
+                    a.undertaking_tasks,
+                    a.health_safety,
+                    a.theory_use,
+                    a.report_presentation,
+                    a.language_clarity,
+                    a.lifelong_learning,
+                    a.project_management,
+                    a.time_management,
+                    a.final_score,
+                    a.comments
 
-            FROM students
-            INNER JOIN internships
-                ON students.student_id = internships.student_id
-            LEFT JOIN assessments
-                ON internships.internship_id = assessments.internship_id
-            WHERE internships.assessor_id = ?
-            ORDER BY
-                CASE
-                    WHEN internships.company_name IS NULL OR internships.company_name = '' THEN 1
-                    ELSE 0
-                END,
-                students.student_name ASC";
-
+                FROM students
+                INNER JOIN internships
+                    ON students.student_id = internships.student_id
+                LEFT JOIN assessments a
+                    ON internships.internship_id = a.internship_id AND a.assessor_role = 'Supervisor'
+                WHERE internships.supervisor_id = ?
+                ORDER BY
+                    CASE
+                        WHEN internships.company_name IS NULL OR internships.company_name = '' THEN 1
+                        ELSE 0
+                    END,
+                    students.student_name ASC";
+    }
+    
     $stmt = $conn->prepare($sql);
-    $stmt->bind_param("s", $assessor_id); // "s" for varchar — was "i" (int) which never matched
+    $stmt->bind_param("s", $assessor_id);
 } else {
     die("Access denied.");
 }
@@ -117,7 +183,7 @@ $components = [
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Main</title>
+    <title>Assessment Results</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
@@ -181,6 +247,22 @@ $components = [
         .results-table.col-hidden-student-name td.name-col * {
             visibility: hidden;
         }
+        
+        .tooltip-icon {
+            cursor: help;
+            border-bottom: 1px dotted #999;
+            margin-left: 5px;
+        }
+        
+        .avg-score {
+            background-color: #f8f9fa;
+            font-weight: bold;
+        }
+        
+        .score-detail {
+            font-size: 11px;
+            color: #666;
+        }
     </style>
 </head>
 
@@ -235,7 +317,8 @@ $components = [
                     <label class="filter-label" for="filter-status">Status</label>
                     <select id="filter-status" class="filter-select">
                         <option value="all">All</option>
-                        <option value="graded">Graded</option>
+                        <option value="graded">Graded (Both Assessors)</option>
+                        <option value="partial">Partially Graded</option>
                         <option value="ungraded">Ungraded</option>
                     </select>
                 </div>
@@ -304,45 +387,141 @@ $components = [
                         <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort total lowest first">▼</button>
                     </th>
                     <th class="status-col">Status</th>
-                    <th class="comment-col">Comment</th>
+                    <th class="comment-col">Comments</th>
                 </tr>
             </thead>
             <tbody>
-                <?php while ($row = $result->fetch_assoc()): ?>
-                    <?php $isGraded = !is_null($row['final_score']); ?>
-                    <tr>
+                <?php while ($row = $result->fetch_assoc()): 
+                    // For admin: Calculate average scores from both assessors
+                    if ($role === 'admin') {
+                        $lecturer_graded = !is_null($row['lecturer_final_score']);
+                        $supervisor_graded = !is_null($row['supervisor_final_score']);
+                        $both_graded = $lecturer_graded && $supervisor_graded;
+                        $partial_graded = ($lecturer_graded || $supervisor_graded) && !$both_graded;
+                        
+                        // Calculate average for each component
+                        $avg_scores = [];
+                        foreach ($components as $comp) {
+                            $lecturer_val = floatval($row['lecturer_' . $comp] ?? -1);
+                            $supervisor_val = floatval($row['supervisor_' . $comp] ?? -1);
+                            
+                            if ($lecturer_val >= 0 && $supervisor_val >= 0) {
+                                $avg_scores[$comp] = ($lecturer_val + $supervisor_val) / 2;
+                            } elseif ($lecturer_val >= 0) {
+                                $avg_scores[$comp] = $lecturer_val;
+                            } elseif ($supervisor_val >= 0) {
+                                $avg_scores[$comp] = $supervisor_val;
+                            } else {
+                                $avg_scores[$comp] = null;
+                            }
+                        }
+                        
+                        // Calculate average final score
+                        if ($lecturer_graded && $supervisor_graded) {
+                            $avg_final_score = (floatval($row['lecturer_final_score']) + floatval($row['supervisor_final_score'])) / 2;
+                            $status = 'Both Graded';
+                            $status_class = 'graded';
+                        } elseif ($partial_graded) {
+                            $avg_final_score = $lecturer_graded ? floatval($row['lecturer_final_score']) : floatval($row['supervisor_final_score']);
+                            $status = 'Partially Graded';
+                            $status_class = 'partial-graded';
+                        } else {
+                            $avg_final_score = null;
+                            $status = 'Not Graded';
+                            $status_class = 'not-graded';
+                        }
+                    } else {
+                        // For assessor: Just show their own assessment
+                        $isGraded = !is_null($row['final_score']);
+                        $status = $isGraded ? 'Graded' : 'Not Graded';
+                        $status_class = $isGraded ? 'graded' : 'not-graded';
+                    }
+                ?>
+                    <tr data-lecturer-graded="<?php echo $role === 'admin' ? ($lecturer_graded ? '1' : '0') : ''; ?>"
+                        data-supervisor-graded="<?php echo $role === 'admin' ? ($supervisor_graded ? '1' : '0') : ''; ?>">
                         <td class="id-col"><?php echo htmlspecialchars($row['student_id']); ?></td>
                         <td class="name-col" title="<?php echo htmlspecialchars($row['student_name']); ?>">
                             <?php echo htmlspecialchars($row['student_name']); ?>
+                            <?php if ($role === 'admin' && $both_graded): ?>
+                                <span class="tooltip-icon" title="Average of Lecturer (<?php echo number_format(floatval($row['lecturer_final_score']), 1); ?>%) and Supervisor (<?php echo number_format(floatval($row['supervisor_final_score']), 1); ?>%)">ⓘ</span>
+                            <?php elseif ($role === 'admin' && $partial_graded): ?>
+                                <span class="tooltip-icon" title="Only one assessor has graded this student yet">⚠️</span>
+                            <?php endif; ?>
                         </td>
                         <td class="company-col"><?php echo htmlspecialchars($row['company_name'] ?? 'Not assigned'); ?></td>
 
-                        <?php foreach ($components as $key): ?>
-                            <td class="num-col">
-                                <?php
-                                // Raw marks are stored directly in the DB — just display them as-is
-                                echo $isGraded
-                                    ? htmlspecialchars(number_format((float)$row[$key], 2))
-                                    : '-';
-                                ?>
+                        <?php if ($role === 'admin'): ?>
+                            <?php foreach ($components as $comp): ?>
+                                <td class="num-col <?php echo ($avg_scores[$comp] !== null) ? '' : 'text-muted'; ?>">
+                                    <?php
+                                    if ($avg_scores[$comp] !== null) {
+                                        $display_score = number_format($avg_scores[$comp], 2);
+                                        echo $display_score;
+                                        
+                                        // Show tooltip for component breakdown if both exist
+                                        if ($lecturer_graded && $supervisor_graded) {
+                                            $lect_val = number_format(floatval($row['lecturer_' . $comp]), 2);
+                                            $sup_val = number_format(floatval($row['supervisor_' . $comp]), 2);
+                                            echo '<span class="score-detail" title="Lecturer: ' . $lect_val . ' | Supervisor: ' . $sup_val . '">ⓘ</span>';
+                                        }
+                                    } else {
+                                        echo '-';
+                                    }
+                                    ?>
+                                </td>
+                            <?php endforeach; ?>
+                            <td class="num-col <?php echo ($avg_final_score !== null) ? '' : 'text-muted'; ?>">
+                                <?php echo ($avg_final_score !== null) ? number_format($avg_final_score, 2) : '-'; ?>
                             </td>
-                        <?php endforeach; ?>
+                        <?php else: ?>
+                            <?php foreach ($components as $comp): ?>
+                                <td class="num-col">
+                                    <?php
+                                    echo $isGraded
+                                        ? htmlspecialchars(number_format((float)$row[$comp], 2))
+                                        : '-';
+                                    ?>
+                                 </td>
+                            <?php endforeach; ?>
+                            <td class="num-col">
+                                <?php echo $isGraded
+                                    ? htmlspecialchars(number_format((float)$row['final_score'], 2))
+                                    : '-'; ?>
+                            </td>
+                        <?php endif; ?>
 
-                        <td class="num-col">
-                            <?php echo $isGraded
-                                ? htmlspecialchars(number_format((float)$row['final_score'], 2))
-                                : '-'; ?>
-                        </td>
-
-                        <td class="status-col <?php echo $isGraded ? 'graded' : 'not-graded'; ?>">
-                            <?php echo $isGraded ? 'Graded' : 'Not Graded'; ?>
+                        <td class="status-col <?php echo $status_class; ?>">
+                            <?php echo $status; ?>
                         </td>
 
                         <td class="comment-col">
-                            <?php if ($isGraded): ?>
-                                <a href="view_comment.php?internship_id=<?php echo urlencode($row['internship_id']); ?>">View</a>
+                            <?php if ($role === 'admin'): ?>
+                                <?php if ($lecturer_graded || $supervisor_graded): ?>
+                                    <div class="dropdown">
+                                        <button class="btn btn-sm btn-link dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                                            View Comments
+                                        </button>
+                                        <ul class="dropdown-menu">
+                                            <?php if ($lecturer_graded && !empty($row['lecturer_comments'])): ?>
+                                                <li><a class="dropdown-item" href="view_comment.php?internship_id=<?php echo urlencode($row['internship_id']); ?>&role=Lecturer">Lecturer Comment</a></li>
+                                            <?php endif; ?>
+                                            <?php if ($supervisor_graded && !empty($row['supervisor_comments'])): ?>
+                                                <li><a class="dropdown-item" href="view_comment.php?internship_id=<?php echo urlencode($row['internship_id']); ?>&role=Supervisor">Supervisor Comment</a></li>
+                                            <?php endif; ?>
+                                            <?php if (!$lecturer_graded && !$supervisor_graded): ?>
+                                                <li><span class="dropdown-item text-muted">No comments available</span></li>
+                                            <?php endif; ?>
+                                        </ul>
+                                    </div>
+                                <?php else: ?>
+                                    -
+                                <?php endif; ?>
                             <?php else: ?>
-                                -
+                                <?php if ($isGraded && !empty($row['comments'])): ?>
+                                    <a href="view_comment.php?internship_id=<?php echo urlencode($row['internship_id']); ?>">View</a>
+                                <?php else: ?>
+                                    -
+                                <?php endif; ?>
                             <?php endif; ?>
                         </td>
                     </tr>
@@ -386,6 +565,100 @@ $components = [
                     toggleColumn();
                 }
             });
+        });
+        
+        // Filter functionality
+        var filterToggleBtn = document.getElementById('filter-toggle-btn');
+        var filterPanel = document.getElementById('filter-panel');
+        var filterStudentId = document.getElementById('filter-student-id');
+        var filterStudentName = document.getElementById('filter-student-name');
+        var filterCompany = document.getElementById('filter-company');
+        var filterStatus = document.getElementById('filter-status');
+        var filterApplyBtn = document.getElementById('filter-apply-btn');
+        var filterResetBtn = document.getElementById('filter-reset-btn');
+        
+        function applyFilters() {
+            var idQuery = filterStudentId ? filterStudentId.value.trim().toLowerCase() : '';
+            var nameQuery = filterStudentName ? filterStudentName.value.trim().toLowerCase() : '';
+            var companyQuery = filterCompany ? filterCompany.value.trim().toLowerCase() : '';
+            var statusFilter = filterStatus ? filterStatus.value : 'all';
+            
+            var matchModeRadio = document.querySelector('input[name="filter-match-mode"]:checked');
+            var matchMode = matchModeRadio ? matchModeRadio.value : 'startsWith';
+            
+            function matches(text, query) {
+                if (query === '') return true;
+                if (matchMode === 'includes') {
+                    return text.includes(query);
+                } else {
+                    return text.startsWith(query);
+                }
+            }
+            
+            var rows = resultsTable.querySelectorAll('tbody tr');
+            rows.forEach(function(row) {
+                var idText = row.querySelector('.id-col')?.textContent.trim().toLowerCase() || '';
+                var nameText = row.querySelector('.name-col')?.textContent.trim().toLowerCase() || '';
+                var companyText = row.querySelector('.company-col')?.textContent.trim().toLowerCase() || '';
+                
+                var idMatch = matches(idText, idQuery);
+                var nameMatch = matches(nameText, nameQuery);
+                var companyMatch = matches(companyText, companyQuery);
+                
+                var statusMatch = true;
+                <?php if ($role === 'admin'): ?>
+                var lecturerGraded = row.getAttribute('data-lecturer-graded') === '1';
+                var supervisorGraded = row.getAttribute('data-supervisor-graded') === '1';
+                if (statusFilter === 'graded') {
+                    statusMatch = lecturerGraded && supervisorGraded;
+                } else if (statusFilter === 'partial') {
+                    statusMatch = (lecturerGraded || supervisorGraded) && !(lecturerGraded && supervisorGraded);
+                } else if (statusFilter === 'ungraded') {
+                    statusMatch = !lecturerGraded && !supervisorGraded;
+                }
+                <?php else: ?>
+                var statusCell = row.querySelector('.status-col');
+                var isGraded = statusCell && statusCell.textContent.trim() === 'Graded';
+                if (statusFilter === 'graded') {
+                    statusMatch = isGraded;
+                } else if (statusFilter === 'ungraded') {
+                    statusMatch = !isGraded;
+                }
+                <?php endif; ?>
+                
+                row.style.display = (idMatch && nameMatch && companyMatch && statusMatch) ? '' : 'none';
+            });
+        }
+        
+        function resetFilters() {
+            if (filterStudentId) filterStudentId.value = '';
+            if (filterStudentName) filterStudentName.value = '';
+            if (filterCompany) filterCompany.value = '';
+            if (filterStatus) filterStatus.value = 'all';
+            var startsWithMode = document.querySelector('input[name="filter-match-mode"][value="startsWith"]');
+            if (startsWithMode) startsWithMode.checked = true;
+            applyFilters();
+        }
+        
+        if (filterToggleBtn && filterPanel) {
+            filterToggleBtn.addEventListener('click', function() {
+                var isHidden = filterPanel.hasAttribute('hidden');
+                if (isHidden) {
+                    filterPanel.removeAttribute('hidden');
+                    filterToggleBtn.setAttribute('aria-expanded', 'true');
+                } else {
+                    filterPanel.setAttribute('hidden', 'hidden');
+                    filterToggleBtn.setAttribute('aria-expanded', 'false');
+                }
+            });
+        }
+        
+        if (filterApplyBtn) filterApplyBtn.addEventListener('click', applyFilters);
+        if (filterResetBtn) filterResetBtn.addEventListener('click', resetFilters);
+        
+        var matchModeRadios = document.querySelectorAll('input[name="filter-match-mode"]');
+        matchModeRadios.forEach(function(radio) {
+            radio.addEventListener('change', applyFilters);
         });
     });
     </script>
