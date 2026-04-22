@@ -1052,8 +1052,6 @@ if (isset($_POST['update_password'])) {
         <div class="alert alert-info">Assessor removed successfully.</div>
     <?php endif; ?>
 
-<<<<<<<<< Temporary merge branch 1
-=========
     <div class="results-header-row">
         <a href="admin_dashboard.php" class="header-action-btn back-link-btn">Back</a>
         <h2 class="page-title">Register New Assessor</h2>
@@ -1204,68 +1202,6 @@ if (isset($_POST['update_password'])) {
 
     <!-- Current Assessors Table -->
     <div class="content-card">
-<<<<<<<<< Temporary merge branch 1
-        <h2 class="section-title">Current Assessors</h2>
-        <div class="table-scroll-container">
-            <table class="data-table">
-                <thead class="table-header">
-                    <tr>
-                        <th>Assessor ID</th>
-                        <th>Name</th>
-                        <th>Email</th>
-                        <th>Department</th>
-                        <th>Title</th>
-                        <th>Office</th>
-                        <th>Max Students</th>
-                        <th>Available</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php
-                    $result = $conn->query("
-                        SELECT u.assessor_id, u.full_name, u.email,
-                               ap.department, ap.academic_title, ap.office_location,
-                               ap.max_students, ap.available
-                        FROM users u
-                        LEFT JOIN assessor_profiles ap ON u.assessor_id = ap.assessor_id
-                        WHERE u.role = 'assessor'
-                        ORDER BY u.assessor_id ASC
-                    ");
-                    while ($row = $result->fetch_assoc()):
-                    ?>
-                        <tr>
-                            <td><?php echo htmlspecialchars($row['assessor_id']); ?></td>
-                            <td><?php echo htmlspecialchars($row['full_name']); ?></td>
-                            <td><?php echo htmlspecialchars($row['email']); ?></td>
-                            <td><?php echo htmlspecialchars($row['department'] ?? '—'); ?></td>
-                            <td><?php echo htmlspecialchars($row['academic_title'] ?? '—'); ?></td>
-                            <td><?php echo htmlspecialchars($row['office_location'] ?? '—'); ?></td>
-                            <td><?php echo htmlspecialchars($row['max_students'] ?? '—'); ?></td>
-                            <td>
-                                <?php if ($row['available'] ?? false): ?>
-                                    <span class="badge badge-success">Yes</span>
-                                <?php else: ?>
-                                    <span class="badge badge-secondary">No</span>
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <a href="<?php echo basename(__FILE__); ?>?reset_password=<?php echo urlencode($row['assessor_id']); ?>"
-                                class="button button-outline button-sm"
-                                onclick="return confirm('Reset password for <?php echo htmlspecialchars($row['full_name']); ?> to their email address?')">
-                                    Reset Password
-                                </a>
-                                <a href="<?php echo basename(__FILE__); ?>?delete_assessor=<?php echo urlencode($row['assessor_id']); ?>"
-                                   class="button button-outline-danger button-sm"
-                                   onclick="return confirm('Remove <?php echo htmlspecialchars($row['full_name']); ?>?')">
-                                    Delete
-                                </a>
-                            </td>
-                        </tr>
-                    <?php endwhile; ?>
-                </tbody>
-            </table>
-=========
         <div class="card-header">
             <h2 class="page-title mb-0">Current Assessors</h2>
             <div class="assessor-table-actions">
@@ -1282,7 +1218,6 @@ if (isset($_POST['update_password'])) {
                     Filter
                 </button>
             </div>
->>>>>>>>> Temporary merge branch 2
         </div>
 
         <div id="assessor-filter-panel" class="filter-panel manage-filter-panel" hidden>
@@ -1323,8 +1258,12 @@ if (isset($_POST['update_password'])) {
                         <input type="text" id="filter-assessor-office" placeholder="Search Office">
                     </div>
                     <div class="manage-filter-field">
-                        <label for="filter-assessor-max-students">Max Students</label>
-                        <input type="text" id="filter-assessor-max-students" placeholder="Search Max Students">
+                        <label for="filter-assessor-type">Type</label>
+                        <select id="filter-assessor-type">
+                            <option value="all">All</option>
+                            <option value="lecturer">Lecturer</option>
+                            <option value="company_supervisor">Industry Supervisor</option>
+                        </select>
                     </div>
                     <div class="manage-filter-field">
                         <label for="filter-assessor-available">Available</label>
@@ -1333,6 +1272,18 @@ if (isset($_POST['update_password'])) {
                             <option value="yes">Yes</option>
                             <option value="no">No</option>
                         </select>
+                    </div>
+                    <div class="manage-filter-field">
+                        <label for="filter-assessor-import">Import</label>
+                        <select id="filter-assessor-import">
+                            <option value="all">All</option>
+                            <option value="manual">manual</option>
+                            <option value="csv">csv</option>
+                        </select>
+                    </div>
+                    <div class="manage-filter-field" id="assessor-csv-file-search-field" hidden>
+                        <label for="filter-assessor-csv-file-name">CSV File Name</label>
+                        <input type="text" id="filter-assessor-csv-file-name" placeholder="Search CSV file name">
                     </div>
                 </div>
 
@@ -1359,18 +1310,21 @@ if (isset($_POST['update_password'])) {
                             <th class="column-head col-head-assessor-title"><span class="column-header-label">Title</span><span class="column-visibility-btn" data-column-key="assessor-title" aria-pressed="false" aria-label="Toggle Title column" role="button" tabindex="0">&lt;&gt;</span></th>
                             <th class="column-head col-head-assessor-office"><span class="column-header-label">Office</span><span class="column-visibility-btn" data-column-key="assessor-office" aria-pressed="false" aria-label="Toggle Office column" role="button" tabindex="0">&lt;&gt;</span></th>
                             <th class="column-head col-head-assessor-max-students"><span class="column-header-label">Max Students</span><span class="column-visibility-btn" data-column-key="assessor-max-students" aria-pressed="false" aria-label="Toggle Max Students column" role="button" tabindex="0">&lt;&gt;</span></th>
+                            <th class="column-head col-head-assessor-type"><span class="column-header-label">Type</span><span class="column-visibility-btn" data-column-key="assessor-type" aria-pressed="false" aria-label="Toggle Type column" role="button" tabindex="0">&lt;&gt;</span></th>
+                            <th class="column-head col-head-assessor-import"><span class="column-header-label">Import</span><span class="column-visibility-btn" data-column-key="assessor-import" aria-pressed="false" aria-label="Toggle Import column" role="button" tabindex="0">&lt;&gt;</span></th>
                             <th class="column-head col-head-assessor-available"><span class="column-header-label">Available</span><span class="column-visibility-btn" data-column-key="assessor-available" aria-pressed="false" aria-label="Toggle Available column" role="button" tabindex="0">&lt;&gt;</span></th>
                         </tr>
                     </thead>
                     <tbody id="current-assessors-body">
                         <?php
                         $display_index = 1;
-                        $result = $conn->query(" 
+                        $result = $conn->query("
                             SELECT u.assessor_id, u.full_name, u.email,
-                                   ap.department, ap.academic_title, ap.office_location,
-                                   ap.max_students, ap.available
-                            FROM assessor_profiles ap
-                            INNER JOIN users u ON ap.assessor_id = u.assessor_id
+                                ap.department, ap.academic_title, ap.office_location,
+                                ap.max_students, ap.available, ap.assessor_type,
+                                ap.import_from_csv, ap.import_file_name
+                            FROM users u
+                            LEFT JOIN assessor_profiles ap ON u.assessor_id = ap.assessor_id
                             WHERE u.role = 'assessor'
                             ORDER BY u.assessor_id ASC
                         ");
@@ -1386,6 +1340,12 @@ if (isset($_POST['update_password'])) {
                                 <td class="col-assessor-title"><?php echo htmlspecialchars($row['academic_title'] ?? '—'); ?></td>
                                 <td class="col-assessor-office"><?php echo htmlspecialchars($row['office_location'] ?? '—'); ?></td>
                                 <td class="col-assessor-max-students"><?php echo htmlspecialchars($row['max_students'] ?? '—'); ?></td>
+                                <td class="col-assessor-type">
+                                    <span class="badge <?php echo ($row['assessor_type'] == 'Lecturer') ? 'badge-primary' : 'badge-info'; ?>">
+                                        <?php echo htmlspecialchars($row['assessor_type']); ?>
+                                    </span>
+                                </td>
+                                <td class="col-assessor-import"><?php echo htmlspecialchars(!empty($row['import_file_name']) ? $row['import_file_name'] : 'manual'); ?></td>
                                 <td class="col-assessor-available">
                                     <?php if ($row['available'] ?? false): ?>
                                         <span class="badge badge-success">Yes</span>

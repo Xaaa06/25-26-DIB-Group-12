@@ -75,14 +75,14 @@ CREATE TABLE `assessor_profiles` (
   `assessor_id` varchar(20) NOT NULL,
   `department` varchar(150) NOT NULL,
   `academic_title` varchar(50) DEFAULT NULL,
-  `office_location` varchar(100) DEFAULT NULL,
   `office_phone` varchar(30) DEFAULT NULL,
   `specialisation` varchar(255) DEFAULT NULL,
-  `max_students` int(11) NOT NULL DEFAULT '10',
-  `available` tinyint(1) NOT NULL DEFAULT '1',
-  `import_from_csv` tinyint(1) NOT NULL DEFAULT '0',
+  `max_students` int(11) NOT NULL DEFAULT 10,
+  `current_students` int(11) NOT NULL DEFAULT 0,
+  `available` tinyint(1) NOT NULL DEFAULT 1,
+  `import_from_csv` tinyint(1) NOT NULL DEFAULT 0,
   `import_file_name` varchar(255) DEFAULT NULL,
-  `assessor_type`   ENUM('Lecturer', 'Industry Supervisor') NOT NULL DEFAULT 'Lecturer',
+  `assessor_type` ENUM('Lecturer', 'Industry Supervisor') NOT NULL DEFAULT 'Lecturer',
   PRIMARY KEY (`assessor_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
@@ -90,16 +90,18 @@ CREATE TABLE `assessor_profiles` (
 -- Dumping data for table `assessor_profiles`
 --
 
-INSERT INTO `assessor_profiles` (`assessor_id`, `department`, `academic_title`, `office_location`, `office_phone`, `specialisation`, `max_students`, `available`, `import_from_csv`, `import_file_name`, `assessor_type`) VALUES
-('A001', 'School of Computer Science', 'Dr', 'Block A, Room 101', '+60 3-8924 8101', 'Data Science, Machine Learning', 10, 1, 0, NULL, 'Lecturer'),
-('A002', 'School of Computer Science', 'Ms', 'Block A, Room 102', '+60 3-8924 8102', 'Software Engineering, Web Development', 10, 1, 0, NULL, 'Lecturer'),
-('A003', 'School of Mathematical Sciences', 'Ms', 'Block B, Room 203', '+60 3-8924 8203', 'Applied Mathematics, Statistics', 10, 1, 0, NULL, 'Lecturer'),
-('A004', 'iOS Engineering Unit', 'Ms', 'The Exchange TRX, Kuala Lumpur', '+60 3-2109 4000', 'Swift & Mobile Ecosystems', 10, 1, 0, NULL, 'Industry Supervisor'),
-('A005', 'Cloud Solutions Architecture', 'Mr', 'Menara Shell, KL Sentral', '+60 3-2260 1088', 'Azure Cloud & Data Security', 10, 1, 0, NULL, 'Industry Supervisor'),
-('A006', 'Search Quality & Operations', 'Mr', 'Axiata Tower, KL Sentral', '+60 3-2203 2800', 'Machine Learning & Local Search', 10, 1, 0, NULL, 'Industry Supervisor'),
-('B001', 'School of Computer Science', 'Dr', 'Block A Room 202', '+60 3-8924 8122', 'Data Science, Machine Learning', 10, 1, 1, 'try1_assessor', 'Lecturer'),
-('B002', 'School of Computer Science', 'Ms', 'Block A Room 303', '+60 3-8924 8126', 'Software Engineering, Web Development', 10, 1, 1, 'try1_assessor', 'Lecturer'),
-('B003', 'School of Mathematical Sciences', 'Prof', 'Boomshake 404', '+60 3-8924 8299', 'Applied Mathematics, Statistics', 8, 0, 1, 'try1_assessor', 'Lecturer');
+INSERT INTO `assessor_profiles` 
+(`assessor_id`, `department`, `academic_title`, `office_phone`, `specialisation`, `max_students`, `available`, `import_from_csv`, `import_file_name`, `assessor_type`) 
+VALUES
+('A001', 'School of Computer Science', 'Dr', '+60 3-8924 8101', 'Data Science, Machine Learning', 10, 1, 0, NULL, 'Lecturer'),
+('A002', 'School of Computer Science', 'Ms', '+60 3-8924 8102', 'Software Engineering, Web Development', 10, 1, 0, NULL, 'Lecturer'),
+('A003', 'School of Mathematical Sciences', 'Ms', '+60 3-8924 8203', 'Applied Mathematics, Statistics', 10, 1, 0, NULL, 'Lecturer'),
+('A004', 'iOS Engineering Unit', 'Ms', '+60 3-2109 4000', 'Swift & Mobile Ecosystems', 10, 1, 0, NULL, 'Industry Supervisor'),
+('A005', 'Cloud Solutions Architecture', 'Mr', '+60 3-2260 1088', 'Azure Cloud & Data Security', 10, 1, 0, NULL, 'Industry Supervisor'),
+('A006', 'Search Quality & Operations', 'Mr', '+60 3-2203 2800', 'Machine Learning & Local Search', 10, 1, 0, NULL, 'Industry Supervisor'),
+('B001', 'School of Computer Science', 'Dr', '+60 3-8924 8122', 'Data Science, Machine Learning', 10, 1, 1, 'try1_assessor', 'Lecturer'),
+('B002', 'School of Computer Science', 'Ms', '+60 3-8924 8126', 'Software Engineering, Web Development', 10, 1, 1, 'try1_assessor', 'Lecturer'),
+('B003', 'School of Mathematical Sciences', 'Prof', '+60 3-8924 8299', 'Applied Mathematics, Statistics', 8, 0, 1, 'try1_assessor', 'Lecturer');
 
 
 -- --------------------------------------------------------
