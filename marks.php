@@ -5,10 +5,22 @@ if (!isset($_SESSION['user_id']) || strtolower($_SESSION['role']) !== 'assessor'
     exit();
 }
 
-$assessor_id = $_SESSION['assessor_id']; // was $_SESSION['user_id']
+$assessor_id = $_SESSION['assessor_id'];
 $conn = new mysqli("localhost", "root", "root", "comp1044_database");
 if ($conn->connect_error) {
     die("Connection failed: " . $conn->connect_error);
+}
+
+// Get the assessor's role from assessor_profiles
+$assessor_role_query = "SELECT assessor_type FROM assessor_profiles WHERE assessor_id = ?";
+$role_stmt = $conn->prepare($assessor_role_query);
+$role_stmt->bind_param("s", $assessor_id);
+$role_stmt->execute();
+$role_result = $role_stmt->get_result();
+$assessor_role_row = $role_result->fetch_assoc();
+$assessor_role = $assessor_role_row ? $assessor_role_row['assessor_type'] : 'Lecturer';
+if ($assessor_role === 'Industry Supervisor') {
+    $assessor_role = 'Supervisor';
 }
 
 $weights = [
@@ -44,22 +56,40 @@ $components = [
     'time_management'     => 'Time Management'
 ];
 
-// Fetch all ungraded students
-$ungraded_stmt = $conn->prepare("
-    SELECT
-        s.student_id,
-        s.student_name,
-        p.programme_id,
-        p.programme_name,
-        i.company_name,
-        i.internship_id
-    FROM internships i
-    JOIN students s ON i.student_id = s.student_id
-    JOIN programmes p ON s.programme_id = p.programme_id
-    LEFT JOIN assessments a ON i.internship_id = a.internship_id
-    WHERE i.assessor_id = ? AND a.final_score IS NULL
-    ORDER BY i.internship_id ASC
-");
+// Fetch all ungraded students based on assessor role
+if ($assessor_role === 'Lecturer') {
+    $ungraded_stmt = $conn->prepare("
+        SELECT
+            s.student_id,
+            s.student_name,
+            p.programme_id,
+            p.programme_name,
+            i.company_name,
+            i.internship_id
+        FROM internships i
+        JOIN students s ON i.student_id = s.student_id
+        JOIN programmes p ON s.programme_id = p.programme_id
+        LEFT JOIN assessments a ON i.internship_id = a.internship_id AND a.assessor_role = 'Lecturer'
+        WHERE i.lecturer_id = ? AND (a.assessment_id IS NULL OR a.final_score IS NULL)
+        ORDER BY i.internship_id ASC
+    ");
+} else {
+    $ungraded_stmt = $conn->prepare("
+        SELECT
+            s.student_id,
+            s.student_name,
+            p.programme_id,
+            p.programme_name,
+            i.company_name,
+            i.internship_id
+        FROM internships i
+        JOIN students s ON i.student_id = s.student_id
+        JOIN programmes p ON s.programme_id = p.programme_id
+        LEFT JOIN assessments a ON i.internship_id = a.internship_id AND a.assessor_role = 'Supervisor'
+        WHERE i.supervisor_id = ? AND (a.assessment_id IS NULL OR a.final_score IS NULL)
+        ORDER BY i.internship_id ASC
+    ");
+}
 $ungraded_stmt->bind_param("s", $assessor_id);
 $ungraded_stmt->execute();
 $ungraded_result = $ungraded_stmt->get_result();
@@ -68,43 +98,80 @@ $selected_student = null;
 
 $requested_internship_id = isset($_GET['internship_id']) ? (int) $_GET['internship_id'] : 0;
 if ($requested_internship_id > 0) {
-    $requested_stmt = $conn->prepare("
-        SELECT
-            s.student_id,
-            s.student_name,
-            p.programme_id,
-            p.programme_name,
-            i.company_name,
-            i.internship_id
-        FROM internships i
-        JOIN students s ON i.student_id = s.student_id
-        JOIN programmes p ON s.programme_id = p.programme_id
-        LEFT JOIN assessments a ON i.internship_id = a.internship_id
-        WHERE i.assessor_id = ? AND i.internship_id = ? AND a.final_score IS NULL
-        LIMIT 1
-    ");
+    if ($assessor_role === 'Lecturer') {
+        $requested_stmt = $conn->prepare("
+            SELECT
+                s.student_id,
+                s.student_name,
+                p.programme_id,
+                p.programme_name,
+                i.company_name,
+                i.internship_id
+            FROM internships i
+            JOIN students s ON i.student_id = s.student_id
+            JOIN programmes p ON s.programme_id = p.programme_id
+            LEFT JOIN assessments a ON i.internship_id = a.internship_id AND a.assessor_role = 'Lecturer'
+            WHERE i.lecturer_id = ? AND i.internship_id = ? AND (a.assessment_id IS NULL OR a.final_score IS NULL)
+            LIMIT 1
+        ");
+    } else {
+        $requested_stmt = $conn->prepare("
+            SELECT
+                s.student_id,
+                s.student_name,
+                p.programme_id,
+                p.programme_name,
+                i.company_name,
+                i.internship_id
+            FROM internships i
+            JOIN students s ON i.student_id = s.student_id
+            JOIN programmes p ON s.programme_id = p.programme_id
+            LEFT JOIN assessments a ON i.internship_id = a.internship_id AND a.assessor_role = 'Supervisor'
+            WHERE i.supervisor_id = ? AND i.internship_id = ? AND (a.assessment_id IS NULL OR a.final_score IS NULL)
+            LIMIT 1
+        ");
+    }
     $requested_stmt->bind_param("si", $assessor_id, $requested_internship_id);
     $requested_stmt->execute();
     $selected_student = $requested_stmt->get_result()->fetch_assoc();
 }
 
 if (!$selected_student) {
-    $student_stmt = $conn->prepare("
-        SELECT
-            s.student_id,
-            s.student_name,
-            p.programme_id,
-            p.programme_name,
-            i.company_name,
-            i.internship_id
-        FROM internships i
-        JOIN students s ON i.student_id = s.student_id
-        JOIN programmes p ON s.programme_id = p.programme_id
-        LEFT JOIN assessments a ON i.internship_id = a.internship_id
-        WHERE i.assessor_id = ? AND a.final_score IS NULL
-        ORDER BY i.internship_id ASC
-        LIMIT 1
-    ");
+    if ($assessor_role === 'Lecturer') {
+        $student_stmt = $conn->prepare("
+            SELECT
+                s.student_id,
+                s.student_name,
+                p.programme_id,
+                p.programme_name,
+                i.company_name,
+                i.internship_id
+            FROM internships i
+            JOIN students s ON i.student_id = s.student_id
+            JOIN programmes p ON s.programme_id = p.programme_id
+            LEFT JOIN assessments a ON i.internship_id = a.internship_id AND a.assessor_role = 'Lecturer'
+            WHERE i.lecturer_id = ? AND (a.assessment_id IS NULL OR a.final_score IS NULL)
+            ORDER BY i.internship_id ASC
+            LIMIT 1
+        ");
+    } else {
+        $student_stmt = $conn->prepare("
+            SELECT
+                s.student_id,
+                s.student_name,
+                p.programme_id,
+                p.programme_name,
+                i.company_name,
+                i.internship_id
+            FROM internships i
+            JOIN students s ON i.student_id = s.student_id
+            JOIN programmes p ON s.programme_id = p.programme_id
+            LEFT JOIN assessments a ON i.internship_id = a.internship_id AND a.assessor_role = 'Supervisor'
+            WHERE i.supervisor_id = ? AND (a.assessment_id IS NULL OR a.final_score IS NULL)
+            ORDER BY i.internship_id ASC
+            LIMIT 1
+        ");
+    }
     $student_stmt->bind_param("s", $assessor_id);
     $student_stmt->execute();
     $selected_student = $student_stmt->get_result()->fetch_assoc();
@@ -150,37 +217,77 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $final_score = round($final_score * 100, 2); // as % out of 100
 
-        $check = $conn->query("SELECT * FROM assessments WHERE internship_id = '$internship_id'");
-        if ($check->num_rows > 0) {
+        // Check if assessment already exists for this internship and role
+        $check_stmt = $conn->prepare("SELECT assessment_id FROM assessments WHERE internship_id = ? AND assessor_role = ?");
+        $check_stmt->bind_param("is", $internship_id, $assessor_role);
+        $check_stmt->execute();
+        $check_result = $check_stmt->get_result();
+
+        if ($check_result->num_rows > 0) {
+            // Update existing assessment
             $set_clauses = implode(', ', array_map(
-                fn($k) => "$k='{$scores[$k]}'", array_keys($scores)
+                fn($k) => "$k = ?", array_keys($scores)
             ));
-            $conn->query("
-                UPDATE assessments SET
-                    $set_clauses,
-                    final_score='$final_score',
-                    comments='$comments'
-                WHERE internship_id='$internship_id'
+            $update_sql = "UPDATE assessments SET $set_clauses, final_score = ?, comments = ? WHERE internship_id = ? AND assessor_role = ?";
+            $update_stmt = $conn->prepare($update_sql);
+            
+            // Bind parameters dynamically
+            $types = str_repeat('d', count($scores)) . 'dssis';
+            $params = array_values($scores);
+            $params[] = $final_score;
+            $params[] = $comments;
+            $params[] = $internship_id;
+            $params[] = $assessor_role;
+            
+            $update_stmt->bind_param($types, ...$params);
+            $update_stmt->execute();
+            $update_stmt->close();
+        } else {
+            // Insert new assessment
+            $keys = array_keys($scores);
+            $placeholders = implode(', ', array_fill(0, count($keys), '?'));
+            $valid_roles = ['Lecturer', 'Supervisor'];
+            if (!in_array($assessor_role, $valid_roles)) {
+                $assessor_role = 'Lecturer';
+                }
+
+            $insert_sql = "INSERT INTO assessments (internship_id, assessor_role, assessor_id, " . implode(', ', $keys) . ", final_score, comments) 
+                           VALUES (?, ?, ?, $placeholders, ?, ?)";
+            $insert_stmt = $conn->prepare($insert_sql);
+            
+            // Bind parameters: internship_id (i), assessor_role (s), assessor_id (s), scores (d each), final_score (d), comments (s)
+            $types = 'iss' . str_repeat('d', count($keys)) . 'ds';
+            $params = [$internship_id, $assessor_role, $assessor_id];
+            $params = array_merge($params, array_values($scores));
+            $params[] = $final_score;
+            $params[] = $comments;
+            
+            $insert_stmt->bind_param($types, ...$params);
+            $insert_stmt->execute();
+            $insert_stmt->close();
+        }
+        $check_stmt->close();
+
+        // Find next ungraded student
+        if ($assessor_role === 'Lecturer') {
+            $next_stmt = $conn->prepare("
+                SELECT i.internship_id
+                FROM internships i
+                LEFT JOIN assessments a ON i.internship_id = a.internship_id AND a.assessor_role = 'Lecturer'
+                WHERE i.lecturer_id = ? AND i.internship_id > ? AND (a.assessment_id IS NULL OR a.final_score IS NULL)
+                ORDER BY i.internship_id ASC
+                LIMIT 1
             ");
         } else {
-            $keys   = implode(', ', array_keys($scores));
-            $values = implode(', ', array_map(fn($v) => "'$v'", array_values($scores)));
-            $conn->query("
-                INSERT INTO assessments
-                    (internship_id, $keys, final_score, comments)
-                VALUES
-                    ('$internship_id', $values, '$final_score', '$comments')
+            $next_stmt = $conn->prepare("
+                SELECT i.internship_id
+                FROM internships i
+                LEFT JOIN assessments a ON i.internship_id = a.internship_id AND a.assessor_role = 'Supervisor'
+                WHERE i.supervisor_id = ? AND i.internship_id > ? AND (a.assessment_id IS NULL OR a.final_score IS NULL)
+                ORDER BY i.internship_id ASC
+                LIMIT 1
             ");
         }
-
-        $next_stmt = $conn->prepare("
-            SELECT i.internship_id
-            FROM internships i
-            LEFT JOIN assessments a ON i.internship_id = a.internship_id
-            WHERE i.assessor_id = ? AND i.internship_id > ? AND a.final_score IS NULL
-            ORDER BY i.internship_id ASC
-            LIMIT 1
-        ");
         $next_stmt->bind_param("si", $assessor_id, $internship_id);
         $next_stmt->execute();
         $next_row = $next_stmt->get_result()->fetch_assoc();
@@ -188,25 +295,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($next_row) {
             $next_internship_id = (int) $next_row['internship_id'];
         } else {
-            $first_stmt = $conn->prepare("
-                SELECT i.internship_id
-                FROM internships i
-                LEFT JOIN assessments a ON i.internship_id = a.internship_id
-                WHERE i.assessor_id = ? AND a.final_score IS NULL
-                ORDER BY i.internship_id ASC
-                LIMIT 1
-            ");
+            // Get first ungraded student
+            if ($assessor_role === 'Lecturer') {
+                $first_stmt = $conn->prepare("
+                    SELECT i.internship_id
+                    FROM internships i
+                    LEFT JOIN assessments a ON i.internship_id = a.internship_id AND a.assessor_role = 'Lecturer'
+                    WHERE i.lecturer_id = ? AND (a.assessment_id IS NULL OR a.final_score IS NULL)
+                    ORDER BY i.internship_id ASC
+                    LIMIT 1
+                ");
+            } else {
+                $first_stmt = $conn->prepare("
+                    SELECT i.internship_id
+                    FROM internships i
+                    LEFT JOIN assessments a ON i.internship_id = a.internship_id AND a.assessor_role = 'Supervisor'
+                    WHERE i.supervisor_id = ? AND (a.assessment_id IS NULL OR a.final_score IS NULL)
+                    ORDER BY i.internship_id ASC
+                    LIMIT 1
+                ");
+            }
             $first_stmt->bind_param("s", $assessor_id);
             $first_stmt->execute();
             $first_row = $first_stmt->get_result()->fetch_assoc();
             $next_internship_id = $first_row ? (int) $first_row['internship_id'] : $internship_id;
+            $first_stmt->close();
         }
+        $next_stmt->close();
 
         $saved_student_name = $selected_student ? (string) $selected_student['student_name'] : 'Student';
         header('Location: marks.php?internship_id=' . urlencode((string) $next_internship_id) . '&saved=1&saved_name=' . urlencode($saved_student_name));
         exit;
-        
-        unset($_POST);
     }
 }
 ?>
@@ -214,10 +333,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Enter Assessment Marks</title>
+    <title>Enter Assessment Marks - <?php echo htmlspecialchars($assessor_role); ?></title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <script src="style.js"></script>
+    <style>
+        .assessor-role-badge {
+            background-color: #004285;
+            color: white;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            margin-left: 15px;
+            display: inline-block;
+        }
+    </style>
 </head>
 <body class="background">
 
@@ -237,7 +367,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <div class="marks-page-wrapper">
         <div class="results-header-row marks-header-row">
             <a href="assessor_dashboard.php" class="header-action-btn back-link-btn">Back</a>
-            <h2 class="page-title">Enter Assessment Marks</h2>
+            <h2 class="page-title">
+                Enter Assessment Marks 
+                <span class="assessor-role-badge"><?php echo htmlspecialchars($assessor_role); ?></span>
+            </h2>
             <button type="button" id="marks-filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false" aria-controls="marks-filter-panel" onclick="toggleMarksFilterPanel()">
                 Filter
             </button>
@@ -385,11 +518,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </form>
 
     <?php else: ?>
-        <div class="alert alert-warning mt-4">No ungraded students found for this assessor.</div>
+        <div class="alert alert-warning mt-4">No ungraded students found for you as <?php echo htmlspecialchars($assessor_role); ?>.</div>
     <?php endif; ?>
 </div>
 
 <script>
+function validateField(input, max) {
+    if (input.value === '') {
+        input.setCustomValidity('This field is required');
+    } else {
+        let val = parseFloat(input.value);
+        if (isNaN(val) || val < 0 || val > max) {
+            input.setCustomValidity('Value must be between 0 and ' + max);
+        } else {
+            input.setCustomValidity('');
+        }
+    }
+}
+
+function validateForm() {
+    let isValid = true;
+    const fields = <?php echo json_encode(array_keys($components)); ?>;
+    const maxMarks = <?php echo json_encode($max_marks); ?>;
+    
+    for (let i = 0; i < fields.length; i++) {
+        let input = document.getElementById(fields[i]);
+        if (!input) continue;
+        
+        if (input.value === '') {
+            input.setCustomValidity('This field is required');
+            isValid = false;
+        } else {
+            let val = parseFloat(input.value);
+            if (isNaN(val) || val < 0 || val > maxMarks[fields[i]]) {
+                input.setCustomValidity('Value must be between 0 and ' + maxMarks[fields[i]]);
+                isValid = false;
+            } else {
+                input.setCustomValidity('');
+            }
+        }
+    }
+    
+    return isValid;
+}
+
 function toggleMarksFilterPanel() {
     const filterToggleBtn = document.querySelector('#marks-filter-toggle-btn');
     const filterPanel = document.querySelector('#marks-filter-panel');
@@ -418,11 +590,9 @@ function initMarksPageInteractions() {
         const studentNameQuery = marksFilterStudentNameInput ? marksFilterStudentNameInput.value.trim().toLowerCase() : '';
         const companyQuery = marksFilterCompanyInput ? marksFilterCompanyInput.value.trim().toLowerCase() : '';
         
-        // Get selected matching mode (default: startsWith)
         const matchModeRadio = document.querySelector('input[name="filter-match-mode"]:checked');
         const matchMode = matchModeRadio ? matchModeRadio.value : 'startsWith';
         
-        // Define matching function based on mode
         const matches = (text, query) => {
             if (query === '') return true;
             if (matchMode === 'includes') {
@@ -452,7 +622,6 @@ function initMarksPageInteractions() {
         applyMarksStudentFilters();
     };
 
-    // Listen for matching mode changes
     const matchModeRadios = document.querySelectorAll('input[name="filter-match-mode"]');
     matchModeRadios.forEach(radio => {
         radio.addEventListener('change', applyMarksStudentFilters);

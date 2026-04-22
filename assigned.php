@@ -13,7 +13,7 @@ if (strtolower($_SESSION['role']) !== 'assessor') {
     exit();
 }
 
-$assessor_id = $_SESSION['assessor_id']; // was $_SESSION['user_id']
+$assessor_id = $_SESSION['assessor_id'];
 
 // Database connection
 $conn = new mysqli("localhost", "root", "root", "comp1044_database");
@@ -21,14 +21,41 @@ if ($conn->connect_error) {
     die("Connection failed: " . $conn->connect_error);
 }
 
-$stmt = $conn->prepare("
-    SELECT s.student_id, s.student_name, s.import_from_csv, s.import_file_name,
-           p.programme_id, p.programme_name, i.company_name
-    FROM students s
-    JOIN internships i ON s.student_id = i.student_id
-    JOIN programmes p ON s.programme_id = p.programme_id
-    WHERE i.assessor_id = ?
-");
+// First, get the assessor's role from assessor_profiles
+$role_query = "SELECT assessor_type FROM assessor_profiles WHERE assessor_id = ?";
+$role_stmt = $conn->prepare($role_query);
+$role_stmt->bind_param("s", $assessor_id);
+$role_stmt->execute();
+$role_result = $role_stmt->get_result();
+$assessor_role_row = $role_result->fetch_assoc();
+$assessor_role = $assessor_role_row ? $assessor_role_row['assessor_type'] : 'Lecturer';
+$role_stmt->close();
+
+// Query based on assessor role
+if ($assessor_role === 'Lecturer') {
+    $stmt = $conn->prepare("
+        SELECT s.student_id, s.student_name, s.import_from_csv, s.import_file_name,
+               p.programme_id, p.programme_name, i.company_name,
+               i.start_date, i.end_date
+        FROM students s
+        JOIN internships i ON s.student_id = i.student_id
+        JOIN programmes p ON s.programme_id = p.programme_id
+        WHERE i.lecturer_id = ?
+        ORDER BY s.student_name ASC
+    ");
+} else {
+    $stmt = $conn->prepare("
+        SELECT s.student_id, s.student_name, s.import_from_csv, s.import_file_name,
+               p.programme_id, p.programme_name, i.company_name,
+               i.start_date, i.end_date
+        FROM students s
+        JOIN internships i ON s.student_id = i.student_id
+        JOIN programmes p ON s.programme_id = p.programme_id
+        WHERE i.supervisor_id = ?
+        ORDER BY s.student_name ASC
+    ");
+}
+
 $stmt->bind_param("s", $assessor_id);
 $stmt->execute();
 $result = $stmt->get_result();
@@ -55,11 +82,119 @@ sort($csv_source_list, SORT_NATURAL | SORT_FLAG_CASE);
 
 <html>
 <head>
-    <title>My Assigned Students</title>
+    <title>My Assigned Students - <?php echo htmlspecialchars($assessor_role); ?></title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="style.js"></script>
+    <style>
+        .assigned-students-table th,
+        .assigned-students-table td {
+            vertical-align: middle;
+        }
+        
+        .role-badge {
+            background-color: #004285;
+            color: white;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            margin-left: 15px;
+            display: inline-block;
+        }
+        
+        .duration-col {
+            white-space: nowrap;
+        }
+        
+        .filter-panel {
+            margin-bottom: 20px;
+        }
+        
+        .filter-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+        
+        .filter-field {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        
+        .filter-field label {
+            font-weight: 600;
+            font-size: 13px;
+            color: #16335c;
+        }
+        
+        .filter-field input,
+        .filter-field select {
+            padding: 8px 12px;
+            border: 1px solid #b7c8e2;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+        
+        .filter-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .filter-btn {
+            padding: 6px 16px;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            border: none;
+        }
+        
+        .apply-btn {
+            background-color: #004285;
+            color: white;
+        }
+        
+        .reset-btn {
+            background-color: #e9ecef;
+            color: #495057;
+        }
+        
+        .filter-toggle-btn {
+            background-color: #004285;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        .filter-mode-selector {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #e3ecfa;
+        }
+        
+        .filter-mode-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        
+        @media (max-width: 768px) {
+            .filter-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
 </head>
 <body class="background">
 
@@ -80,7 +215,10 @@ sort($csv_source_list, SORT_NATURAL | SORT_FLAG_CASE);
 <br>
 <div class="results-header-row">
     <a href="assessor_dashboard.php" class="header-action-btn back-link-btn">Back</a>
-    <h2 class="page-title">My Assigned Students</h2>
+    <h2 class="page-title">
+        My Assigned Students 
+        <span class="role-badge"><?php echo htmlspecialchars($assessor_role); ?></span>
+    </h2>
     <div class="header-action-spacer" aria-hidden="true"></div>
 </div>
 
@@ -104,6 +242,10 @@ sort($csv_source_list, SORT_NATURAL | SORT_FLAG_CASE);
             <div class="filter-field">
                 <label for="filter-student-name">Student Name</label>
                 <input type="text" id="filter-student-name" class="filter-input" placeholder="Search Student Name">
+            </div>
+            <div class="filter-field">
+                <label for="filter-company">Company</label>
+                <input type="text" id="filter-company" class="filter-input" placeholder="Search Company">
             </div>
             <div class="filter-field">
                 <label for="filter-import-from">Import From</label>
@@ -139,29 +281,185 @@ sort($csv_source_list, SORT_NATURAL | SORT_FLAG_CASE);
     </div>
     <div class="table-responsive">
         <table class="table table-bordered assigned-table assigned-students-table">
-            <thead>
+            <thead class="table-dark">
                 <tr>
                     <th>Student ID</th>
                     <th>Name</th>
                     <th>Programme ID</th>
                     <th>Programme Name</th>
                     <th>Company</th>
+                    <th>Duration</th>
                 </tr>
             </thead>
             <tbody>
-                <?php foreach ($assigned_rows as $row): ?>
-                    <tr data-import-type="<?php echo htmlspecialchars($row['import_type']); ?>" data-import-source="<?php echo htmlspecialchars($row['import_source']); ?>">
-                        <td class="id-col"><?php echo htmlspecialchars($row['student_id']); ?></td>
-                        <td class="name-col"><?php echo htmlspecialchars($row['student_name']); ?></td>
-                        <td><?php echo htmlspecialchars($row['programme_id']); ?></td>
-                        <td><?php echo htmlspecialchars($row['programme_name']); ?></td>
-                        <td class="company-col"><?php echo htmlspecialchars($row['company_name']); ?></td>
+                <?php if (empty($assigned_rows)): ?>
+                    <tr>
+                        <td colspan="6" class="text-center text-muted">
+                            No students assigned to you as <?php echo htmlspecialchars($assessor_role); ?>.
+                        </td>
                     </tr>
-                <?php endforeach; ?>
+                <?php else: ?>
+                    <?php foreach ($assigned_rows as $row): ?>
+                        <tr data-import-type="<?php echo htmlspecialchars($row['import_type']); ?>" 
+                            data-import-source="<?php echo htmlspecialchars($row['import_source']); ?>">
+                            <td class="id-col"><?php echo htmlspecialchars($row['student_id']); ?></td>
+                            <td class="name-col"><?php echo htmlspecialchars($row['student_name']); ?></td>
+                            <td><?php echo htmlspecialchars($row['programme_id']); ?></td>
+                            <td><?php echo htmlspecialchars($row['programme_name']); ?></td>
+                            <td class="company-col"><?php echo htmlspecialchars($row['company_name']); ?></td>
+                            <td class="duration-col">
+                                <?php 
+                                if (!empty($row['start_date']) && !empty($row['end_date'])) {
+                                    echo date('d M Y', strtotime($row['start_date'])) . ' - ' . date('d M Y', strtotime($row['end_date']));
+                                } else {
+                                    echo '—';
+                                }
+                                ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php endif; ?>
             </tbody>
         </table>
     </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var filterToggleBtn = document.getElementById('filter-toggle-btn');
+    var filterPanel = document.getElementById('filter-panel');
+    var filterStudentId = document.getElementById('filter-student-id');
+    var filterStudentName = document.getElementById('filter-student-name');
+    var filterCompany = document.getElementById('filter-company');
+    var filterImportFrom = document.getElementById('filter-import-from');
+    var filterCsvFile = document.getElementById('filter-csv-file');
+    var filterApplyBtn = document.getElementById('filter-apply-btn');
+    var filterResetBtn = document.getElementById('filter-reset-btn');
+    var csvFileSelectField = document.getElementById('csv-file-select-field');
+    var tableBody = document.querySelector('.assigned-students-table tbody');
+    
+    function toggleCsvFileField() {
+        if (filterImportFrom && csvFileSelectField) {
+            csvFileSelectField.hidden = filterImportFrom.value !== 'csv';
+        }
+    }
+    
+    function getMatchMode() {
+        var checked = document.querySelector('input[name="filter-match-mode"]:checked');
+        return checked ? checked.value : 'startsWith';
+    }
+    
+    function normalizeText(value) {
+        return (value || '').toString().trim().toLowerCase();
+    }
+    
+    function textMatches(cellValue, filterValue, matchMode) {
+        if (!filterValue) return true;
+        var source = normalizeText(cellValue);
+        var filter = normalizeText(filterValue);
+        if (matchMode === 'includes') {
+            return source.indexOf(filter) !== -1;
+        }
+        return source.indexOf(filter) === 0;
+    }
+    
+    function applyFilters() {
+        if (!tableBody) return;
+        
+        var matchMode = getMatchMode();
+        var idQuery = filterStudentId ? filterStudentId.value.trim() : '';
+        var nameQuery = filterStudentName ? filterStudentName.value.trim() : '';
+        var companyQuery = filterCompany ? filterCompany.value.trim() : '';
+        var importFromValue = filterImportFrom ? filterImportFrom.value : 'all';
+        var csvFileValue = filterCsvFile ? filterCsvFile.value : 'all';
+        
+        var rows = tableBody.querySelectorAll('tr');
+        rows.forEach(function(row) {
+            // Skip the "no data" message row
+            if (row.querySelector('td[colspan]')) {
+                return;
+            }
+            
+            var idText = row.querySelector('.id-col')?.textContent || '';
+            var nameText = row.querySelector('.name-col')?.textContent || '';
+            var companyText = row.querySelector('.company-col')?.textContent || '';
+            var importType = row.getAttribute('data-import-type') || '';
+            var importSource = row.getAttribute('data-import-source') || '';
+            
+            var idMatch = textMatches(idText, idQuery, matchMode);
+            var nameMatch = textMatches(nameText, nameQuery, matchMode);
+            var companyMatch = textMatches(companyText, companyQuery, matchMode);
+            
+            var importMatch = true;
+            if (importFromValue === 'manual') {
+                importMatch = importType === 'manual';
+            } else if (importFromValue === 'csv') {
+                importMatch = importType === 'csv';
+                if (importMatch && csvFileValue !== 'all') {
+                    importMatch = importSource === csvFileValue;
+                }
+            }
+            
+            row.style.display = (idMatch && nameMatch && companyMatch && importMatch) ? '' : 'none';
+        });
+    }
+    
+    function resetFilters() {
+        if (filterStudentId) filterStudentId.value = '';
+        if (filterStudentName) filterStudentName.value = '';
+        if (filterCompany) filterCompany.value = '';
+        if (filterImportFrom) filterImportFrom.value = 'all';
+        if (filterCsvFile) filterCsvFile.value = 'all';
+        
+        var startsWithMode = document.querySelector('input[name="filter-match-mode"][value="startsWith"]');
+        if (startsWithMode) startsWithMode.checked = true;
+        
+        toggleCsvFileField();
+        applyFilters();
+    }
+    
+    if (filterToggleBtn && filterPanel) {
+        filterToggleBtn.addEventListener('click', function() {
+            var isHidden = filterPanel.hasAttribute('hidden');
+            if (isHidden) {
+                filterPanel.removeAttribute('hidden');
+                filterToggleBtn.setAttribute('aria-expanded', 'true');
+            } else {
+                filterPanel.setAttribute('hidden', 'hidden');
+                filterToggleBtn.setAttribute('aria-expanded', 'false');
+            }
+        });
+    }
+    
+    if (filterApplyBtn) {
+        filterApplyBtn.addEventListener('click', applyFilters);
+    }
+    
+    if (filterResetBtn) {
+        filterResetBtn.addEventListener('click', resetFilters);
+    }
+    
+    if (filterImportFrom) {
+        filterImportFrom.addEventListener('change', function() {
+            toggleCsvFileField();
+            applyFilters();
+        });
+    }
+    
+    if (filterCsvFile) {
+        filterCsvFile.addEventListener('change', applyFilters);
+    }
+    
+    var matchModeRadios = document.querySelectorAll('input[name="filter-match-mode"]');
+    matchModeRadios.forEach(function(radio) {
+        radio.addEventListener('change', applyFilters);
+    });
+    
+    // Initialize
+    toggleCsvFileField();
+    applyFilters();
+});
+</script>
 
 </body>
 </html>
