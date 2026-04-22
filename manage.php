@@ -16,7 +16,6 @@ if (isset($_POST['add_student'])) {
     $uid   = mysqli_real_escape_string($conn, $_POST['user_id']);
     $name  = mysqli_real_escape_string($conn, $_POST['full_name']);
     $email = mysqli_real_escape_string($conn, $_POST['email']);
-    // Note: Your 'students' table does not have a 'password' column 
     $prog_id = mysqli_real_escape_string($conn, $_POST['programme_id']);
     $year  = mysqli_real_escape_string($conn, $_POST['current_year']);
 
@@ -559,8 +558,8 @@ if (isset($_GET['delete_student'])) {
 
         .manage-bulk-delete-btn {
             display: none;
-            border: 1px solid #0d6efd;
-            background-color: #0d6efd;
+            border: 1px solid #dc3545;
+            background-color: #dc3545;
             color: #ffffff;
             padding: 8px 14px;
             border-radius: 6px;
@@ -570,8 +569,8 @@ if (isset($_GET['delete_student'])) {
         }
 
         .manage-bulk-delete-btn:hover {
-            background-color: #0b5ed7;
-            border-color: #0b5ed7;
+            background-color: #c82333;
+            border-color: #c82333;
         }
 
         .manage-bulk-export-btn {
@@ -693,6 +692,29 @@ if (isset($_GET['delete_student'])) {
         .data-table.col-hidden-import td.col-import *,
         .data-table.col-hidden-status td.col-status * {
             visibility: hidden;
+        }
+
+        .badge-status {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        
+        .badge-not-assigned {
+            background-color: #6c757d;
+            color: white;
+        }
+        
+        .badge-assigned {
+            background-color: #ffc107;
+            color: #212529;
+        }
+        
+        .badge-graded {
+            background-color: #28a745;
+            color: white;
         }
 
         .select2-container {
@@ -877,23 +899,22 @@ if (isset($_GET['delete_student'])) {
         <div id="add-student-panel">
         <form method="POST" action="manage.php" class="form-grid">
             <div class="form-field">
-                <label class="form-label">Student ID</label>
+                <label class="form-label">Student ID <span class="text-danger">*</span></label>
                 <input type="text" name="user_id" class="form-input" placeholder="e.g. 20676720" required>
             </div>
             <div class="form-field">
-                <label class="form-label">Full Name</label>
+                <label class="form-label">Full Name <span class="text-danger">*</span></label>
                 <input type="text" name="full_name" class="form-input" required>
             </div>
             <div class="form-field">
-                <label class="form-label">Email Address</label>
+                <label class="form-label">Email Address <span class="text-danger">*</span></label>
                 <input type="email" name="email" class="form-input" required>
             </div>
             <div class="form-field">
-                <label class="form-label">Programme</label>
+                <label class="form-label">Programme <span class="text-danger">*</span></label>
                 <select name="programme_id" id="programme-select" class="form-select" required>
                     <option value="">-- Select Programme --</option>
                     <?php
-                    // Fetch valid programme IDs from the 'programmes' table [cite: 112]
                     $p_res = mysqli_query($conn, "SELECT * FROM programmes ORDER BY programme_name ASC");
                     while($p_row = mysqli_fetch_assoc($p_res)) {
                         $programme_id = htmlspecialchars((string)$p_row['programme_id'], ENT_QUOTES);
@@ -904,7 +925,7 @@ if (isset($_GET['delete_student'])) {
                 </select>
             </div>
             <div class="form-field">
-                <label class="form-label">Current Year</label>
+                <label class="form-label">Current Year <span class="text-danger">*</span></label>
                 <input type="number" name="current_year" class="form-input" min="1" max="5" value="1" required>
             </div>
             <div class="form-actions">
@@ -970,7 +991,7 @@ if (isset($_GET['delete_student'])) {
                 <button type="submit" form="registered-students-form" name="export_selected_students" id="selected-export-btn" class="manage-bulk-export-btn" onclick="return confirm('Do you want to export the selected data as CSV? The file will contain the original values stored in the database.');">
                     Export as CSV
                 </button>
-                <button type="submit" form="registered-students-form" name="delete_selected_students" id="selected-delete-btn" class="manage-bulk-delete-btn" onclick="return confirm('Delete selected student(s)?');">
+                <button type="submit" form="registered-students-form" name="delete_selected_students" id="selected-delete-btn" class="manage-bulk-delete-btn" onclick="return confirm('Delete selected student(s)? This will also remove their internship assignments and assessments.');">
                     Delete Selected
                 </button>
                 <button type="button" id="student-filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false" aria-controls="student-filter-panel">
@@ -1035,9 +1056,9 @@ if (isset($_GET['delete_student'])) {
                         <label for="filter-student-status">Status</label>
                         <select id="filter-student-status">
                             <option value="all">All</option>
-                            <option value="assigned">assigned</option>
-                            <option value="not assigned">not assigned</option>
-                            <option value="graded">graded</option>
+                            <option value="not_assigned">Not Assigned</option>
+                            <option value="assigned">Assigned</option>
+                            <option value="graded">Graded</option>
                         </select>
                     </div>
                 </div>
@@ -1069,12 +1090,22 @@ if (isset($_GET['delete_student'])) {
                     </thead>
                     <tbody id="registered-students-body">
                     <?php
-                        // Use programme_id directly with internships/assessments for status.
-                        $query = "SELECT s.*, i.internship_id, a.assessment_id
-                            FROM students s
-                            LEFT JOIN internships i ON s.student_id = i.student_id
-                            LEFT JOIN assessments a ON i.internship_id = a.internship_id
-                            ORDER BY s.student_id ASC";
+                        // Updated query to check for assignments (lecturer_id or supervisor_id) and assessments
+                        $query = "SELECT s.*, 
+                        i.internship_id, 
+                        i.lecturer_id, 
+                        i.supervisor_id,
+                        a.assessment_id,
+                        CASE 
+                            WHEN a.assessment_id IS NOT NULL THEN 'graded'
+                            WHEN i.internship_id IS NOT NULL THEN 'assigned'
+                            ELSE 'not_assigned'
+                                END as student_status
+                        FROM students s
+                        LEFT JOIN internships i ON s.student_id = i.student_id
+                        LEFT JOIN assessments a ON i.internship_id = a.internship_id
+                        GROUP BY s.student_id, i.internship_id, i.lecturer_id, i.supervisor_id, a.assessment_id
+                        ORDER BY s.student_id ASC";
                     $result = mysqli_query($conn, $query);
                         $display_index = 1;
                     
@@ -1084,12 +1115,22 @@ if (isset($_GET['delete_student'])) {
                             $import_label = $row['import_file_name'];
                         }
 
-                        $status_label = 'not assigned';
-                        if (!empty($row['internship_id'])) {
-                            $status_label = !empty($row['assessment_id']) ? 'graded' : 'assigned';
+                        $status_label = $row['student_status'];
+                        
+                        // Set badge class based on status
+                        $badge_class = '';
+                        if ($status_label === 'graded') {
+                            $badge_class = 'badge-graded';
+                            $display_status = 'Graded';
+                        } elseif ($status_label === 'assigned') {
+                            $badge_class = 'badge-assigned';
+                            $display_status = 'Assigned';
+                        } else {
+                            $badge_class = 'badge-not-assigned';
+                            $display_status = 'Not Assigned';
                         }
 
-                        echo "<tr>
+                        echo "<tr data-student-status='{$status_label}'>
                             <td class='student-select-cell'><input type='checkbox' class='student-select-checkbox' name='selected_students[]' value='" . htmlspecialchars($row['student_id'], ENT_QUOTES) . "' aria-label='Select student {$row['student_id']}'></td>
                             <td class='student-row-number'><strong>{$display_index}</strong></td>
                             <td class='col-student-id'>{$row['student_id']}</td>
@@ -1098,7 +1139,7 @@ if (isset($_GET['delete_student'])) {
                             <td class='col-programme-id'>{$row['programme_id']}</td>
                             <td class='col-year'>{$row['current_year']}</td>
                             <td class='col-import'>" . htmlspecialchars($import_label) . "</td>
-                            <td class='col-status'>" . htmlspecialchars($status_label) . "</td>
+                            <td class='col-status'><span class='badge-status {$badge_class}'>{$display_status}</span></td>
                         </tr>";
 
                         $display_index++;
@@ -1236,7 +1277,7 @@ document.addEventListener('DOMContentLoaded', function () {
             var programme = cells[5].textContent;
             var year = normalizeText(cells[6].textContent);
             var importValue = normalizeText(cells[7].textContent);
-            var statusValue = normalizeText(cells[8].textContent);
+            var statusValue = row.getAttribute('data-student-status') || normalizeText(cells[8].textContent);
 
             var textPass =
                 textMatches(studentId, studentIdFilter, matchMode) &&
@@ -1245,7 +1286,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 textMatches(programme, programmeFilter, matchMode);
 
             var yearPass = yearFilter === 'all' || year === normalizeText(yearFilter);
-            var statusPass = statusFilter === 'all' || statusValue === normalizeText(statusFilter);
+            
+            var statusPass = true;
+            if (statusFilter !== 'all') {
+                statusPass = statusValue === statusFilter;
+            }
 
             var importPass = true;
             if (importFilter === 'manual') {
@@ -1409,10 +1454,12 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    csvImportSelect.addEventListener('change', function () {
-        toggleCsvSearchField();
-        applyStudentTableFilter();
-    });
+    if (csvImportSelect) {
+        csvImportSelect.addEventListener('change', function () {
+            toggleCsvSearchField();
+            applyStudentTableFilter();
+        });
+    }
 
     if (rowsContainer) {
         rowsContainer.addEventListener('change', function (event) {
@@ -1439,8 +1486,14 @@ document.addEventListener('DOMContentLoaded', function () {
     if (csvFileNameInput) {
         csvFileNameInput.addEventListener('input', applyStudentTableFilter);
     }
-    filterApplyBtn.addEventListener('click', applyStudentTableFilter);
-    filterResetBtn.addEventListener('click', resetStudentTableFilter);
+    
+    if (filterApplyBtn) {
+        filterApplyBtn.addEventListener('click', applyStudentTableFilter);
+    }
+    
+    if (filterResetBtn) {
+        filterResetBtn.addEventListener('click', resetStudentTableFilter);
+    }
 
     toggleCsvSearchField();
     renumberVisibleStudentRows();
