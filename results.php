@@ -442,102 +442,148 @@ if (isset($_POST['export_selected_results'])) {
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="style.js"></script>
     <style>
-        .results-table .column-visibility-btn {
-            margin-left: 6px;
-            color: #6d87aa;
-            background: transparent;
-            border: 0;
-            padding: 0;
-            font-size: 14px;
-            font-weight: 700;
-            cursor: pointer;
-            line-height: 1.1;
-            user-select: none;
-        }
+    .results-table .column-visibility-btn {
+        margin-left: 6px;
+        color: #6d87aa;
+        background: transparent;
+        border: 0;
+        padding: 0;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        line-height: 1.1;
+        user-select: none;
+    }
 
-        .results-table .column-visibility-btn:hover {
-            color: #1b4f90;
-        }
+    .results-table .column-visibility-btn:hover {
+        color: #1b4f90;
+    }
 
-        .results-table .column-visibility-btn[aria-pressed='true'] {
-            color: #ffffff;
-            text-shadow: 0 0 8px rgba(255, 255, 255, 0.35);
-        }
+    .results-table .column-visibility-btn[aria-pressed='true'] {
+        color: #ffffff;
+        text-shadow: 0 0 8px rgba(255, 255, 255, 0.35);
+    }
 
-        .results-table .column-header-label {
-            vertical-align: middle;
-        }
+    .results-table .column-header-label {
+        vertical-align: middle;
+    }
 
-        .results-table.col-hidden-student-id th.col-head-student-id,
-        .results-table.col-hidden-student-name th.col-head-student-name {
-            width: 34px;
-            min-width: 34px;
-            max-width: 34px;
-            padding-left: 4px;
-            padding-right: 4px;
-            text-align: center;
-        }
+    .results-table.col-hidden-student-id th.col-head-student-id,
+    .results-table.col-hidden-student-name th.col-head-student-name {
+        width: 34px;
+        min-width: 34px;
+        max-width: 34px;
+        padding-left: 4px;
+        padding-right: 4px;
+        text-align: center;
+    }
 
-        .results-table.col-hidden-student-id th.col-head-student-id .column-header-label,
-        .results-table.col-hidden-student-name th.col-head-student-name .column-header-label {
-            display: none;
-        }
+    .results-table.col-hidden-student-id th.col-head-student-id .column-header-label,
+    .results-table.col-hidden-student-name th.col-head-student-name .column-header-label {
+        display: none;
+    }
 
-        .results-table.col-hidden-student-id td.id-col,
-        .results-table.col-hidden-student-name td.name-col {
-            font-size: 0;
-            color: transparent;
-            min-width: 0;
-            max-width: 1px;
-            width: 1px;
-            overflow: hidden;
-            white-space: nowrap;
-            padding-left: 0;
-            padding-right: 0;
-        }
+    .results-table.col-hidden-student-id td.id-col,
+    .results-table.col-hidden-student-name td.name-col {
+        font-size: 0;
+        color: transparent;
+        min-width: 0;
+        max-width: 1px;
+        width: 1px;
+        overflow: hidden;
+        white-space: nowrap;
+        padding-left: 0;
+        padding-right: 0;
+    }
 
-        .results-table.col-hidden-student-id td.id-col *,
-        .results-table.col-hidden-student-name td.name-col * {
-            visibility: hidden;
-        }
-        
-        .tooltip-icon {
-            cursor: help;
-            border-bottom: 1px dotted #999;
-            margin-left: 5px;
-        }
-        
-        .avg-score {
-            background-color: #f8f9fa;
-            font-weight: bold;
-        }
-        
-        .score-detail {
-            font-size: 11px;
-            color: #666;
-        }
+    .results-table.col-hidden-student-id td.id-col *,
+    .results-table.col-hidden-student-name td.name-col * {
+        visibility: hidden;
+    }
+    
+    /* ===== FIX TEXT WRAPPING ===== */
+    .results-table td,
+    .results-table th {
+        word-wrap: break-word;
+        word-break: break-word;
+        white-space: normal;
+        vertical-align: middle;
+    }
+    
+    .results-table .name-col {
+        max-width: 280px;
+        min-width: 180px;
+        word-wrap: break-word;
+        word-break: break-word;
+        white-space: normal;
+        line-height: 1.4;
+    }
+    
+    .results-table .company-col {
+        max-width: 200px;
+        min-width: 120px;
+        word-wrap: break-word;
+        word-break: break-word;
+        white-space: normal;
+    }
+    
+    .results-table .id-col {
+        white-space: nowrap;
+    }
+    
+    .results-table .num-col {
+        white-space: nowrap;
+        text-align: center;
+    }
+    
+    .results-table .comment-col {
+        white-space: nowrap;
+        text-align: center;
+    }
+    
+    .results-table .status-col {
+        white-space: nowrap;
+        text-align: center;
+    }
+    /* ===== END FIX TEXT WRAPPING ===== */
+    
+    .tooltip-icon {
+        cursor: help;
+        border-bottom: 1px dotted #999;
+        margin-left: 5px;
+    }
+    
+    .avg-score {
+        background-color: #f8f9fa;
+        font-weight: bold;
+    }
+    
+    .score-detail {
+        font-size: 11px;
+        color: #666;
+    }
 
-        .results-select-cell {
-            width: 46px;
-            min-width: 46px;
-            text-align: center;
-        }
+    .results-select-cell {
+        width: 46px;
+        min-width: 46px;
+        text-align: center;
+    }
 
-        .results-no-col {
-            width: 64px;
-            min-width: 64px;
-            text-align: center;
-            font-weight: 700;
-        }
+    .results-no-col {
+        width: 64px;
+        min-width: 64px;
+        text-align: center;
+        font-weight: 700;
+    }
 
-        .results-header-actions {
-            grid-column: 3;
-            justify-self: end;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-        }
-    </style>
+    .results-header-actions {
+        grid-column: 3;
+        justify-self: end;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+</style>
 </head>
 
 <body class="background">
@@ -783,37 +829,36 @@ if (isset($_POST['export_selected_results'])) {
                         <td class="status-col <?php echo $status_class; ?>">
                             <?php echo $status; ?>
                         </td>
-
                         <td class="comment-col">
-                            <?php if ($role === 'admin'): ?>
-                                <?php if ($lecturer_graded || $supervisor_graded): ?>
-                                    <div class="dropdown">
-                                        <button class="btn btn-sm btn-link dropdown-toggle" type="button" data-bs-toggle="dropdown">
-                                            View Comments
-                                        </button>
-                                        <ul class="dropdown-menu">
-                                            <?php if ($lecturer_graded && !empty($row['lecturer_comments'])): ?>
-                                                <li><a class="dropdown-item" href="view_comment.php?internship_id=<?php echo urlencode($row['internship_id']); ?>&role=Lecturer">Lecturer Comment</a></li>
-                                            <?php endif; ?>
-                                            <?php if ($supervisor_graded && !empty($row['supervisor_comments'])): ?>
-                                                <li><a class="dropdown-item" href="view_comment.php?internship_id=<?php echo urlencode($row['internship_id']); ?>&role=Supervisor">Supervisor Comment</a></li>
-                                            <?php endif; ?>
-                                            <?php if (!$lecturer_graded && !$supervisor_graded): ?>
-                                                <li><span class="dropdown-item text-muted">No comments available</span></li>
-                                            <?php endif; ?>
-                                        </ul>
-                                    </div>
-                                <?php else: ?>
-                                    -
-                                <?php endif; ?>
-                            <?php else: ?>
-                                <?php if ($isGraded && !empty($row['comments'])): ?>
-                                    <a href="view_comment.php?internship_id=<?php echo urlencode($row['internship_id']); ?>">View</a>
-                                <?php else: ?>
-                                    -
-                                <?php endif; ?>
-                            <?php endif; ?>
-                        </td>
+    <?php if ($role === 'admin'): ?>
+        <?php if ($lecturer_graded || $supervisor_graded): ?>
+            <div class="dropdown">
+                <button class="btn btn-sm btn-link dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                    View Comments
+                </button>
+                <ul class="dropdown-menu">
+                    <?php if ($lecturer_graded && !empty($row['lecturer_comments']) && !empty($row['internship_id'])): ?>
+                        <li><a class="dropdown-item" href="view_comment.php?internship_id=<?php echo urlencode($row['internship_id']); ?>&role=Lecturer">Lecturer Comment</a></li>
+                    <?php endif; ?>
+                    <?php if ($supervisor_graded && !empty($row['supervisor_comments']) && !empty($row['internship_id'])): ?>
+                        <li><a class="dropdown-item" href="view_comment.php?internship_id=<?php echo urlencode($row['internship_id']); ?>&role=Supervisor">Supervisor Comment</a></li>
+                    <?php endif; ?>
+                    <?php if (!$lecturer_graded && !$supervisor_graded): ?>
+                        <li><span class="dropdown-item text-muted">No comments available</span></li>
+                    <?php endif; ?>
+                </ul>
+            </div>
+        <?php else: ?>
+            -
+        <?php endif; ?>
+    <?php else: ?>
+        <?php if ($isGraded && !empty($row['comments'])): ?>
+            <a href="view_comment.php?internship_id=<?php echo urlencode($row['internship_id']); ?>">View</a>
+        <?php else: ?>
+            -
+        <?php endif; ?>
+    <?php endif; ?>
+</td>
                     </tr>
                     <?php $row_no++; ?>
                 <?php endwhile; ?>
@@ -822,7 +867,7 @@ if (isset($_POST['export_selected_results'])) {
     </div>
     </form>
 
-    <script>
+        <script>
     document.addEventListener('DOMContentLoaded', function () {
         var resultsTable = document.getElementById('results-table-main');
         if (!resultsTable) {
@@ -984,6 +1029,19 @@ if (isset($_POST['export_selected_results'])) {
             renumberVisibleRows();
             refreshSelectAllState();
         }
+        
+        // ===== ENTER KEY SUPPORT =====
+        var textInputs = [filterStudentId, filterStudentName, filterCompany];
+        textInputs.forEach(function(input) {
+            if (input) {
+                input.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        applyFilters();
+                    }
+                });
+            }
+        });
         
         function resetFilters() {
             if (filterStudentId) filterStudentId.value = '';

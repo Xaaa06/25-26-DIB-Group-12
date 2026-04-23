@@ -249,7 +249,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $valid_roles = ['Lecturer', 'Supervisor'];
             if (!in_array($assessor_role, $valid_roles)) {
                 $assessor_role = 'Lecturer';
-                }
+            }
 
             $insert_sql = "INSERT INTO assessments (internship_id, assessor_role, assessor_id, " . implode(', ', $keys) . ", final_score, comments) 
                            VALUES (?, ?, ?, $placeholders, ?, ?)";
@@ -336,7 +336,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <title>Enter Assessment Marks - <?php echo htmlspecialchars($assessor_role); ?></title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
-    <script src="style.js"></script>
     <style>
         .assessor-role-badge {
             background-color: #004285;
@@ -346,6 +345,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             font-size: 14px;
             margin-left: 15px;
             display: inline-block;
+        }
+        .is-invalid {
+            border-color: #dc3545;
+        }
+        .is-valid {
+            border-color: #28a745;
+        }
+        .invalid-feedback {
+            display: block;
+            color: #dc3545;
+            font-size: 12px;
+            margin-top: 5px;
         }
     </style>
 </head>
@@ -365,19 +376,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </nav>
 
 <div class="marks-page-wrapper">
-        <div class="results-header-row marks-header-row">
-            <a href="assessor_dashboard.php" class="header-action-btn back-link-btn">Back</a>
-            <h2 class="page-title">
-                Enter Assessment Marks 
-                <span class="assessor-role-badge"><?php echo htmlspecialchars($assessor_role); ?></span>
-            </h2>
-            <button type="button" id="marks-filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false" aria-controls="marks-filter-panel" onclick="toggleMarksFilterPanel()">
-                Filter
-            </button>
-        </div>
+    <div class="results-header-row marks-header-row">
+        <a href="assessor_dashboard.php" class="header-action-btn back-link-btn">Back</a>
+        <h2 class="page-title">
+            Enter Assessment Marks 
+            <span class="assessor-role-badge"><?php echo htmlspecialchars($assessor_role); ?></span>
+        </h2>
+        <button type="button" id="marks-filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false" aria-controls="marks-filter-panel" onclick="toggleMarksFilterPanel()">
+            Filter
+        </button>
+    </div>
 
-        <!-- Filter Panel with Ungraded Students -->
-        <div id="marks-filter-panel" class="filter-panel" hidden>
+    <!-- Filter Panel with Ungraded Students -->
+    <div id="marks-filter-panel" class="filter-panel" hidden>
         <div class="filter-panel-inner">
             <div class="filter-panel-header">
                 <h3 class="filter-title">Filter Options</h3>
@@ -476,7 +487,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </table>
         </div>
 
-        <form method="POST" id="assessmentForm" novalidate>
+        <form method="POST" id="assessmentForm" novalidate onsubmit="return validateForm()">
             <input type="hidden" name="internship_id" value="<?php echo htmlspecialchars((string) $selected_internship_id); ?>">
 
             <!-- Assessment Components -->
@@ -493,19 +504,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </label>
                     <input
                         type="number"
+                        step="any"
                         name="<?php echo $key; ?>"
                         id="<?php echo $key; ?>"
                         min="0"
                         max="<?php echo $max; ?>"
-                        step="0.01"
                         class="form-control"
                         value="<?php echo $prev; ?>"
                         required
-                        oninput="validateField(this, <?php echo $max; ?>)"
                     >
-                    <div class="invalid-feedback">
-                        Please enter a value between 0 and <?php echo $max; ?>.
-                    </div>
                 </div>
             <?php endforeach; ?>
 
@@ -514,7 +521,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <textarea name="comments" class="form-control" rows="4" placeholder="Optional comments"><?php echo isset($_POST['comments']) ? htmlspecialchars($_POST['comments']) : ''; ?></textarea>
             </div>
 
-            <button type="submit" class="btn btn-primary save-btn" onclick="return validateForm()">Save Marks</button>
+            <button type="submit" class="btn btn-primary save-btn">Save Marks</button>
         </form>
 
     <?php else: ?>
@@ -523,45 +530,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </div>
 
 <script>
-function validateField(input, max) {
-    if (input.value === '') {
-        input.setCustomValidity('This field is required');
-    } else {
-        let val = parseFloat(input.value);
-        if (isNaN(val) || val < 0 || val > max) {
-            input.setCustomValidity('Value must be between 0 and ' + max);
-        } else {
-            input.setCustomValidity('');
-        }
-    }
-}
-
-function validateForm() {
-    let isValid = true;
-    const fields = <?php echo json_encode(array_keys($components)); ?>;
-    const maxMarks = <?php echo json_encode($max_marks); ?>;
-    
-    for (let i = 0; i < fields.length; i++) {
-        let input = document.getElementById(fields[i]);
-        if (!input) continue;
-        
-        if (input.value === '') {
-            input.setCustomValidity('This field is required');
-            isValid = false;
-        } else {
-            let val = parseFloat(input.value);
-            if (isNaN(val) || val < 0 || val > maxMarks[fields[i]]) {
-                input.setCustomValidity('Value must be between 0 and ' + maxMarks[fields[i]]);
-                isValid = false;
-            } else {
-                input.setCustomValidity('');
-            }
-        }
-    }
-    
-    return isValid;
-}
-
 function toggleMarksFilterPanel() {
     const filterToggleBtn = document.querySelector('#marks-filter-toggle-btn');
     const filterPanel = document.querySelector('#marks-filter-panel');
@@ -577,7 +545,84 @@ function toggleMarksFilterPanel() {
     }
 }
 
-function initMarksPageInteractions() {
+function validateForm() {
+    let isValid = true;
+    const maxMarks = <?php echo json_encode($max_marks); ?>;
+    const fields = <?php echo json_encode(array_keys($components)); ?>;
+    
+    for (let i = 0; i < fields.length; i++) {
+        const fieldName = fields[i];
+        const input = document.getElementById(fieldName);
+        const feedbackDiv = document.getElementById(fieldName + '-feedback');
+        
+        if (!input) continue;
+        
+        const value = input.value.trim();
+        const max = maxMarks[fieldName];
+        
+        if (value === '') {
+            input.classList.add('is-invalid');
+            input.classList.remove('is-valid');
+            if (feedbackDiv) feedbackDiv.style.display = 'block';
+            isValid = false;
+        } else {
+            const numValue = parseFloat(value);
+            if (isNaN(numValue) || numValue < 0 || numValue > max) {
+                input.classList.add('is-invalid');
+                input.classList.remove('is-valid');
+                if (feedbackDiv) feedbackDiv.style.display = 'block';
+                isValid = false;
+            } else {
+                input.classList.remove('is-invalid');
+                input.classList.add('is-valid');
+                if (feedbackDiv) feedbackDiv.style.display = 'none';
+            }
+        }
+    }
+    
+    if (!isValid) {
+        alert('Please fill in all required fields with valid values (0 to max marks).');
+        return false;
+    }
+    
+    return true;
+}
+
+// Real-time validation on input change
+document.addEventListener('DOMContentLoaded', function() {
+    const maxMarks = <?php echo json_encode($max_marks); ?>;
+    const fields = <?php echo json_encode(array_keys($components)); ?>;
+    
+    fields.forEach(function(fieldName) {
+        const input = document.getElementById(fieldName);
+        const feedbackDiv = document.getElementById(fieldName + '-feedback');
+        
+        if (input) {
+            input.addEventListener('input', function() {
+                const value = this.value.trim();
+                const max = maxMarks[fieldName];
+                
+                if (value === '') {
+                    this.classList.add('is-invalid');
+                    this.classList.remove('is-valid');
+                    if (feedbackDiv) feedbackDiv.style.display = 'block';
+                } else {
+                    const numValue = parseFloat(value);
+                    if (isNaN(numValue) || numValue < 0 || numValue > max) {
+                        this.classList.add('is-invalid');
+                        this.classList.remove('is-valid');
+                        if (feedbackDiv) feedbackDiv.style.display = 'block';
+                    } else {
+                        this.classList.remove('is-invalid');
+                        this.classList.add('is-valid');
+                        if (feedbackDiv) feedbackDiv.style.display = 'none';
+                    }
+                }
+            });
+        }
+    });
+    
+    // Initialize filter panel functionality
     const studentRows = document.querySelectorAll('.student-row');
     const marksFilterStudentIdInput = document.querySelector('#marks-filter-student-id');
     const marksFilterStudentNameInput = document.querySelector('#marks-filter-student-name');
@@ -649,49 +694,7 @@ function initMarksPageInteractions() {
             }
         });
     });
-
-    const components = ['undertaking_tasks', 'health_safety', 'theory_use', 'report_presentation', 'language_clarity', 'lifelong_learning', 'project_management', 'time_management'];
-    const fields = components.map(id => document.getElementById(id)).filter(el => el !== null);
-    const commentsField = document.querySelector('textarea[name="comments"]');
-    const assessmentForm = document.getElementById('assessmentForm');
-
-    fields.forEach((field, index) => {
-        field.addEventListener('keydown', function(e) {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                if (index < fields.length - 1) {
-                    fields[index + 1].focus();
-                } else if (commentsField) {
-                    commentsField.focus();
-                }
-            }
-        });
-    });
-
-    if (commentsField && assessmentForm) {
-        commentsField.addEventListener('keydown', function(e) {
-            if (e.key === 'Enter' && e.ctrlKey) {
-                assessmentForm.submit();
-            }
-        });
-    }
-
-    const filterToggleBtn = document.querySelector('#marks-filter-toggle-btn');
-    if (filterToggleBtn) {
-        filterToggleBtn.addEventListener('keydown', function(e) {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                toggleMarksFilterPanel();
-            }
-        });
-    }
-}
-
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initMarksPageInteractions);
-} else {
-    initMarksPageInteractions();
-}
+});
 </script>
 
 </body>

@@ -86,7 +86,6 @@ sort($csv_source_list, SORT_NATURAL | SORT_FLAG_CASE);
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="style.js"></script>
     <style>
         .assigned-students-table th,
         .assigned-students-table td {
@@ -280,7 +279,7 @@ sort($csv_source_list, SORT_NATURAL | SORT_FLAG_CASE);
         </button>
     </div>
     <div class="table-responsive">
-        <table class="table table-bordered assigned-table assigned-students-table">
+        <table class="table table-bordered assigned-table assigned-students-table" id="assigned-table">
             <thead class="table-dark">
                 <tr>
                     <th>Student ID</th>
@@ -291,9 +290,9 @@ sort($csv_source_list, SORT_NATURAL | SORT_FLAG_CASE);
                     <th>Duration</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody id="assigned-table-body">
                 <?php if (empty($assigned_rows)): ?>
-                    <tr>
+                    <tr id="no-data-row">
                         <td colspan="6" class="text-center text-muted">
                             No students assigned to you as <?php echo htmlspecialchars($assessor_role); ?>.
                         </td>
@@ -325,72 +324,101 @@ sort($csv_source_list, SORT_NATURAL | SORT_FLAG_CASE);
 </div>
 
 <script>
+// Self-contained filter functionality for assigned.php
 document.addEventListener('DOMContentLoaded', function() {
-    var filterToggleBtn = document.getElementById('filter-toggle-btn');
-    var filterPanel = document.getElementById('filter-panel');
-    var filterStudentId = document.getElementById('filter-student-id');
-    var filterStudentName = document.getElementById('filter-student-name');
-    var filterCompany = document.getElementById('filter-company');
-    var filterImportFrom = document.getElementById('filter-import-from');
-    var filterCsvFile = document.getElementById('filter-csv-file');
-    var filterApplyBtn = document.getElementById('filter-apply-btn');
-    var filterResetBtn = document.getElementById('filter-reset-btn');
-    var csvFileSelectField = document.getElementById('csv-file-select-field');
-    var tableBody = document.querySelector('.assigned-students-table tbody');
+    console.log('DOM loaded - initializing filters');
     
+    // Get all filter elements
+    const filterToggleBtn = document.getElementById('filter-toggle-btn');
+    const filterPanel = document.getElementById('filter-panel');
+    const filterStudentId = document.getElementById('filter-student-id');
+    const filterStudentName = document.getElementById('filter-student-name');
+    const filterCompany = document.getElementById('filter-company');
+    const filterImportFrom = document.getElementById('filter-import-from');
+    const filterCsvFile = document.getElementById('filter-csv-file');
+    const filterApplyBtn = document.getElementById('filter-apply-btn');
+    const filterResetBtn = document.getElementById('filter-reset-btn');
+    const csvFileSelectField = document.getElementById('csv-file-select-field');
+    const tableBody = document.getElementById('assigned-table-body');
+    
+    if (!filterToggleBtn || !filterPanel) {
+        console.log('Filter elements not found');
+        return;
+    }
+    
+    // Toggle filter panel visibility
+    filterToggleBtn.addEventListener('click', function(e) {
+        e.preventDefault();
+        const isHidden = filterPanel.hasAttribute('hidden');
+        if (isHidden) {
+            filterPanel.removeAttribute('hidden');
+            filterToggleBtn.setAttribute('aria-expanded', 'true');
+        } else {
+            filterPanel.setAttribute('hidden', 'hidden');
+            filterToggleBtn.setAttribute('aria-expanded', 'false');
+        }
+    });
+    
+    // Toggle CSV file field visibility
     function toggleCsvFileField() {
         if (filterImportFrom && csvFileSelectField) {
             csvFileSelectField.hidden = filterImportFrom.value !== 'csv';
         }
     }
     
+    // Get match mode (startsWith or includes)
     function getMatchMode() {
-        var checked = document.querySelector('input[name="filter-match-mode"]:checked');
+        const checked = document.querySelector('input[name="filter-match-mode"]:checked');
         return checked ? checked.value : 'startsWith';
     }
     
+    // Normalize text for comparison
     function normalizeText(value) {
         return (value || '').toString().trim().toLowerCase();
     }
     
+    // Check if text matches filter
     function textMatches(cellValue, filterValue, matchMode) {
         if (!filterValue) return true;
-        var source = normalizeText(cellValue);
-        var filter = normalizeText(filterValue);
+        const source = normalizeText(cellValue);
+        const filter = normalizeText(filterValue);
         if (matchMode === 'includes') {
             return source.indexOf(filter) !== -1;
         }
         return source.indexOf(filter) === 0;
     }
     
+    // Apply all filters
     function applyFilters() {
         if (!tableBody) return;
         
-        var matchMode = getMatchMode();
-        var idQuery = filterStudentId ? filterStudentId.value.trim() : '';
-        var nameQuery = filterStudentName ? filterStudentName.value.trim() : '';
-        var companyQuery = filterCompany ? filterCompany.value.trim() : '';
-        var importFromValue = filterImportFrom ? filterImportFrom.value : 'all';
-        var csvFileValue = filterCsvFile ? filterCsvFile.value : 'all';
+        const matchMode = getMatchMode();
+        const idQuery = filterStudentId ? filterStudentId.value.trim() : '';
+        const nameQuery = filterStudentName ? filterStudentName.value.trim() : '';
+        const companyQuery = filterCompany ? filterCompany.value.trim() : '';
+        const importFromValue = filterImportFrom ? filterImportFrom.value : 'all';
+        const csvFileValue = filterCsvFile ? filterCsvFile.value : 'all';
         
-        var rows = tableBody.querySelectorAll('tr');
+        const rows = tableBody.querySelectorAll('tr');
+        let visibleCount = 0;
+        
         rows.forEach(function(row) {
-            // Skip the "no data" message row
-            if (row.querySelector('td[colspan]')) {
+
+            if (row.id === 'no-data-row') {
                 return;
             }
             
-            var idText = row.querySelector('.id-col')?.textContent || '';
-            var nameText = row.querySelector('.name-col')?.textContent || '';
-            var companyText = row.querySelector('.company-col')?.textContent || '';
-            var importType = row.getAttribute('data-import-type') || '';
-            var importSource = row.getAttribute('data-import-source') || '';
+            const idText = row.querySelector('.id-col')?.textContent || '';
+            const nameText = row.querySelector('.name-col')?.textContent || '';
+            const companyText = row.querySelector('.company-col')?.textContent || '';
+            const importType = row.getAttribute('data-import-type') || '';
+            const importSource = row.getAttribute('data-import-source') || '';
             
-            var idMatch = textMatches(idText, idQuery, matchMode);
-            var nameMatch = textMatches(nameText, nameQuery, matchMode);
-            var companyMatch = textMatches(companyText, companyQuery, matchMode);
+            const idMatch = textMatches(idText, idQuery, matchMode);
+            const nameMatch = textMatches(nameText, nameQuery, matchMode);
+            const companyMatch = textMatches(companyText, companyQuery, matchMode);
             
-            var importMatch = true;
+            let importMatch = true;
             if (importFromValue === 'manual') {
                 importMatch = importType === 'manual';
             } else if (importFromValue === 'csv') {
@@ -400,10 +428,18 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             }
             
-            row.style.display = (idMatch && nameMatch && companyMatch && importMatch) ? '' : 'none';
+            const shouldShow = (idMatch && nameMatch && companyMatch && importMatch);
+            row.style.display = shouldShow ? '' : 'none';
+            if (shouldShow) visibleCount++;
         });
+        
+        const noDataRow = document.getElementById('no-data-row');
+        if (noDataRow) {
+            noDataRow.style.display = visibleCount === 0 ? '' : 'none';
+        }
     }
     
+    // Reset all filters
     function resetFilters() {
         if (filterStudentId) filterStudentId.value = '';
         if (filterStudentName) filterStudentName.value = '';
@@ -411,34 +447,29 @@ document.addEventListener('DOMContentLoaded', function() {
         if (filterImportFrom) filterImportFrom.value = 'all';
         if (filterCsvFile) filterCsvFile.value = 'all';
         
-        var startsWithMode = document.querySelector('input[name="filter-match-mode"][value="startsWith"]');
+        const startsWithMode = document.querySelector('input[name="filter-match-mode"][value="startsWith"]');
         if (startsWithMode) startsWithMode.checked = true;
         
         toggleCsvFileField();
         applyFilters();
     }
     
-    if (filterToggleBtn && filterPanel) {
-        filterToggleBtn.addEventListener('click', function() {
-            var isHidden = filterPanel.hasAttribute('hidden');
-            if (isHidden) {
-                filterPanel.removeAttribute('hidden');
-                filterToggleBtn.setAttribute('aria-expanded', 'true');
-            } else {
-                filterPanel.setAttribute('hidden', 'hidden');
-                filterToggleBtn.setAttribute('aria-expanded', 'false');
-            }
+    // Event listeners for buttons
+    if (filterApplyBtn) {
+        filterApplyBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            applyFilters();
         });
     }
     
-    if (filterApplyBtn) {
-        filterApplyBtn.addEventListener('click', applyFilters);
-    }
-    
     if (filterResetBtn) {
-        filterResetBtn.addEventListener('click', resetFilters);
+        filterResetBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            resetFilters();
+        });
     }
     
+    // Event listeners for dropdown changes
     if (filterImportFrom) {
         filterImportFrom.addEventListener('change', function() {
             toggleCsvFileField();
@@ -450,14 +481,28 @@ document.addEventListener('DOMContentLoaded', function() {
         filterCsvFile.addEventListener('change', applyFilters);
     }
     
-    var matchModeRadios = document.querySelectorAll('input[name="filter-match-mode"]');
-    matchModeRadios.forEach(function(radio) {
+    // Event listeners for radio buttons
+    const matchModeRadios = document.querySelectorAll('input[name="filter-match-mode"]');
+    matchModeRadios.forEach(radio => {
         radio.addEventListener('change', applyFilters);
     });
     
-    // Initialize
+    const textInputs = [filterStudentId, filterStudentName, filterCompany];
+    textInputs.forEach(function(input) {
+        if (input) {
+            input.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    applyFilters();
+                }
+            });
+        }
+    });
+    
     toggleCsvFileField();
     applyFilters();
+    
+    console.log('Filter initialization complete');
 });
 </script>
 

@@ -1,6 +1,5 @@
-// CURRENTLY NOT IMPORTANT (JUNBIN)
+// ===== Flash Message Auto-hide =====
 document.addEventListener('DOMContentLoaded', function() {
-    // ===== Flash Message Auto-hide =====
     const flashContainer = document.querySelector('.flash-container');
     if (flashContainer) {
         setTimeout(() => {
@@ -20,32 +19,9 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         }
     }
+});
 
-    // ===== Assigned Students Filter & Sorting =====
-    const filterToggleBtn = document.querySelector('#filter-toggle-btn');
-    const filterPanel = document.querySelector('#filter-panel');
-    const table = document.querySelector('.assigned-table') || document.querySelector('.results-table');
-    const tbody = table ? table.querySelector('tbody') : null;
-    const sortableHeaders = table ? table.querySelectorAll('.sortable-mark-header') : [];
-    const companySequenceToggle = document.querySelector('#company-sequence-toggle');
-
-    if (!table || !tbody) return;
-
-    // Toggle filter panel
-    if (filterToggleBtn && filterPanel) {
-        filterToggleBtn.addEventListener('click', function() {
-            const isHidden = filterPanel.hasAttribute('hidden');
-            if (isHidden) {
-                filterPanel.removeAttribute('hidden');
-                filterToggleBtn.setAttribute('aria-expanded', 'true');
-            } else {
-                filterPanel.setAttribute('hidden', 'hidden');
-                filterToggleBtn.setAttribute('aria-expanded', 'false');
-            }
-        });
-    }
-
-    
+// ===== Results Page Filter (results.php) =====
 function initResultsPageFilter() {
     const filterToggleBtn = document.getElementById('filter-toggle-btn');
     const filterPanel = document.getElementById('filter-panel');
@@ -59,8 +35,8 @@ function initResultsPageFilter() {
     
     if (!filterToggleBtn || !filterPanel || !resultsTable) return;
     
-    // Toggle filter panel
-    filterToggleBtn.addEventListener('click', function() {
+    filterToggleBtn.addEventListener('click', function(e) {
+        e.preventDefault();
         const isHidden = filterPanel.hasAttribute('hidden');
         if (isHidden) {
             filterPanel.removeAttribute('hidden');
@@ -124,8 +100,23 @@ function initResultsPageFilter() {
         applyFilters();
     }
     
-    if (filterApplyBtn) filterApplyBtn.addEventListener('click', applyFilters);
-    if (filterResetBtn) filterResetBtn.addEventListener('click', resetFilters);
+        if (filterApplyBtn) filterApplyBtn.addEventListener('click', function(e) {
+        e.preventDefault();
+        applyFilters();
+    });
+    // Prevent the button from being triggered by Enter key
+    if (filterApplyBtn) {
+        filterApplyBtn.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        });
+    }
+    if (filterResetBtn) filterResetBtn.addEventListener('click', function(e) {
+        e.preventDefault();
+        resetFilters();
+    });
     
     const matchModeRadios = document.querySelectorAll('input[name="filter-match-mode"]');
     matchModeRadios.forEach(radio => {
@@ -133,241 +124,165 @@ function initResultsPageFilter() {
     });
 }
 
+// Initialize results page filter only if on results page
 if (document.getElementById('results-table-main')) {
     initResultsPageFilter();
 }
 
-    // Filter inputs
-    const filterStudentIdInput = document.querySelector('#filter-student-id');
-    const filterStudentNameInput = document.querySelector('#filter-student-name');
-    const filterImportFromSelect = document.querySelector('#filter-import-from');
-    const csvFileSelectField = document.querySelector('#csv-file-select-field');
-    const filterCsvFileSelect = document.querySelector('#filter-csv-file');
-    const filterStatusSelect = document.querySelector('#filter-status');
-    const filterApplyBtn = document.querySelector('#filter-apply-btn');
-    const filterResetBtn = document.querySelector('#filter-reset-btn');
-
-    // ===== Functions =====
-    const restripe = function() {
-        let visibleIndex = 0;
-        tbody.querySelectorAll('tr').forEach(row => {
-            if (row.style.display === 'none') return;
-            row.classList.remove('row-odd', 'row-even');
-            row.classList.add(visibleIndex % 2 === 0 ? 'row-odd' : 'row-even');
-            visibleIndex++;
-        });
-    };
-
-    const applyFilters = function() {
-        const studentIdQuery = filterStudentIdInput ? filterStudentIdInput.value.trim().toLowerCase() : '';
-        const studentNameQuery = filterStudentNameInput ? filterStudentNameInput.value.trim().toLowerCase() : '';
-        const importFromValue = filterImportFromSelect ? filterImportFromSelect.value : 'all';
-        const csvFileValue = filterCsvFileSelect ? filterCsvFileSelect.value : 'all';
-        const statusValue = filterStatusSelect ? filterStatusSelect.value : 'all';
+// ===== Assigned Students Page Filter (assigned.php) =====
+function initAssignedPageFilter() {
+    const filterToggleBtn = document.getElementById('filter-toggle-btn');
+    const filterPanel = document.getElementById('filter-panel');
+    const filterStudentId = document.getElementById('filter-student-id');
+    const filterStudentName = document.getElementById('filter-student-name');
+    const filterCompany = document.getElementById('filter-company');
+    const filterImportFrom = document.getElementById('filter-import-from');
+    const filterCsvFile = document.getElementById('filter-csv-file');
+    const filterApplyBtn = document.getElementById('filter-apply-btn');
+    const filterResetBtn = document.getElementById('filter-reset-btn');
+    const csvFileSelectField = document.getElementById('csv-file-select-field');
+    const tableBody = document.querySelector('.assigned-students-table tbody');
+    
+    if (!filterToggleBtn || !filterPanel) return;
+    
+    filterToggleBtn.addEventListener('click', function(e) {
+        e.preventDefault();
+        const isHidden = filterPanel.hasAttribute('hidden');
+        if (isHidden) {
+            filterPanel.removeAttribute('hidden');
+            filterToggleBtn.setAttribute('aria-expanded', 'true');
+        } else {
+            filterPanel.setAttribute('hidden', 'hidden');
+            filterToggleBtn.setAttribute('aria-expanded', 'false');
+        }
+    });
+    
+    function toggleCsvFileField() {
+        if (filterImportFrom && csvFileSelectField) {
+            csvFileSelectField.hidden = filterImportFrom.value !== 'csv';
+        }
+    }
+    
+    function getMatchMode() {
+        const checked = document.querySelector('input[name="filter-match-mode"]:checked');
+        return checked ? checked.value : 'startsWith';
+    }
+    
+    function normalizeText(value) {
+        return (value || '').toString().trim().toLowerCase();
+    }
+    
+    function textMatches(cellValue, filterValue, matchMode) {
+        if (!filterValue) return true;
+        const source = normalizeText(cellValue);
+        const filter = normalizeText(filterValue);
+        if (matchMode === 'includes') {
+            return source.indexOf(filter) !== -1;
+        }
+        return source.indexOf(filter) === 0;
+    }
+    
+    function applyFilters() {
+        if (!tableBody) return;
         
-        // Get selected matching mode (default: startsWith)
-        const matchModeRadio = document.querySelector('input[name="filter-match-mode"]:checked');
-        const matchMode = matchModeRadio ? matchModeRadio.value : 'startsWith';
+        const matchMode = getMatchMode();
+        const idQuery = filterStudentId ? filterStudentId.value.trim() : '';
+        const nameQuery = filterStudentName ? filterStudentName.value.trim() : '';
+        const companyQuery = filterCompany ? filterCompany.value.trim() : '';
+        const importFromValue = filterImportFrom ? filterImportFrom.value : 'all';
+        const csvFileValue = filterCsvFile ? filterCsvFile.value : 'all';
         
-        // Define matching function based on mode
-        const matches = (text, query) => {
-            if (query === '') return true;
-            if (matchMode === 'includes') {
-                return text.includes(query);
-            } else {
-                return text.startsWith(query);
-            }
-        };
-
-        tbody.querySelectorAll('tr').forEach(row => {
-            const idText = row.querySelector('.id-col')?.textContent.trim().toLowerCase() || '';
-            const nameText = row.querySelector('.name-col')?.textContent.trim().toLowerCase() || '';
-            const importType = (row.dataset.importType || '').toLowerCase();
-            const importSource = (row.dataset.importSource || '').toLowerCase();
-            const statusFromRow = (row.dataset.status || '').toLowerCase();
-            const statusCell = row.querySelector('.status-col');
-            const statusFromCell = statusCell
-                ? (statusCell.classList.contains('graded') ? 'graded' : 'ungraded')
-                : '';
-            const rowStatus = statusFromRow || statusFromCell || 'graded';
-            const isGraded = rowStatus === 'graded';
-
-            const idMatch = matches(idText, studentIdQuery);
-            const nameMatch = matches(nameText, studentNameQuery);
-
+        const rows = tableBody.querySelectorAll('tr');
+        rows.forEach(function(row) {
+            if (row.querySelector('td[colspan]')) return;
+            
+            const idText = row.querySelector('.id-col')?.textContent || '';
+            const nameText = row.querySelector('.name-col')?.textContent || '';
+            const companyText = row.querySelector('.company-col')?.textContent || '';
+            const importType = row.getAttribute('data-import-type') || '';
+            const importSource = row.getAttribute('data-import-source') || '';
+            
+            const idMatch = textMatches(idText, idQuery, matchMode);
+            const nameMatch = textMatches(nameText, nameQuery, matchMode);
+            const companyMatch = textMatches(companyText, companyQuery, matchMode);
+            
             let importMatch = true;
             if (importFromValue === 'manual') {
                 importMatch = importType === 'manual';
             } else if (importFromValue === 'csv') {
                 importMatch = importType === 'csv';
                 if (importMatch && csvFileValue !== 'all') {
-                    importMatch = importSource === csvFileValue.toLowerCase();
+                    importMatch = importSource === csvFileValue;
                 }
             }
-
-            let statusMatch = true;
-            if (statusValue === 'graded') statusMatch = isGraded;
-            else if (statusValue === 'ungraded') statusMatch = !isGraded;
-
-            row.style.display = idMatch && nameMatch && importMatch && statusMatch ? '' : 'none';
+            
+            row.style.display = (idMatch && nameMatch && companyMatch && importMatch) ? '' : 'none';
         });
-
-        restripe();
-    };
-
-    const toggleCsvFileSelectField = function() {
-        if (!filterImportFromSelect || !csvFileSelectField) {
-            return;
-        }
-
-        const showCsvField = filterImportFromSelect.value === 'csv';
-        csvFileSelectField.hidden = !showCsvField;
-    };
-
-    const resetFilters = function() {
-        if (filterStudentIdInput) filterStudentIdInput.value = '';
-        if (filterStudentNameInput) filterStudentNameInput.value = '';
-        if (filterImportFromSelect) filterImportFromSelect.value = 'all';
-        if (filterCsvFileSelect) filterCsvFileSelect.value = 'all';
-        if (filterStatusSelect) filterStatusSelect.value = 'all';
-        toggleCsvFileSelectField();
-        applyFilters();
-    };
-
-    if (filterApplyBtn) filterApplyBtn.addEventListener('click', applyFilters);
-    if (filterResetBtn) filterResetBtn.addEventListener('click', resetFilters);
+    }
     
-    // Listen for matching mode changes
+    function resetFilters() {
+        if (filterStudentId) filterStudentId.value = '';
+        if (filterStudentName) filterStudentName.value = '';
+        if (filterCompany) filterCompany.value = '';
+        if (filterImportFrom) filterImportFrom.value = 'all';
+        if (filterCsvFile) filterCsvFile.value = 'all';
+        
+        const startsWithMode = document.querySelector('input[name="filter-match-mode"][value="startsWith"]');
+        if (startsWithMode) startsWithMode.checked = true;
+        
+        toggleCsvFileField();
+        applyFilters();
+    }
+    
+    if (filterApplyBtn) filterApplyBtn.addEventListener('click', function(e) {
+        e.preventDefault();
+        applyFilters();
+    });
+    if (filterResetBtn) filterResetBtn.addEventListener('click', function(e) {
+        e.preventDefault();
+        resetFilters();
+    });
+    
+    if (filterImportFrom) {
+        filterImportFrom.addEventListener('change', function() {
+            toggleCsvFileField();
+            applyFilters();
+        });
+    }
+    if (filterCsvFile) {
+        filterCsvFile.addEventListener('change', applyFilters);
+    }
+    
     const matchModeRadios = document.querySelectorAll('input[name="filter-match-mode"]');
     matchModeRadios.forEach(radio => {
         radio.addEventListener('change', applyFilters);
     });
-
-    [filterStudentIdInput, filterStudentNameInput].forEach(input => {
-        if (input) input.addEventListener('keydown', e => {
-            if (e.key === 'Enter') applyFilters();
-        });
-    });
-
-    if (filterImportFromSelect) {
-        filterImportFromSelect.addEventListener('change', function() {
-            toggleCsvFileSelectField();
-            applyFilters();
-        });
-    }
-
-    if (filterCsvFileSelect) {
-        filterCsvFileSelect.addEventListener('change', applyFilters);
-    }
-
-    if (filterStatusSelect) filterStatusSelect.addEventListener('change', applyFilters);
-
-    const getCellScore = function(row, columnIndex) {
-        const cell = row.cells[columnIndex];
-        if (!cell) return null;
-        const text = cell.textContent.trim();
-        if (text === '-' || text === '') return null;
-        const score = parseFloat(text);
-        return isNaN(score) ? null : score;
-    };
-
-    const clearActiveSort = function() {
-        table.querySelectorAll('.sort-btn.active').forEach(button => button.classList.remove('active'));
-    };
-
-    const sortRows = function(columnIndex, direction, triggerButton) {
-        const rows = Array.from(tbody.querySelectorAll('tr'));
-        const indexedRows = rows.map((row, index) => ({
-            row,
-            score: getCellScore(row, columnIndex),
-            originalIndex: index
-        }));
-
-        indexedRows.sort((a, b) => {
-            if (a.score === null && b.score === null) return a.originalIndex - b.originalIndex;
-            if (a.score === null) return 1;
-            if (b.score === null) return -1;
-            if (a.score === b.score) return a.originalIndex - b.originalIndex;
-            return direction === 'desc' ? b.score - a.score : a.score - b.score;
-        });
-
-        indexedRows.forEach(item => tbody.appendChild(item.row));
-        clearActiveSort();
-        triggerButton.classList.add('active');
-        restripe();
-    };
-
-    const sortCompanySequence = function(unassignedFirst) {
-        const rows = Array.from(tbody.querySelectorAll('tr'));
-        const indexedRows = rows.map((row, index) => {
-            const companyText = row.querySelector('.company-col')?.textContent.trim().toLowerCase() || '';
-            const studentName = row.querySelector('.name-col')?.textContent.trim().toLowerCase() || '';
-            const isUnassigned = companyText === '' || companyText === 'not assigned';
-
-            return {
-                row,
-                isUnassigned,
-                studentName,
-                originalIndex: index
-            };
-        });
-
-        indexedRows.sort((a, b) => {
-            if (a.isUnassigned !== b.isUnassigned) {
-                if (unassignedFirst) {
-                    return a.isUnassigned ? -1 : 1;
+    
+    // ===== ENTER KEY SUPPORT =====
+    const textInputs = [filterStudentId, filterStudentName, filterCompany];
+    textInputs.forEach(function(input) {
+        if (input) {
+            input.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    console.log('Enter pressed, applying filters...');
+                    applyFilters();
+                    return false;
                 }
-                return a.isUnassigned ? 1 : -1;
-            }
-
-            if (a.studentName !== b.studentName) {
-                return a.studentName.localeCompare(b.studentName);
-            }
-
-            return a.originalIndex - b.originalIndex;
-        });
-
-        indexedRows.forEach(item => tbody.appendChild(item.row));
-        clearActiveSort();
-        if (companySequenceToggle) {
-            companySequenceToggle.classList.add('active');
-        }
-        restripe();
-    };
-
-    sortableHeaders.forEach(header => {
-        const columnIndex = parseInt(header.dataset.sortCol, 10);
-        const sortButtons = header.querySelectorAll('.sort-btn');
-        sortButtons.forEach(button => {
-            button.addEventListener('click', function() {
-                const direction = button.dataset.sortDirection;
-                sortRows(columnIndex, direction, button);
             });
-        });
+        }
     });
+    
+    toggleCsvFileField();
+    applyFilters();
+} 
 
-    if (companySequenceToggle) {
-        companySequenceToggle.addEventListener('click', function() {
-            const currentlyUnassignedFirst = companySequenceToggle.dataset.unassignedFirst === 'true';
-            const nextUnassignedFirst = !currentlyUnassignedFirst;
+// Initialize assigned page filter only if on assigned page
+if (document.querySelector('.assigned-students-table')) {
+    initAssignedPageFilter();
+}
 
-            companySequenceToggle.dataset.unassignedFirst = nextUnassignedFirst ? 'true' : 'false';
-            companySequenceToggle.setAttribute(
-                'aria-label',
-                nextUnassignedFirst
-                    ? 'Show assigned companies first'
-                    : 'Show unassigned companies first'
-            );
-
-            sortCompanySequence(nextUnassignedFirst);
-        });
-    }
-
-    toggleCsvFileSelectField();
-
-    // Initial restripe
-    restripe();
-});
 
 // ===== Assessment Form Validation (marks.php) =====
 function validateField(input, max) {
@@ -397,7 +312,6 @@ function validateForm() {
         }
     }
     
-    // Get all input fields with max attribute (assessment components)
     const assessmentInputs = document.querySelectorAll('input[type="number"][max]');
     assessmentInputs.forEach(input => {
         const val = parseFloat(input.value);
@@ -436,7 +350,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 
-//Analytics Dashboard Chart
+// ===== Analytics Dashboard Chart (admin_dashboard.php) =====
 function initDashboardChart(labels, data) {
     const chartCanvas = document.getElementById('scoreDistributionChart');
     if (!chartCanvas) return;

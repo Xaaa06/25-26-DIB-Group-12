@@ -419,7 +419,7 @@ $conn->close();
             <div class="col-12">
                 <div class="info-card p-3">
                     <small class="text-muted">
-                        ℹ️ Scores shown are the <strong>average of Lecturer and Supervisor assessments</strong> when both are available.
+                        ! Scores shown are the <strong>average of Lecturer and Supervisor assessments</strong> when both are available.
                         If only one assessor has submitted, that score is used.
                     </small>
                 </div>
@@ -437,7 +437,7 @@ $conn->close();
             <div class="col-md-6">
                 <div class="top-student-table">
                     <div class="p-3 top-student-header">
-                        <h4 class="mb-0">🏆 Top 5 Students</h4>
+                        <h4 class="mb-0">Top 5 Students</h4>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-hover mb-0">
