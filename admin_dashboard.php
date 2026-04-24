@@ -229,8 +229,8 @@ $conn->close();
         <!-- Statistics Cards Row -->
         <div class="row g-4">
             <div class="col-md-3 col-sm-6">
-                <div class="stat-card">
-                    <div class="stat-label">Total Internships</div>
+                <div class="stat-card1">
+                    <div class="stat-label1">Total Internships</div>
                     <div class="stat-number"><?php echo $total_internships; ?></div>
                 </div>
             </div>

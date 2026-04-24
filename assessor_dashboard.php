@@ -220,13 +220,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
                     </div>
                 </div>
                 <div class="col-md-3 col-sm-6">
-                    <div class="stat-card">
+                    <div class="stat-card2">
                         <div class="stat-label">Graded Students</div>
                         <div class="stat-number stat-number-success"><?php echo $graded_count; ?></div>
                     </div>
                 </div>
                 <div class="col-md-3 col-sm-6">
-                    <div class="stat-card">
+                    <div class="stat-card2">
                         <div class="stat-label">Remaining to Grade</div>
                         <div
                             class="stat-number <?php echo $remaining_count > 0 ? 'stat-number-warning' : 'stat-number-success'; ?>">
@@ -235,7 +235,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
                     </div>
                 </div>
                 <div class="col-md-3 col-sm-6">
-                    <div class="stat-card">
+                    <div class="stat-card2">
                         <div class="stat-label">Average Score Given</div>
                         <div class="stat-number"><?php echo $avg_score; ?>%</div>
                     </div>

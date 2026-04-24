@@ -385,10 +385,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 Enter Assessment Marks
                 <span class="assessor-role-badge"><?php echo htmlspecialchars($assessor_role); ?></span>
             </h2>
-            <button type="button" id="marks-filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false"
-                aria-controls="marks-filter-panel" onclick="toggleMarksFilterPanel()">
-                Filter
-            </button>
+        <button type="button" id="marks-filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false" aria-controls="marks-filter-panel" onclick="toggleMarksFilterPanel()">
+            Filter
+        </button>
         </div>
 
         <!-- Filter Panel with Ungraded Students -->
