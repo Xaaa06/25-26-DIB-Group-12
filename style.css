@@ -221,7 +221,7 @@
 
 .filter-title {
     margin: 0 0 6px;
-    font-size: 18px;
+    font-size: 30px;
     color: #004285;
     font-family: 'Times New Roman', serif;
 }
@@ -281,6 +281,8 @@
     font-weight: 600;
     cursor: pointer;
     line-height: 1;
+    margin: auto;
+    width: 100%;
 }
 
 .reset-btn {
@@ -1131,11 +1133,12 @@ html[data-theme="light"] body .comment-col a:hover {
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 14px;
+    font-size: 16px;
     font-weight: 500;
     cursor: pointer;
     user-select: none;
     white-space: nowrap;
+    font-weight: 800;
 }
 
 .filter-mode-label input[type="radio"] {
@@ -2110,6 +2113,7 @@ html[data-theme="light"] body .comment-col a:hover {
             font-size: 14px;
             font-weight: 600;
             cursor: pointer;
+            white-space: nowrap;
         }
 
         .manage-bulk-delete-btn:hover {
@@ -2541,6 +2545,8 @@ html[data-theme="light"] body .comment-col a:hover {
             display: flex;
             flex-direction: column;
             gap: 4px;
+            margin:auto;
+            width: 100%;
         }
 
         .manage-filter-field label {
