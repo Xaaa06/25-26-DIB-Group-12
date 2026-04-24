@@ -336,29 +336,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <title>Enter Assessment Marks - <?php echo htmlspecialchars($assessor_role); ?></title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
-    <style>
-        .assessor-role-badge {
-            background-color: #004285;
-            color: white;
-            padding: 5px 12px;
-            border-radius: 20px;
-            font-size: 14px;
-            margin-left: 15px;
-            display: inline-block;
-        }
-        .is-invalid {
-            border-color: #dc3545;
-        }
-        .is-valid {
-            border-color: #28a745;
-        }
-        .invalid-feedback {
-            display: block;
-            color: #dc3545;
-            font-size: 12px;
-            margin-top: 5px;
-        }
-    </style>
 </head>
 <body class="background">
 

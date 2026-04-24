@@ -21,69 +21,6 @@ $role = strtolower($_SESSION['role'] ?? '');
     <link rel="stylesheet" href="style.css">
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="style.js"></script>
-    <style>
-        .main-title {
-            text-align: center;
-            font-size: 2.5rem;
-            font-weight: bold;
-            color: #004285;
-            margin-top: 50px;
-            margin-bottom: 30px;
-            font-family: 'Times New Roman', serif;
-        }
-        
-        .button-wrap {
-            text-align: center;
-            margin: 40px 0;
-        }
-        
-        .main-redirect {
-            background-color: #004285;
-            color: white;
-            border: none;
-            padding: 15px 40px;
-            font-size: 1.2rem;
-            border-radius: 30px;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            font-weight: 600;
-        }
-        
-        .main-redirect:hover {
-            background-color: #0c5bad;
-            transform: scale(1.05);
-            box-shadow: 0 4px 15px rgba(0, 66, 133, 0.3);
-        }
-        
-        .main-bridge {
-            text-align: center;
-            margin-top: 30px;
-        }
-        
-        .role-badge {
-            display: inline-block;
-            background-color: #17a2b8;
-            color: white;
-            padding: 5px 12px;
-            border-radius: 20px;
-            font-size: 0.9rem;
-            margin-left: 10px;
-            vertical-align: middle;
-        }
-        
-        @media (max-width: 768px) {
-            .main-title {
-                font-size: 1.8rem;
-                margin-top: 30px;
-            }
-            
-            .main-redirect {
-                padding: 12px 30px;
-                font-size: 1rem;
-            }
-            
-        }
-    </style>
 </head>
 
 <body class="background">
