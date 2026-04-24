@@ -1,6 +1,7 @@
 <?php
 session_start();
 include 'config.php';
+include_once 'includes/activity_log.php';
 
 $message = "";
 
@@ -115,6 +116,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
                 $update = $conn->prepare("UPDATE users SET password = ? WHERE id = ?");
                 $update->bind_param("si", $newHash, $_SESSION['user_id']);
                 if ($update->execute()) {
+                    logActivity($conn, $_SESSION['user_id'] ?? null, 'Changed own password', 'user', (string) ($_SESSION['user_id'] ?? ''), 'Changed own password');
                     $message = '<div class="alert alert-success">Your password has been updated successfully.</div>';
                 } else {
                     $message = '<div class="alert alert-danger">Unable to update password. Please try again later.</div>';
@@ -133,6 +135,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
 ?>
 <!DOCTYPE html>
 <html>
+
 <head>
     <title>Assessor Dashboard - DIB Group 11</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -151,6 +154,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
             <div class="collapse navbar-collapse" id="navbar">
                 <ul class="navbar-nav ms-auto mt-2">
                     <li class="nav-item">
+                        <a class="nav-link navbar-history" href="history_log.php">
+                            History Log
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link navbar-logout" href="logout.php">
                             Log Out
                         </a>
@@ -159,26 +167,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
             </div>
         </div>
     </nav>
-    
+
     <div class="page-container">
         <?php echo $message; ?>
-        
+
         <h1 class="admin-role">
             Role: <?php echo htmlspecialchars(ucfirst(strtolower($_SESSION['role'] ?? 'user'))); ?>
             <span class="role-badge"><?php echo htmlspecialchars($assessor_role); ?></span>
         </h1>
-        
+
         <!-- Dashboard Menu -->
         <table class="dashboard-table">
             <tr>
                 <td class="dashboard-td">
                     <a href="assigned.php" class="dashboard-link">
-                        <div class="dashboard-box">👥 My Assigned Students<br><small>(<?php echo $assigned_count; ?> assigned)</small></div>
+                        <div class="dashboard-box">👥 My Assigned Students<br><small>(<?php echo $assigned_count; ?>
+                                assigned)</small></div>
                     </a>
                 </td>
                 <td class="dashboard-td">
                     <a href="marks.php" class="dashboard-link">
-                        <div class="dashboard-box">📝 Enter Assessment Marks<br><small>(<?php echo $remaining_count; ?> remaining to grade)</small></div>
+                        <div class="dashboard-box">📝 Enter Assessment Marks<br><small>(<?php echo $remaining_count; ?>
+                                remaining to grade)</small></div>
                     </a>
                 </td>
             </tr>
@@ -189,7 +199,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
                     </a>
                 </td>
                 <td class="dashboard-td">
-                    <button type="button" class="dashboard-box" style="background: linear-gradient(135deg, #28a745 0%, #20c997 100%); border: none; width: 100%;" data-bs-toggle="modal" data-bs-target="#changePasswordModal">
+                    <button type="button" class="dashboard-box"
+                        style="background: linear-gradient(135deg, #28a745 0%, #20c997 100%); border: none; width: 100%;"
+                        data-bs-toggle="modal" data-bs-target="#changePasswordModal">
                         🔐 Change Password
                     </button>
                 </td>
@@ -216,7 +228,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
                 <div class="col-md-3 col-sm-6">
                     <div class="stat-card">
                         <div class="stat-label">Remaining to Grade</div>
-                        <div class="stat-number <?php echo $remaining_count > 0 ? 'stat-number-warning' : 'stat-number-success'; ?>">
+                        <div
+                            class="stat-number <?php echo $remaining_count > 0 ? 'stat-number-warning' : 'stat-number-success'; ?>">
                             <?php echo $remaining_count; ?>
                         </div>
                     </div>
@@ -238,32 +251,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
             <div class="profile-info">
                 <div class="row mb-3">
                     <div class="col-md-6">
-                        <span class="profile-label">Name:</span> 
+                        <span class="profile-label">Name:</span>
                         <?php echo htmlspecialchars($assessor_name); ?>
                     </div>
                     <div class="col-md-6">
-                        <span class="profile-label">Assessor ID:</span> 
+                        <span class="profile-label">Assessor ID:</span>
                         <?php echo htmlspecialchars($assessor_id); ?>
                     </div>
                 </div>
                 <div class="row mb-3">
                     <div class="col-md-6">
-                        <span class="profile-label">Role:</span> 
+                        <span class="profile-label">Role:</span>
                         <?php echo htmlspecialchars($assessor_role); ?>
                     </div>
                     <div class="col-md-6">
-                        <span class="profile-label">Department:</span> 
+                        <span class="profile-label">Department:</span>
                         <?php echo htmlspecialchars($department); ?>
                     </div>
                 </div>
                 <div class="row mb-3">
                     <div class="col-md-6">
-                        <span class="profile-label">Academic Title:</span> 
+                        <span class="profile-label">Academic Title:</span>
                         <?php echo htmlspecialchars($academic_title ?: '—'); ?>
                     </div>
                     <div class="col-md-6">
-                        <span class="profile-label">Availability:</span> 
-                        <span class="availability-badge <?php echo $available ? 'badge-available' : 'badge-unavailable'; ?>">
+                        <span class="profile-label">Availability:</span>
+                        <span
+                            class="availability-badge <?php echo $available ? 'badge-available' : 'badge-unavailable'; ?>">
                             <?php echo $available ? 'Available' : 'Unavailable'; ?>
                         </span>
                     </div>
@@ -272,7 +286,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
         </div>
 
         <!-- Change Password Modal -->
-        <div class="modal fade" id="changePasswordModal" tabindex="-1" aria-labelledby="changePasswordModalLabel" aria-hidden="true">
+        <div class="modal fade" id="changePasswordModal" tabindex="-1" aria-labelledby="changePasswordModalLabel"
+            aria-hidden="true">
             <div class="modal-dialog">
                 <div class="modal-content">
                     <div class="modal-header">
@@ -283,20 +298,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
                         <div class="modal-body">
                             <div class="mb-3">
                                 <label for="current_password" class="form-label">Current Password</label>
-                                <input type="password" class="form-control" id="current_password" name="current_password" required>
+                                <input type="password" class="form-control" id="current_password"
+                                    name="current_password" required>
                             </div>
                             <div class="mb-3">
                                 <label for="new_password" class="form-label">New Password</label>
-                                <input type="password" class="form-control" id="new_password" name="new_password" required>
+                                <input type="password" class="form-control" id="new_password" name="new_password"
+                                    required>
                             </div>
                             <div class="mb-3">
                                 <label for="confirm_password" class="form-label">Confirm New Password</label>
-                                <input type="password" class="form-control" id="confirm_password" name="confirm_password" required>
+                                <input type="password" class="form-control" id="confirm_password"
+                                    name="confirm_password" required>
                             </div>
                         </div>
                         <div class="modal-footer">
                             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                            <button type="submit" name="change_password" class="btn btn-primary">Update Password</button>
+                            <button type="submit" name="change_password" class="btn btn-primary">Update
+                                Password</button>
                         </div>
                     </form>
                 </div>
@@ -304,4 +323,5 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
         </div>
     </div>
 </body>
+
 </html>

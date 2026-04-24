@@ -1,13 +1,16 @@
 <?php
 session_start();
 include 'config.php';
+include_once 'includes/activity_log.php';
 
 $message = "";
 $import_message = "";
 $open_import_modal = false;
 $editingAssessor = null;
+$actor_user_id = $_SESSION['user_id'] ?? null;
 
-function generateNextAssessorId($conn) {
+function generateNextAssessorId($conn)
+{
     $result = $conn->query("
         SELECT assessor_id 
         FROM users 
@@ -15,7 +18,7 @@ function generateNextAssessorId($conn) {
         ORDER BY CAST(SUBSTRING(assessor_id, 2) AS UNSIGNED) DESC 
         LIMIT 1
     ");
-    
+
     if ($result && $result->num_rows > 0) {
         $last = $result->fetch_assoc()['assessor_id'];
         $num = intval(substr($last, 1)) + 1;
@@ -25,7 +28,8 @@ function generateNextAssessorId($conn) {
     return 'A' . str_pad($num, 3, '0', STR_PAD_LEFT);
 }
 
-function safe_strlen($value) {
+function safe_strlen($value)
+{
     if (function_exists('mb_strlen')) {
         return mb_strlen($value);
     }
@@ -36,13 +40,13 @@ function safe_strlen($value) {
 // ADD Assessor
 // --------------------------------------------------------
 if (isset($_POST['add_assessor'])) {
-    $email       = trim($_POST['email']);
-    $pass        = trim($_POST['password']);
-    $name        = trim($_POST['full_name']);
-    $department  = trim($_POST['department']);
-    $title       = trim($_POST['academic_title']);
+    $email = trim($_POST['email']);
+    $pass = trim($_POST['password']);
+    $name = trim($_POST['full_name']);
+    $department = trim($_POST['department']);
+    $title = trim($_POST['academic_title']);
     $specialisation = trim($_POST['specialisation']);
-    $max_students   = intval($_POST['max_students']);
+    $max_students = intval($_POST['max_students']);
     $assessor_type = $_POST['assessor_type'];
 
     // Check duplicate email
@@ -70,6 +74,14 @@ if (isset($_POST['add_assessor'])) {
             $prof->execute();
 
             $message = "<div class='alert alert-success'>Assessor <strong>" . htmlspecialchars($name) . "</strong> registered with ID <strong>{$new_assessor_id}</strong> as <strong>{$assessor_type}</strong>.</div>";
+            logActivity(
+                $conn,
+                $actor_user_id,
+                'Added assessor',
+                'assessor',
+                $new_assessor_id,
+                "Added assessor {$new_assessor_id} - {$name}"
+            );
         } else {
             $message = "<div class='alert alert-danger'>Database error: " . htmlspecialchars($conn->error) . "</div>";
         }
@@ -92,7 +104,12 @@ if (isset($_POST['import_assessors_csv'])) {
     } else {
         $csv_file = $_FILES['assessors_csv'];
         $extension = strtolower(pathinfo($csv_file['name'], PATHINFO_EXTENSION));
-        $import_file_name = trim((string)pathinfo($csv_file['name'], PATHINFO_FILENAME));
+        $uploaded_csv_name = trim((string) $csv_file['name']);
+        $import_file_name = trim((string) pathinfo($csv_file['name'], PATHINFO_FILENAME));
+
+        if ($uploaded_csv_name === '') {
+            $uploaded_csv_name = $import_file_name !== '' ? ($import_file_name . '.csv') : 'assessors.csv';
+        }
 
         if ($import_file_name === '') {
             $import_file_name = 'csv_import';
@@ -100,7 +117,7 @@ if (isset($_POST['import_assessors_csv'])) {
 
         if ($extension !== 'csv') {
             $import_message = "<div class='alert alert-danger mb-3'>Invalid file type. Please upload a .csv file.</div>";
-        } elseif ((int)$csv_file['size'] <= 0) {
+        } elseif ((int) $csv_file['size'] <= 0) {
             $import_message = "<div class='alert alert-danger mb-3'>The uploaded file is empty.</div>";
         } elseif (($handle = fopen($csv_file['tmp_name'], 'r')) === false) {
             $import_message = "<div class='alert alert-danger mb-3'>Unable to read uploaded file.</div>";
@@ -124,7 +141,7 @@ if (isset($_POST['import_assessors_csv'])) {
                 $row_number++;
 
                 $row = array_map(function ($value) {
-                    return trim((string)$value);
+                    return trim((string) $value);
                 }, $row);
 
                 $is_blank_row = true;
@@ -213,11 +230,11 @@ if (isset($_POST['import_assessors_csv'])) {
                 }
 
                 $max_students = filter_var($max_students_raw, FILTER_VALIDATE_INT);
-                if ($max_students === false || (int)$max_students <= 0) {
+                if ($max_students === false || (int) $max_students <= 0) {
                     $validation_errors[] = "Row {$row_number}: max_students must be a positive integer.";
                 }
 
-                $type_normalized = strtolower(trim((string)$assessor_type_raw));
+                $type_normalized = strtolower(trim((string) $assessor_type_raw));
                 if ($type_normalized === 'lecturer') {
                     $assessor_type = 'Lecturer';
                 } elseif ($type_normalized === 'industry supervisor' || $type_normalized === 'industry_supervisor') {
@@ -226,7 +243,7 @@ if (isset($_POST['import_assessors_csv'])) {
                     $validation_errors[] = "Row {$row_number}: assessor_type must be Lecturer or Industry Supervisor.";
                 }
 
-                $available_normalized = strtolower(trim((string)$available_raw));
+                $available_normalized = strtolower(trim((string) $available_raw));
                 if ($available_normalized === '1' || $available_normalized === 'yes' || $available_normalized === 'true') {
                     $available = 1;
                 } elseif ($available_normalized === '0' || $available_normalized === 'no' || $available_normalized === 'false') {
@@ -261,9 +278,9 @@ if (isset($_POST['import_assessors_csv'])) {
                     'academic_title' => $academic_title,
                     'department' => $department,
                     'specialisation' => $specialisation,
-                    'max_students' => (int)$max_students,
+                    'max_students' => (int) $max_students,
                     'assessor_type' => $assessor_type,
-                    'available' => (int)$available
+                    'available' => (int) $available
                 ];
             }
 
@@ -336,6 +353,15 @@ if (isset($_POST['import_assessors_csv'])) {
             } else {
                 if (empty($rows_to_insert)) {
                     $import_message = "<div class='alert alert-success mb-3'><strong>No new rows were inserted.</strong> All uploaded rows already exist and were skipped.</div>";
+                    $skipped_existing_count = count($existing_conflicts);
+                    logActivity(
+                        $conn,
+                        $actor_user_id,
+                        'Imported assessors CSV',
+                        'assessor',
+                        null,
+                        "Imported 0 assessors from {$uploaded_csv_name}, {$skipped_existing_count} rows skipped"
+                    );
                 } else {
                     $user_stmt = $conn->prepare("INSERT INTO users (user_id, assessor_id, email, password, full_name, role) VALUES (NULL, ?, ?, ?, ?, 'assessor')");
                     $profile_stmt = $conn->prepare("INSERT INTO assessor_profiles (assessor_id, department, academic_title, specialisation, max_students, assessor_type, current_students, available, import_from_csv, import_file_name) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?)");
@@ -382,6 +408,15 @@ if (isset($_POST['import_assessors_csv'])) {
                             } else {
                                 $import_message = "<div class='alert alert-success mb-3'>CSV import completed successfully. {$inserted_count} assessors inserted.</div>";
                             }
+
+                            logActivity(
+                                $conn,
+                                $actor_user_id,
+                                'Imported assessors CSV',
+                                'assessor',
+                                null,
+                                "Imported {$inserted_count} assessors from {$uploaded_csv_name}, {$skipped_existing_count} rows skipped"
+                            );
                         } catch (Exception $e) {
                             mysqli_rollback($conn);
                             $import_message = "<div class='alert alert-danger mb-3'>Import failed: " . htmlspecialchars($e->getMessage()) . "</div>";
@@ -407,7 +442,7 @@ if (isset($_POST['export_selected_assessors'])) {
     } else {
         $clean_ids = [];
         foreach ($selected_assessors as $assessor_id) {
-            $assessor_id = trim((string)$assessor_id);
+            $assessor_id = trim((string) $assessor_id);
             if ($assessor_id !== '') {
                 $clean_ids[$assessor_id] = true;
             }
@@ -437,6 +472,15 @@ if (isset($_POST['export_selected_assessors'])) {
             } else {
                 $filename = 'selected_assessors_' . date('Ymd_His') . '.csv';
 
+                logActivity(
+                    $conn,
+                    $actor_user_id,
+                    'Exported assessors CSV',
+                    'assessor',
+                    null,
+                    'Exported assessors CSV'
+                );
+
                 header('Content-Type: text/csv; charset=utf-8');
                 header('Content-Disposition: attachment; filename="' . $filename . '"');
 
@@ -454,8 +498,8 @@ if (isset($_POST['export_selected_assessors'])) {
                         $row['max_students'],
                         $row['assessor_type'],
                         $row['available']
-                        ]);
-                    }
+                    ]);
+                }
 
                 fclose($output);
                 exit;
@@ -474,17 +518,27 @@ if (isset($_POST['delete_selected_assessors'])) {
         $message = "<div class='alert alert-warning'>Please select at least one assessor to delete.</div>";
     } else {
         $delete_stmt = $conn->prepare("DELETE FROM users WHERE assessor_id = ? AND role = 'assessor'");
+        $assessor_lookup_stmt = $conn->prepare("SELECT full_name FROM users WHERE assessor_id = ? AND role = 'assessor' LIMIT 1");
 
-        if (!$delete_stmt) {
+        if (!$delete_stmt || !$assessor_lookup_stmt) {
             $message = "<div class='alert alert-danger'>Database Error: Unable to prepare bulk delete.</div>";
         } else {
             $deleted_count = 0;
             mysqli_begin_transaction($conn);
             try {
                 foreach ($selected_assessors as $assessor_id) {
-                    $assessor_id = trim((string)$assessor_id);
+                    $assessor_id = trim((string) $assessor_id);
                     if ($assessor_id === '') {
                         continue;
+                    }
+
+                    $assessor_name = '';
+                    $assessor_lookup_stmt->bind_param('s', $assessor_id);
+                    $assessor_lookup_stmt->execute();
+                    $assessor_lookup_result = $assessor_lookup_stmt->get_result();
+                    if ($assessor_lookup_result && $assessor_lookup_result->num_rows > 0) {
+                        $assessor_row = $assessor_lookup_result->fetch_assoc();
+                        $assessor_name = trim((string) ($assessor_row['full_name'] ?? ''));
                     }
 
                     $delete_stmt->bind_param('s', $assessor_id);
@@ -494,6 +548,10 @@ if (isset($_POST['delete_selected_assessors'])) {
 
                     if ($delete_stmt->affected_rows > 0) {
                         $deleted_count++;
+                        $description = $assessor_name !== ''
+                            ? "Deleted assessor {$assessor_id} - {$assessor_name}"
+                            : "Deleted assessor {$assessor_id}";
+                        logActivity($conn, $actor_user_id, 'Deleted assessor', 'assessor', $assessor_id, $description);
                     }
                 }
 
@@ -505,6 +563,7 @@ if (isset($_POST['delete_selected_assessors'])) {
             }
 
             $delete_stmt->close();
+            $assessor_lookup_stmt->close();
         }
     }
 }
@@ -527,7 +586,7 @@ if (isset($_POST['reset_password_selected_assessors'])) {
             mysqli_begin_transaction($conn);
             try {
                 foreach ($selected_assessors as $assessor_id) {
-                    $assessor_id = trim((string)$assessor_id);
+                    $assessor_id = trim((string) $assessor_id);
                     if ($assessor_id === '') {
                         continue;
                     }
@@ -559,13 +618,32 @@ if (isset($_POST['reset_password_selected_assessors'])) {
 // DELETE Assessor (single)
 // --------------------------------------------------------
 if (isset($_GET['delete_assessor'])) {
-    $del_id = $_GET['delete_assessor'];
+    $del_id = trim((string) ($_GET['delete_assessor'] ?? ''));
+    $assessor_name = '';
+
+    if ($del_id !== '') {
+        $lookup_stmt = $conn->prepare("SELECT full_name FROM users WHERE assessor_id = ? AND role = 'assessor' LIMIT 1");
+        if ($lookup_stmt) {
+            $lookup_stmt->bind_param('s', $del_id);
+            $lookup_stmt->execute();
+            $lookup_result = $lookup_stmt->get_result();
+            if ($lookup_result && $lookup_result->num_rows > 0) {
+                $lookup_row = $lookup_result->fetch_assoc();
+                $assessor_name = trim((string) ($lookup_row['full_name'] ?? ''));
+            }
+            $lookup_stmt->close();
+        }
+    }
 
     // assessor_profiles has ON DELETE CASCADE from users, so deleting from users is enough
     $stmt = $conn->prepare("DELETE FROM users WHERE assessor_id = ? AND role = 'assessor'");
     $stmt->bind_param("s", $del_id);
 
     if ($stmt->execute() && $stmt->affected_rows > 0) {
+        $description = $assessor_name !== ''
+            ? "Deleted assessor {$del_id} - {$assessor_name}"
+            : "Deleted assessor {$del_id}";
+        logActivity($conn, $actor_user_id, 'Deleted assessor', 'assessor', $del_id, $description);
         header("Location: " . basename(__FILE__) . "?msg=deleted");
         exit();
     }
@@ -622,6 +700,7 @@ if ($assessor_csv_result) {
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <title>Manage Assessors - Admin</title>
@@ -629,704 +708,775 @@ if ($assessor_csv_result) {
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
+
 <body class="background">
 
-<nav class="navbar navbar-expand-md navbar-dark main-navbar">
-    <div class="container-fluid">
-        <a class="navbar-brand navbar-home" href="main.php">Home</a>
-        <div class="collapse navbar-collapse" id="navbar">
-            <ul class="navbar-nav ms-auto mt-2">
-                <li class="nav-item">
-                    <a class="nav-link navbar-logout" href="logout.php">Log Out</a>
-                </li>
-            </ul>
+    <nav class="navbar navbar-expand-md navbar-dark main-navbar">
+        <div class="container-fluid">
+            <a class="navbar-brand navbar-home" href="main.php">Home</a>
+            <div class="collapse navbar-collapse" id="navbar">
+                <ul class="navbar-nav ms-auto mt-2">
+                    <li class="nav-item">
+                        <a class="nav-link navbar-logout" href="logout.php">Log Out</a>
+                    </li>
+                </ul>
+            </div>
         </div>
-    </div>
-</nav>
+    </nav>
 
-<div class="page-container assessors-page-container">
-    <?php echo $message; ?>
-    <?php if (isset($_GET['msg'])): ?>
-        <div class="alert alert-info">Assessor removed successfully.</div>
-    <?php endif; ?>
+    <div class="page-container assessors-page-container">
+        <?php echo $message; ?>
+        <?php if (isset($_GET['msg'])): ?>
+            <div class="alert alert-info">Assessor removed successfully.</div>
+        <?php endif; ?>
 
-    <div class="results-header-row">
-        <a href="admin_dashboard.php" class="header-action-btn back-link-btn">Back</a>
-        <h2 class="page-title">Register New Assessor</h2>
-        <div class="header-action-spacer" aria-hidden="true"></div>
-    </div>
-
-    <?php if ($editingAssessor): ?>
-        <div class="content-card">
-            <h2 class="section-title">Update Password for <?php echo htmlspecialchars($editingAssessor['full_name']); ?> (<?php echo htmlspecialchars($editingAssessor['assessor_id']); ?>)</h2>
-            <form method="POST" action="<?php echo basename(__FILE__); ?>" class="form-grid-2">
-                <input type="hidden" name="assessor_id" value="<?php echo htmlspecialchars($editingAssessor['assessor_id']); ?>">
-                <div class="form-field">
-                    <label class="form-label">New Password</label>
-                    <input type="password" name="new_password" class="form-input" required>
-                </div>
-                <div class="form-field">
-                    <label class="form-label">Confirm Password</label>
-                    <input type="password" name="confirm_password" class="form-input" required>
-                </div>
-                <div class="form-actions2 span-2">
-                    <button type="submit" name="update_password" class="button button-primary">Save Password</button>
-                    <a href="<?php echo basename(__FILE__); ?>" class="button button-outline">Cancel</a>
-                </div>
-            </form>
-        </div>
-    <?php endif; ?>
-
-    <!-- Register New Assessor -->
-    <div class="content-card">
-        <div class="card-header">
-            <button type="button" id="add-assessor-fold-btn" class="section-fold-btn" aria-expanded="true" aria-controls="add-assessor-panel" title="Fold/Unfold Register New Assessor">
-                ^
-            </button>
-            <button type="button" class="button button-outline-primary ms-auto" onclick="openImportModal()">
-                Import CSV
-            </button>
+        <div class="results-header-row">
+            <a href="admin_dashboard.php" class="header-action-btn back-link-btn">Back</a>
+            <h2 class="page-title">Register New Assessor</h2>
+            <div class="header-action-spacer" aria-hidden="true"></div>
         </div>
 
-        <div id="add-assessor-panel">
-        <form method="POST" action="<?php echo basename(__FILE__); ?>" class="form-grid-3">
-
-            <div class="form-field">
-                <label class="form-label">Full Name <span class="text-danger">*</span></label>
-                <input type="text" name="full_name" class="form-input" placeholder="e.g. Dr. Adam Smith" required>
-            </div>
-            <div class="form-field">
-                <label class="form-label">Email Address <span class="text-danger">*</span></label>
-                <input type="email" name="email" class="form-input" required>
-            </div>
-            <div class="form-field">
-                <label class="form-label">Password <span class="text-danger">*</span></label>
-                <input type="password" name="password" class="form-input" required>
-            </div>
-            <div class="form-field">
-                <label class="form-label">Academic Title (Optional)</label>
-                <select name="academic_title" class="form-select">
-                    <option value="">-- Select --</option>
-                    <option value="Dr">Dr</option>
-                    <option value="Prof">Prof</option>
-                    <option value="Assoc Prof">Assoc Prof</option>
-                    <option value="Mr">Mr</option>
-                    <option value="Ms">Ms</option>
-                    <option value="Mrs">Mrs</option>
-                </select>
-            </div>
-            <div class="form-field span-2">
-                <label class="form-label">Department <span class="text-danger">*</span></label>
-                <input type="text" name="department" class="form-input" placeholder="e.g. School of Computer Science" required>
-            </div>
-            <div class="form-field">
-                <label class="form-label">Max Students <span class="text-danger">*</span></label>
-                <input type="number" name="max_students" class="form-input" value="10" min="1" max="100" required>
-            </div>
-            <div class="form-field span-3">
-                <label class="form-label">Specialisation (Optional)</label>
-                <input type="text" name="specialisation" class="form-input" placeholder="e.g. Data Science, Machine Learning">
-            </div>
-            <div class="form-field">
-                <label class="form-label">Assessor Type <span class="text-danger">*</span></label>
-                <select name="assessor_type" class="form-select" required>
-                    <option value="Lecturer">University Lecturer</option>
-                    <option value="Industry Supervisor">Industry Supervisor</option>
-                </select>
-            </div>
-            <div class="form-actions2">
-                <button type="submit" name="add_assessor" class="button button-primary">Register Assessor</button>
-            </div>
-        </form>
-        </div>
-    </div>
-
-    <div class="modal-overlay" id="importCsvModal" aria-hidden="true">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">Import Assessors from CSV</h5>
-                    <button type="button" class="modal-close-button" onclick="closeImportModal()" aria-label="Close">&times;</button>
-                </div>
-                <form id="importCsvForm" method="POST" action="<?php echo basename(__FILE__); ?>" enctype="multipart/form-data">
-                    <div class="modal-body">
-                        <div id="importMessageContainer" class="import-message-container"><?php echo $import_message; ?></div>
-
-                        <p>
-                            Upload a CSV file to import multiple assessors at once. The header must
-                            match the assessor table format exactly. Download the example CSV file
-                            below. If you are using an Excel(.xlsx) file, here is a link for you to convert:
-                            <a href="https://cloudconvert.com/xlsx-to-csv" target="_blank">Convert XLSX to CSV</a>
-                        </p>
-
-                        <div class="file-group">
-                            <a href="Resource/Add_Assessor_Example.csv" class="button button-outline-secondary button-sm" download>
-                                Download Example File
-                            </a>
-                        </div>
-
-                        <div class="file-group mt-3">
-                            <input type="file" id="assessors_csv" name="assessors_csv" class="form-input" accept=".csv,text/csv" required>
-                        </div>
-
-                        <div class="checkbox-group">
-                            <label class="checkbox-label" for="skip_existing_assessors">
-                                <input type="checkbox" id="skip_existing_assessors" name="skip_existing_assessors" value="1">
-                                Skip existing assessors and import the rest (existing assessors will not be modified)
-                            </label>
-                        </div>
-
-                        <div class="csv-sample">
-                            <div class="csv-sample-title">Required Header (OPTIONAL VALUE CAN BE BLANK)</div>
-                            <code>assessor_id,full_name,email,password,department,academic_title,specialisation,max_students,assessor_type,available</code>
-                        </div>
+        <?php if ($editingAssessor): ?>
+            <div class="content-card">
+                <h2 class="section-title">Update Password for <?php echo htmlspecialchars($editingAssessor['full_name']); ?>
+                    (<?php echo htmlspecialchars($editingAssessor['assessor_id']); ?>)</h2>
+                <form method="POST" action="<?php echo basename(__FILE__); ?>" class="form-grid-2">
+                    <input type="hidden" name="assessor_id"
+                        value="<?php echo htmlspecialchars($editingAssessor['assessor_id']); ?>">
+                    <div class="form-field">
+                        <label class="form-label">New Password</label>
+                        <input type="password" name="new_password" class="form-input" required>
                     </div>
-                    <div class="modal-footer">
-                        <button type="button" class="button button-secondary" onclick="closeImportModal()">Cancel</button>
-                        <button type="submit" name="import_assessors_csv" class="button button-primary">Upload & Import</button>
+                    <div class="form-field">
+                        <label class="form-label">Confirm Password</label>
+                        <input type="password" name="confirm_password" class="form-input" required>
+                    </div>
+                    <div class="form-actions2 span-2">
+                        <button type="submit" name="update_password" class="button button-primary">Save Password</button>
+                        <a href="<?php echo basename(__FILE__); ?>" class="button button-outline">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        <?php endif; ?>
+
+        <!-- Register New Assessor -->
+        <div class="content-card">
+            <div class="card-header">
+                <button type="button" id="add-assessor-fold-btn" class="section-fold-btn" aria-expanded="true"
+                    aria-controls="add-assessor-panel" title="Fold/Unfold Register New Assessor">
+                    ^
+                </button>
+                <button type="button" class="button button-outline-primary ms-auto" onclick="openImportModal()">
+                    Import CSV
+                </button>
+            </div>
+
+            <div id="add-assessor-panel">
+                <form method="POST" action="<?php echo basename(__FILE__); ?>" class="form-grid-3">
+
+                    <div class="form-field">
+                        <label class="form-label">Full Name <span class="text-danger">*</span></label>
+                        <input type="text" name="full_name" class="form-input" placeholder="e.g. Dr. Adam Smith"
+                            required>
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">Email Address <span class="text-danger">*</span></label>
+                        <input type="email" name="email" class="form-input" required>
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">Password <span class="text-danger">*</span></label>
+                        <input type="password" name="password" class="form-input" required>
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">Academic Title (Optional)</label>
+                        <select name="academic_title" class="form-select">
+                            <option value="">-- Select --</option>
+                            <option value="Dr">Dr</option>
+                            <option value="Prof">Prof</option>
+                            <option value="Assoc Prof">Assoc Prof</option>
+                            <option value="Mr">Mr</option>
+                            <option value="Ms">Ms</option>
+                            <option value="Mrs">Mrs</option>
+                        </select>
+                    </div>
+                    <div class="form-field span-2">
+                        <label class="form-label">Department <span class="text-danger">*</span></label>
+                        <input type="text" name="department" class="form-input"
+                            placeholder="e.g. School of Computer Science" required>
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">Max Students <span class="text-danger">*</span></label>
+                        <input type="number" name="max_students" class="form-input" value="10" min="1" max="100"
+                            required>
+                    </div>
+                    <div class="form-field span-3">
+                        <label class="form-label">Specialisation (Optional)</label>
+                        <input type="text" name="specialisation" class="form-input"
+                            placeholder="e.g. Data Science, Machine Learning">
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">Assessor Type <span class="text-danger">*</span></label>
+                        <select name="assessor_type" class="form-select" required>
+                            <option value="Lecturer">University Lecturer</option>
+                            <option value="Industry Supervisor">Industry Supervisor</option>
+                        </select>
+                    </div>
+                    <div class="form-actions2">
+                        <button type="submit" name="add_assessor" class="button button-primary">Register
+                            Assessor</button>
                     </div>
                 </form>
             </div>
         </div>
-    </div>
 
-    <!-- Current Assessors Table -->
-    <div class="content-card">
-        <div class="card-header">
-            <h2 class="page-title mb-0">Current Assessors</h2>
-            <div class="assessor-table-actions">
-                <button type="submit" form="current-assessors-form" name="export_selected_assessors" id="selected-assessor-export-btn" class="manage-bulk-export-btn" onclick="return confirm('Do you want to export the selected data as CSV? The file will contain the original values stored in the database.');">
-                    Export as CSV
-                </button>
-                <button type="submit" form="current-assessors-form" name="reset_password_selected_assessors" id="selected-assessor-reset-btn" class="manage-bulk-reset-btn" onclick="return confirm('Reset password for selected assessor(s) to their assessor ID?');">
-                    Reset Password
-                </button>
-                <button type="submit" form="current-assessors-form" name="delete_selected_assessors" id="selected-assessor-delete-btn" class="manage-bulk-delete-btn" onclick="return confirm('Delete selected assessor(s)? This will also remove all their assessment records.');">
-                    Delete Selected
-                </button>
-                <button type="button" id="assessor-filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false" aria-controls="assessor-filter-panel">
-                    Filter
-                </button>
-            </div>
-        </div>
+        <div class="modal-overlay" id="importCsvModal" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Import Assessors from CSV</h5>
+                        <button type="button" class="modal-close-button" onclick="closeImportModal()"
+                            aria-label="Close">&times;</button>
+                    </div>
+                    <form id="importCsvForm" method="POST" action="<?php echo basename(__FILE__); ?>"
+                        enctype="multipart/form-data">
+                        <div class="modal-body">
+                            <div id="importMessageContainer" class="import-message-container">
+                                <?php echo $import_message; ?></div>
 
-        <div id="assessor-filter-panel" class="filter-panel manage-filter-panel" hidden>
-            <div class="filter-panel-inner">
-                <h3 class="filter-title">Filter Options</h3>
-                <div class="filter-mode-selector">
-                    <label class="filter-mode-label">
-                        <input type="radio" name="assessor-filter-match-mode" value="startsWith" checked> Starts with
-                    </label>
-                    <label class="filter-mode-label">
-                        <input type="radio" name="assessor-filter-match-mode" value="includes"> Includes
-                    </label>
-                </div>
+                            <p>
+                                Upload a CSV file to import multiple assessors at once. The header must
+                                match the assessor table format exactly. Download the example CSV file
+                                below. If you are using an Excel(.xlsx) file, here is a link for you to convert:
+                                <a href="https://cloudconvert.com/xlsx-to-csv" target="_blank">Convert XLSX to CSV</a>
+                            </p>
 
-                <div class="manage-filter-grid">
-                    <div class="manage-filter-field">
-                        <label for="filter-assessor-id">Assessor ID</label>
-                        <input type="text" id="filter-assessor-id" placeholder="Search Assessor ID">
-                    </div>
-                    <div class="manage-filter-field">
-                        <label for="filter-assessor-name">Name</label>
-                        <input type="text" id="filter-assessor-name" placeholder="Search Name">
-                    </div>
-                    <div class="manage-filter-field">
-                        <label for="filter-assessor-email">Email</label>
-                        <input type="text" id="filter-assessor-email" placeholder="Search Email">
-                    </div>
-                    <div class="manage-filter-field">
-                        <label for="filter-assessor-department">Department</label>
-                        <input type="text" id="filter-assessor-department" placeholder="Search Department">
-                    </div>
-                    <div class="manage-filter-field">
-                        <label for="filter-assessor-title">Title</label>
-                        <input type="text" id="filter-assessor-title" placeholder="Search Title">
-                    </div>
-                    <div class="manage-filter-field">
-                        <label for="filter-assessor-type">Type</label>
-                        <select id="filter-assessor-type">
-                            <option value="all">All</option>
-                            <option value="lecturer">Lecturer</option>
-                            <option value="industry_supervisor">Industry Supervisor</option>
-                        </select>
-                    </div>
-                    <div class="manage-filter-field">
-                        <label for="filter-assessor-available">Available</label>
-                        <select id="filter-assessor-available">
-                            <option value="all">All</option>
-                            <option value="yes">Yes</option>
-                            <option value="no">No</option>
-                        </select>
-                    </div>
-                    <div class="manage-filter-field">
-                        <label for="filter-assessor-import">Import</label>
-                        <select id="filter-assessor-import">
-                            <option value="all">All</option>
-                            <option value="manual">manual</option>
-                            <option value="csv">csv</option>
-                        </select>
-                    </div>
-                    <div class="manage-filter-field" id="assessor-csv-file-search-field" hidden>
-                        <label for="filter-assessor-csv-file-name">CSV File Name</label>
-                        <select id="filter-assessor-csv-file-name">
-                            <option value="all">All CSV Files</option>
-                            <?php foreach ($assessor_csv_sources as $csv_source): ?>
-                                <option value="<?php echo htmlspecialchars($csv_source); ?>"><?php echo htmlspecialchars($csv_source); ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                </div>
+                            <div class="file-group">
+                                <a href="Resource/Add_Assessor_Example.csv"
+                                    class="button button-outline-secondary button-sm" download>
+                                    Download Example File
+                                </a>
+                            </div>
 
-                <div class="manage-filter-actions">
-                    <button type="button" id="assessor-filter-reset-btn" class="manage-filter-btn reset">Reset</button>
-                    <button type="button" id="assessor-filter-apply-btn" class="manage-filter-btn">Apply</button>
+                            <div class="file-group mt-3">
+                                <input type="file" id="assessors_csv" name="assessors_csv" class="form-input"
+                                    accept=".csv,text/csv" required>
+                            </div>
+
+                            <div class="checkbox-group">
+                                <label class="checkbox-label" for="skip_existing_assessors">
+                                    <input type="checkbox" id="skip_existing_assessors" name="skip_existing_assessors"
+                                        value="1">
+                                    Skip existing assessors and import the rest (existing assessors will not be
+                                    modified)
+                                </label>
+                            </div>
+
+                            <div class="csv-sample">
+                                <div class="csv-sample-title">Required Header (OPTIONAL VALUE CAN BE BLANK)</div>
+                                <code>assessor_id,full_name,email,password,department,academic_title,specialisation,max_students,assessor_type,available</code>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="button button-secondary"
+                                onclick="closeImportModal()">Cancel</button>
+                            <button type="submit" name="import_assessors_csv" class="button button-primary">Upload &
+                                Import</button>
+                        </div>
+                    </form>
                 </div>
             </div>
         </div>
 
-        <form id="current-assessors-form" method="POST" action="<?php echo basename(__FILE__); ?>">
-            <div class="table-scroll-container">
-                <table class="data-table" id="current-assessors-table">
-                    <thead class="table-header">
-                        <tr>
-                            <th class="assessor-select-cell">
-                                <input type="checkbox" id="select-all-assessors" aria-label="Select all assessors">
-                            </th>
-                            <th>No.</th>
-                            <th class="column-head col-head-assessor-id"><span class="column-header-label">Assessor ID</span><span class="column-visibility-btn" data-column-key="assessor-id" aria-pressed="false" aria-label="Toggle Assessor ID column" role="button" tabindex="0">&lt;&gt;</span></th>
-                            <th class="column-head col-head-assessor-name"><span class="column-header-label">Name</span><span class="column-visibility-btn" data-column-key="assessor-name" aria-pressed="false" aria-label="Toggle Name column" role="button" tabindex="0">&lt;&gt;</span></th>
-                            <th class="column-head col-head-assessor-email"><span class="column-header-label">Email</span><span class="column-visibility-btn" data-column-key="assessor-email" aria-pressed="false" aria-label="Toggle Email column" role="button" tabindex="0">&lt;&gt;</span></th>
-                            <th class="column-head col-head-assessor-department"><span class="column-header-label">Department</span><span class="column-visibility-btn" data-column-key="assessor-department" aria-pressed="false" aria-label="Toggle Department column" role="button" tabindex="0">&lt;&gt;</span></th>
-                            <th class="column-head col-head-assessor-title"><span class="column-header-label">Title</span><span class="column-visibility-btn" data-column-key="assessor-title" aria-pressed="false" aria-label="Toggle Title column" role="button" tabindex="0">&lt;&gt;</span></th>
-                            <th class="column-head col-head-assessor-max-students"><span class="column-header-label">Max Students</span><span class="column-visibility-btn" data-column-key="assessor-max-students" aria-pressed="false" aria-label="Toggle Max Students column" role="button" tabindex="0">&lt;&gt;</span></th>
-                            <th class="column-head col-head-assessor-type"><span class="column-header-label">Role</span><span class="column-visibility-btn" data-column-key="assessor-type" aria-pressed="false" aria-label="Toggle Type column" role="button" tabindex="0">&lt;&gt;</span></th>
-                            <th class="column-head col-head-assessor-import"><span class="column-header-label">Import</span><span class="column-visibility-btn" data-column-key="assessor-import" aria-pressed="false" aria-label="Toggle Import column" role="button" tabindex="0">&lt;&gt;</span></th>
-                            <th class="column-head col-head-assessor-available"><span class="column-header-label">Available</span><span class="column-visibility-btn" data-column-key="assessor-available" aria-pressed="false" aria-label="Toggle Available column" role="button" tabindex="0">&lt;&gt;</span></th>
-                    </tr>
-                </thead>
-                    <tbody id="current-assessors-body">
-                        <?php
-                        $display_index = 1;
-                        $result = $conn->query("SELECT u.assessor_id, u.full_name, u.email, ap.department, ap.academic_title, ap.max_students, ap.available, ap.assessor_type, ap.import_from_csv, ap.import_file_name
+        <!-- Current Assessors Table -->
+        <div class="content-card">
+            <div class="card-header">
+                <h2 class="page-title mb-0">Current Assessors</h2>
+                <div class="assessor-table-actions">
+                    <button type="submit" form="current-assessors-form" name="export_selected_assessors"
+                        id="selected-assessor-export-btn" class="manage-bulk-export-btn"
+                        onclick="return confirm('Do you want to export the selected data as CSV? The file will contain the original values stored in the database.');">
+                        Export as CSV
+                    </button>
+                    <button type="submit" form="current-assessors-form" name="reset_password_selected_assessors"
+                        id="selected-assessor-reset-btn" class="manage-bulk-reset-btn"
+                        onclick="return confirm('Reset password for selected assessor(s) to their assessor ID?');">
+                        Reset Password
+                    </button>
+                    <button type="submit" form="current-assessors-form" name="delete_selected_assessors"
+                        id="selected-assessor-delete-btn" class="manage-bulk-delete-btn"
+                        onclick="return confirm('Delete selected assessor(s)? This will also remove all their assessment records.');">
+                        Delete Selected
+                    </button>
+                    <button type="button" id="assessor-filter-toggle-btn" class="filter-toggle-btn"
+                        aria-expanded="false" aria-controls="assessor-filter-panel">
+                        Filter
+                    </button>
+                </div>
+            </div>
+
+            <div id="assessor-filter-panel" class="filter-panel manage-filter-panel" hidden>
+                <div class="filter-panel-inner">
+                    <h3 class="filter-title">Filter Options</h3>
+                    <div class="filter-mode-selector">
+                        <label class="filter-mode-label">
+                            <input type="radio" name="assessor-filter-match-mode" value="startsWith" checked> Starts
+                            with
+                        </label>
+                        <label class="filter-mode-label">
+                            <input type="radio" name="assessor-filter-match-mode" value="includes"> Includes
+                        </label>
+                    </div>
+
+                    <div class="manage-filter-grid">
+                        <div class="manage-filter-field">
+                            <label for="filter-assessor-id">Assessor ID</label>
+                            <input type="text" id="filter-assessor-id" placeholder="Search Assessor ID">
+                        </div>
+                        <div class="manage-filter-field">
+                            <label for="filter-assessor-name">Name</label>
+                            <input type="text" id="filter-assessor-name" placeholder="Search Name">
+                        </div>
+                        <div class="manage-filter-field">
+                            <label for="filter-assessor-email">Email</label>
+                            <input type="text" id="filter-assessor-email" placeholder="Search Email">
+                        </div>
+                        <div class="manage-filter-field">
+                            <label for="filter-assessor-department">Department</label>
+                            <input type="text" id="filter-assessor-department" placeholder="Search Department">
+                        </div>
+                        <div class="manage-filter-field">
+                            <label for="filter-assessor-title">Title</label>
+                            <input type="text" id="filter-assessor-title" placeholder="Search Title">
+                        </div>
+                        <div class="manage-filter-field">
+                            <label for="filter-assessor-type">Type</label>
+                            <select id="filter-assessor-type">
+                                <option value="all">All</option>
+                                <option value="lecturer">Lecturer</option>
+                                <option value="industry_supervisor">Industry Supervisor</option>
+                            </select>
+                        </div>
+                        <div class="manage-filter-field">
+                            <label for="filter-assessor-available">Available</label>
+                            <select id="filter-assessor-available">
+                                <option value="all">All</option>
+                                <option value="yes">Yes</option>
+                                <option value="no">No</option>
+                            </select>
+                        </div>
+                        <div class="manage-filter-field">
+                            <label for="filter-assessor-import">Import</label>
+                            <select id="filter-assessor-import">
+                                <option value="all">All</option>
+                                <option value="manual">manual</option>
+                                <option value="csv">csv</option>
+                            </select>
+                        </div>
+                        <div class="manage-filter-field" id="assessor-csv-file-search-field" hidden>
+                            <label for="filter-assessor-csv-file-name">CSV File Name</label>
+                            <select id="filter-assessor-csv-file-name">
+                                <option value="all">All CSV Files</option>
+                                <?php foreach ($assessor_csv_sources as $csv_source): ?>
+                                    <option value="<?php echo htmlspecialchars($csv_source); ?>">
+                                        <?php echo htmlspecialchars($csv_source); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="manage-filter-actions">
+                        <button type="button" id="assessor-filter-reset-btn"
+                            class="manage-filter-btn reset">Reset</button>
+                        <button type="button" id="assessor-filter-apply-btn" class="manage-filter-btn">Apply</button>
+                    </div>
+                </div>
+            </div>
+
+            <form id="current-assessors-form" method="POST" action="<?php echo basename(__FILE__); ?>">
+                <div class="table-scroll-container">
+                    <table class="data-table" id="current-assessors-table">
+                        <thead class="table-header">
+                            <tr>
+                                <th class="assessor-select-cell">
+                                    <input type="checkbox" id="select-all-assessors" aria-label="Select all assessors">
+                                </th>
+                                <th>No.</th>
+                                <th class="column-head col-head-assessor-id"><span class="column-header-label">Assessor
+                                        ID</span><span class="column-visibility-btn" data-column-key="assessor-id"
+                                        aria-pressed="false" aria-label="Toggle Assessor ID column" role="button"
+                                        tabindex="0">&lt;&gt;</span></th>
+                                <th class="column-head col-head-assessor-name"><span
+                                        class="column-header-label">Name</span><span class="column-visibility-btn"
+                                        data-column-key="assessor-name" aria-pressed="false"
+                                        aria-label="Toggle Name column" role="button" tabindex="0">&lt;&gt;</span></th>
+                                <th class="column-head col-head-assessor-email"><span
+                                        class="column-header-label">Email</span><span class="column-visibility-btn"
+                                        data-column-key="assessor-email" aria-pressed="false"
+                                        aria-label="Toggle Email column" role="button" tabindex="0">&lt;&gt;</span></th>
+                                <th class="column-head col-head-assessor-department"><span
+                                        class="column-header-label">Department</span><span class="column-visibility-btn"
+                                        data-column-key="assessor-department" aria-pressed="false"
+                                        aria-label="Toggle Department column" role="button" tabindex="0">&lt;&gt;</span>
+                                </th>
+                                <th class="column-head col-head-assessor-title"><span
+                                        class="column-header-label">Title</span><span class="column-visibility-btn"
+                                        data-column-key="assessor-title" aria-pressed="false"
+                                        aria-label="Toggle Title column" role="button" tabindex="0">&lt;&gt;</span></th>
+                                <th class="column-head col-head-assessor-max-students"><span
+                                        class="column-header-label">Max Students</span><span
+                                        class="column-visibility-btn" data-column-key="assessor-max-students"
+                                        aria-pressed="false" aria-label="Toggle Max Students column" role="button"
+                                        tabindex="0">&lt;&gt;</span></th>
+                                <th class="column-head col-head-assessor-type"><span
+                                        class="column-header-label">Role</span><span class="column-visibility-btn"
+                                        data-column-key="assessor-type" aria-pressed="false"
+                                        aria-label="Toggle Type column" role="button" tabindex="0">&lt;&gt;</span></th>
+                                <th class="column-head col-head-assessor-import"><span
+                                        class="column-header-label">Import</span><span class="column-visibility-btn"
+                                        data-column-key="assessor-import" aria-pressed="false"
+                                        aria-label="Toggle Import column" role="button" tabindex="0">&lt;&gt;</span>
+                                </th>
+                                <th class="column-head col-head-assessor-available"><span
+                                        class="column-header-label">Available</span><span class="column-visibility-btn"
+                                        data-column-key="assessor-available" aria-pressed="false"
+                                        aria-label="Toggle Available column" role="button" tabindex="0">&lt;&gt;</span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody id="current-assessors-body">
+                            <?php
+                            $display_index = 1;
+                            $result = $conn->query("SELECT u.assessor_id, u.full_name, u.email, ap.department, ap.academic_title, ap.max_students, ap.available, ap.assessor_type, ap.import_from_csv, ap.import_file_name
                         FROM users u
                         LEFT JOIN assessor_profiles ap ON u.assessor_id = ap.assessor_id
                         WHERE u.role = 'assessor'
                         ORDER BY u.assessor_id ASC");
 
-                        while ($row = $result->fetch_assoc()):
-                        ?>
-                            <tr data-import-type="<?php echo !empty($row['import_from_csv']) ? 'csv' : 'manual'; ?>" data-import-source="<?php echo htmlspecialchars($row['import_file_name'] ?? 'manual'); ?>">
-                                <td class="assessor-select-cell"><input type="checkbox" class="assessor-select-checkbox" name="selected_assessors[]" value="<?php echo htmlspecialchars($row['assessor_id'], ENT_QUOTES); ?>" aria-label="Select assessor <?php echo htmlspecialchars($row['assessor_id']); ?>"></td>
-                                <td class="assessor-row-number"><strong><?php echo $display_index; ?></strong></td>
-                                <td class="col-assessor-id"><?php echo htmlspecialchars($row['assessor_id']); ?></td>
-                                <td class="col-assessor-name"><?php echo htmlspecialchars($row['full_name']); ?></td>
-                                <td class="col-assessor-email"><?php echo htmlspecialchars($row['email']); ?></td>
-                                <td class="col-assessor-department"><?php echo htmlspecialchars($row['department'] ?? '—'); ?></td>
-                                <td class="col-assessor-title"><?php echo htmlspecialchars($row['academic_title'] ?? '—'); ?></td>
-                                <td class="col-assessor-max-students"><?php echo htmlspecialchars($row['max_students'] ?? '—'); ?></td>
-                                <td class="col-assessor-type">
-                                    <span class="<?php echo ($row['assessor_type'] == 'Lecturer') ? 'badge-primary' : 'badge-info'; ?>">
-                                        <?php echo htmlspecialchars($row['assessor_type']); ?>
-                                    </span>
-                                </td>
-                                <td class="col-assessor-import"><?php echo htmlspecialchars(!empty($row['import_file_name']) ? $row['import_file_name'] : 'manual'); ?></td>
-                                <td class="col-assessor-available">
-                                    <?php if ($row['available'] ?? false): ?>
-                                        <span class="badge-success">Yes</span>
-                                    <?php else: ?>
-                                        <span class="badge-secondary">No</span>
-                                    <?php endif; ?>
-                                </td>
-                            </tr>
-                            <?php $display_index++; ?>
-                        <?php endwhile; ?>
-                    </tbody>
-                </table>
-            </div>
-        </form>
+                            while ($row = $result->fetch_assoc()):
+                                ?>
+                                <tr data-import-type="<?php echo !empty($row['import_from_csv']) ? 'csv' : 'manual'; ?>"
+                                    data-import-source="<?php echo htmlspecialchars($row['import_file_name'] ?? 'manual'); ?>">
+                                    <td class="assessor-select-cell"><input type="checkbox" class="assessor-select-checkbox"
+                                            name="selected_assessors[]"
+                                            value="<?php echo htmlspecialchars($row['assessor_id'], ENT_QUOTES); ?>"
+                                            aria-label="Select assessor <?php echo htmlspecialchars($row['assessor_id']); ?>">
+                                    </td>
+                                    <td class="assessor-row-number"><strong><?php echo $display_index; ?></strong></td>
+                                    <td class="col-assessor-id"><?php echo htmlspecialchars($row['assessor_id']); ?></td>
+                                    <td class="col-assessor-name"><?php echo htmlspecialchars($row['full_name']); ?></td>
+                                    <td class="col-assessor-email"><?php echo htmlspecialchars($row['email']); ?></td>
+                                    <td class="col-assessor-department">
+                                        <?php echo htmlspecialchars($row['department'] ?? '—'); ?></td>
+                                    <td class="col-assessor-title">
+                                        <?php echo htmlspecialchars($row['academic_title'] ?? '—'); ?></td>
+                                    <td class="col-assessor-max-students">
+                                        <?php echo htmlspecialchars($row['max_students'] ?? '—'); ?></td>
+                                    <td class="col-assessor-type">
+                                        <span
+                                            class="<?php echo ($row['assessor_type'] == 'Lecturer') ? 'badge-primary' : 'badge-info'; ?>">
+                                            <?php echo htmlspecialchars($row['assessor_type']); ?>
+                                        </span>
+                                    </td>
+                                    <td class="col-assessor-import">
+                                        <?php echo htmlspecialchars(!empty($row['import_file_name']) ? $row['import_file_name'] : 'manual'); ?>
+                                    </td>
+                                    <td class="col-assessor-available">
+                                        <?php if ($row['available'] ?? false): ?>
+                                            <span class="badge-success">Yes</span>
+                                        <?php else: ?>
+                                            <span class="badge-secondary">No</span>
+                                        <?php endif; ?>
+                                    </td>
+                                </tr>
+                                <?php $display_index++; ?>
+                            <?php endwhile; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </form>
+        </div>
     </div>
-</div>
 
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    var modalOverlay = document.getElementById('importCsvModal');
-    var importForm = document.getElementById('importCsvForm');
-    var messageContainer = document.getElementById('importMessageContainer');
-    var addAssessorFoldBtn = document.getElementById('add-assessor-fold-btn');
-    var addAssessorPanel = document.getElementById('add-assessor-panel');
-    var assessorFilterToggleBtn = document.getElementById('assessor-filter-toggle-btn');
-    var assessorFilterPanel = document.getElementById('assessor-filter-panel');
-    var assessorFilterApplyBtn = document.getElementById('assessor-filter-apply-btn');
-    var assessorFilterResetBtn = document.getElementById('assessor-filter-reset-btn');
-    var assessorsTableBody = document.getElementById('current-assessors-body');
-    var assessorsTable = document.getElementById('current-assessors-table');
-    var assessorColumnVisibilityButtons = document.querySelectorAll('.column-visibility-btn');
-    var selectedAssessorDeleteBtn = document.getElementById('selected-assessor-delete-btn');
-    var selectedAssessorExportBtn = document.getElementById('selected-assessor-export-btn');
-    var selectedAssessorResetBtn = document.getElementById('selected-assessor-reset-btn');
-    var selectAllAssessors = document.getElementById('select-all-assessors');
-    var assessorImportSelect = document.getElementById('filter-assessor-import');
-    var assessorCsvFileSearchField = document.getElementById('assessor-csv-file-search-field');
-    var assessorCsvFileNameSelect = document.getElementById('filter-assessor-csv-file-name');
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var modalOverlay = document.getElementById('importCsvModal');
+            var importForm = document.getElementById('importCsvForm');
+            var messageContainer = document.getElementById('importMessageContainer');
+            var addAssessorFoldBtn = document.getElementById('add-assessor-fold-btn');
+            var addAssessorPanel = document.getElementById('add-assessor-panel');
+            var assessorFilterToggleBtn = document.getElementById('assessor-filter-toggle-btn');
+            var assessorFilterPanel = document.getElementById('assessor-filter-panel');
+            var assessorFilterApplyBtn = document.getElementById('assessor-filter-apply-btn');
+            var assessorFilterResetBtn = document.getElementById('assessor-filter-reset-btn');
+            var assessorsTableBody = document.getElementById('current-assessors-body');
+            var assessorsTable = document.getElementById('current-assessors-table');
+            var assessorColumnVisibilityButtons = document.querySelectorAll('.column-visibility-btn');
+            var selectedAssessorDeleteBtn = document.getElementById('selected-assessor-delete-btn');
+            var selectedAssessorExportBtn = document.getElementById('selected-assessor-export-btn');
+            var selectedAssessorResetBtn = document.getElementById('selected-assessor-reset-btn');
+            var selectAllAssessors = document.getElementById('select-all-assessors');
+            var assessorImportSelect = document.getElementById('filter-assessor-import');
+            var assessorCsvFileSearchField = document.getElementById('assessor-csv-file-search-field');
+            var assessorCsvFileNameSelect = document.getElementById('filter-assessor-csv-file-name');
 
-    if (window.jQuery && window.jQuery.fn && window.jQuery.fn.select2 && assessorCsvFileNameSelect) {
-        window.jQuery(assessorCsvFileNameSelect).select2({
-            width: '100%'
-        });
-    }
-
-    window.openImportModal = function () {
-        if (!modalOverlay) {
-            return;
-        }
-        modalOverlay.classList.add('open');
-        modalOverlay.setAttribute('aria-hidden', 'false');
-    };
-
-    window.closeImportModal = function () {
-        if (!modalOverlay) {
-            return;
-        }
-        modalOverlay.classList.remove('open');
-        modalOverlay.setAttribute('aria-hidden', 'true');
-        if (importForm) {
-            importForm.reset();
-        }
-        if (messageContainer) {
-            messageContainer.innerHTML = '';
-        }
-    };
-
-    if (modalOverlay) {
-        modalOverlay.addEventListener('click', function (event) {
-            if (event.target === modalOverlay) {
-                closeImportModal();
-            }
-        });
-    }
-
-    if (addAssessorFoldBtn && addAssessorPanel) {
-        addAssessorFoldBtn.addEventListener('click', function () {
-            var isExpanded = addAssessorFoldBtn.getAttribute('aria-expanded') === 'true';
-            addAssessorPanel.hidden = isExpanded;
-            addAssessorFoldBtn.setAttribute('aria-expanded', isExpanded ? 'false' : 'true');
-            addAssessorFoldBtn.textContent = isExpanded ? 'v' : '^';
-        });
-    }
-
-    function getAssessorMatchMode() {
-        var checked = document.querySelector('input[name="assessor-filter-match-mode"]:checked');
-        return checked ? checked.value : 'startsWith';
-    }
-
-    function normalizeText(value) {
-        return (value || '').toString().trim().toLowerCase();
-    }
-
-    function textMatches(cellValue, filterValue, matchMode) {
-        if (!filterValue) {
-            return true;
-        }
-
-        var source = normalizeText(cellValue);
-        var filter = normalizeText(filterValue);
-
-        if (matchMode === 'includes') {
-            return source.indexOf(filter) !== -1;
-        }
-
-        return source.indexOf(filter) === 0;
-    }
-
-    function toggleAssessorCsvSearchField() {
-        if (!assessorImportSelect || !assessorCsvFileSearchField) {
-            return;
-        }
-
-        assessorCsvFileSearchField.hidden = assessorImportSelect.value !== 'csv';
-    }
-
-    function applyAssessorTableFilter() {
-        if (!assessorsTableBody) {
-            return;
-        }
-
-        var matchMode = getAssessorMatchMode();
-        var idFilter = document.getElementById('filter-assessor-id').value;
-        var nameFilter = document.getElementById('filter-assessor-name').value;
-        var emailFilter = document.getElementById('filter-assessor-email').value;
-        var departmentFilter = document.getElementById('filter-assessor-department').value;
-        var titleFilter = document.getElementById('filter-assessor-title').value;
-        var typeFilter = document.getElementById('filter-assessor-type').value;
-        var importFilter = document.getElementById('filter-assessor-import').value;
-        var csvFileNameFilter = document.getElementById('filter-assessor-csv-file-name').value;
-        var availableFilter = document.getElementById('filter-assessor-available').value;
-
-        var rows = assessorsTableBody.querySelectorAll('tr');
-        rows.forEach(function (row) {
-            var cells = row.querySelectorAll('td');
-            if (cells.length < 11) {
-                return;
+            if (window.jQuery && window.jQuery.fn && window.jQuery.fn.select2 && assessorCsvFileNameSelect) {
+                window.jQuery(assessorCsvFileNameSelect).select2({
+                    width: '100%'
+                });
             }
 
-            var idValue = cells[2].textContent;
-            var nameValue = cells[3].textContent;
-            var emailValue = cells[4].textContent;
-            var departmentValue = cells[5].textContent;
-            var titleValue = cells[6].textContent;
-            var typeValue = normalizeText(cells[8].textContent);
-            var importValue = normalizeText(cells[9].textContent);
-            var availableValue = normalizeText(cells[10].textContent);
-            var importSourceValue = normalizeText(row.getAttribute('data-import-source'));
-
-            var textPass =
-                textMatches(idValue, idFilter, matchMode) &&
-                textMatches(nameValue, nameFilter, matchMode) &&
-                textMatches(emailValue, emailFilter, matchMode) &&
-                textMatches(departmentValue, departmentFilter, matchMode) &&
-                textMatches(titleValue, titleFilter, matchMode);
-
-            var typePass = true;
-            if (typeFilter === 'lecturer') {
-                typePass = typeValue === 'lecturer';
-            } else if (typeFilter === 'industry_supervisor') {
-                typePass = typeValue.indexOf('supervisor') !== -1;
-            }
-
-            var importPass = true;
-            if (importFilter === 'manual') {
-                importPass = importValue === 'manual';
-            } else if (importFilter === 'csv') {
-                importPass = importValue !== 'manual';
-                if (importPass && csvFileNameFilter !== 'all') {
-                    importPass = importSourceValue === normalizeText(csvFileNameFilter);
+            window.openImportModal = function () {
+                if (!modalOverlay) {
+                    return;
                 }
-            }
+                modalOverlay.classList.add('open');
+                modalOverlay.setAttribute('aria-hidden', 'false');
+            };
 
-            var availablePass = true;
-            if (availableFilter === 'yes') {
-                availablePass = availableValue === 'yes';
-            } else if (availableFilter === 'no') {
-                availablePass = availableValue === 'no';
-            }
-
-            var isVisible = textPass && typePass && importPass && availablePass;
-            row.style.display = isVisible ? '' : 'none';
-
-            if (!isVisible) {
-                var rowCheckbox = row.querySelector('.assessor-select-checkbox');
-                if (rowCheckbox) {
-                    rowCheckbox.checked = false;
+            window.closeImportModal = function () {
+                if (!modalOverlay) {
+                    return;
                 }
-            }
-        });
+                modalOverlay.classList.remove('open');
+                modalOverlay.setAttribute('aria-hidden', 'true');
+                if (importForm) {
+                    importForm.reset();
+                }
+                if (messageContainer) {
+                    messageContainer.innerHTML = '';
+                }
+            };
 
-        renumberVisibleAssessorRows();
-        refreshSelectionState();
-    }
-
-    function renumberVisibleAssessorRows() {
-        if (!assessorsTableBody) {
-            return;
-        }
-
-        var rows = assessorsTableBody.querySelectorAll('tr');
-        var counter = 1;
-
-        rows.forEach(function (row) {
-            if (row.style.display === 'none') {
-                return;
+            if (modalOverlay) {
+                modalOverlay.addEventListener('click', function (event) {
+                    if (event.target === modalOverlay) {
+                        closeImportModal();
+                    }
+                });
             }
 
-            var numberCell = row.querySelector('.assessor-row-number');
-            if (!numberCell) {
-                return;
+            if (addAssessorFoldBtn && addAssessorPanel) {
+                addAssessorFoldBtn.addEventListener('click', function () {
+                    var isExpanded = addAssessorFoldBtn.getAttribute('aria-expanded') === 'true';
+                    addAssessorPanel.hidden = isExpanded;
+                    addAssessorFoldBtn.setAttribute('aria-expanded', isExpanded ? 'false' : 'true');
+                    addAssessorFoldBtn.textContent = isExpanded ? 'v' : '^';
+                });
             }
 
-            numberCell.innerHTML = '<strong>' + counter + '</strong>';
-            counter++;
-        });
-    }
-
-    function getVisibleRowCheckboxes() {
-        if (!assessorsTableBody) {
-            return [];
-        }
-
-        var allCheckboxes = assessorsTableBody.querySelectorAll('.assessor-select-checkbox');
-        var visibleCheckboxes = [];
-
-        allCheckboxes.forEach(function (checkbox) {
-            var row = checkbox.closest('tr');
-            if (row && row.style.display !== 'none') {
-                visibleCheckboxes.push(checkbox);
+            function getAssessorMatchMode() {
+                var checked = document.querySelector('input[name="assessor-filter-match-mode"]:checked');
+                return checked ? checked.value : 'startsWith';
             }
-        });
 
-        return visibleCheckboxes;
-    }
-
-    function refreshSelectionState() {
-        var visibleCheckboxes = getVisibleRowCheckboxes();
-        var checkedCount = 0;
-
-        visibleCheckboxes.forEach(function (checkbox) {
-            if (checkbox.checked) {
-                checkedCount++;
+            function normalizeText(value) {
+                return (value || '').toString().trim().toLowerCase();
             }
-        });
 
-        if (selectedAssessorDeleteBtn) {
-            selectedAssessorDeleteBtn.style.display = checkedCount > 0 ? 'inline-flex' : 'none';
-        }
+            function textMatches(cellValue, filterValue, matchMode) {
+                if (!filterValue) {
+                    return true;
+                }
 
-        if (selectedAssessorExportBtn) {
-            selectedAssessorExportBtn.style.display = checkedCount > 0 ? 'inline-flex' : 'none';
-        }
+                var source = normalizeText(cellValue);
+                var filter = normalizeText(filterValue);
 
-        if (selectedAssessorResetBtn) {
-            selectedAssessorResetBtn.style.display = checkedCount > 0 ? 'inline-flex' : 'none';
-        }
+                if (matchMode === 'includes') {
+                    return source.indexOf(filter) !== -1;
+                }
 
-        if (selectAllAssessors) {
-            if (visibleCheckboxes.length === 0) {
-                selectAllAssessors.checked = false;
-                selectAllAssessors.indeterminate = false;
-            } else if (checkedCount === 0) {
-                selectAllAssessors.checked = false;
-                selectAllAssessors.indeterminate = false;
-            } else if (checkedCount === visibleCheckboxes.length) {
-                selectAllAssessors.checked = true;
-                selectAllAssessors.indeterminate = false;
-            } else {
-                selectAllAssessors.checked = false;
-                selectAllAssessors.indeterminate = true;
+                return source.indexOf(filter) === 0;
             }
-        }
-    }
 
-    function resetAssessorTableFilter() {
-        document.getElementById('filter-assessor-id').value = '';
-        document.getElementById('filter-assessor-name').value = '';
-        document.getElementById('filter-assessor-email').value = '';
-        document.getElementById('filter-assessor-department').value = '';
-        document.getElementById('filter-assessor-title').value = '';
-        document.getElementById('filter-assessor-type').value = 'all';
-        document.getElementById('filter-assessor-import').value = 'all';
-        document.getElementById('filter-assessor-csv-file-name').value = 'all';
-        if (window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
-            window.jQuery('#filter-assessor-csv-file-name').trigger('change.select2');
-        }
-        document.getElementById('filter-assessor-available').value = 'all';
-
-        var startsWith = document.querySelector('input[name="assessor-filter-match-mode"][value="startsWith"]');
-        if (startsWith) {
-            startsWith.checked = true;
-        }
-
-        toggleAssessorCsvSearchField();
-        applyAssessorTableFilter();
-    }
-
-    function updateColumnButtonState(button, isHidden) {
-        if (!button) {
-            return;
-        }
-
-        button.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
-    }
-
-    if (assessorsTable && assessorColumnVisibilityButtons.length > 0) {
-        assessorColumnVisibilityButtons.forEach(function (button) {
-            function toggleColumn() {
-                var columnKey = button.getAttribute('data-column-key');
-                if (!columnKey) {
+            function toggleAssessorCsvSearchField() {
+                if (!assessorImportSelect || !assessorCsvFileSearchField) {
                     return;
                 }
 
-                var tableClassName = 'col-hidden-' + columnKey;
-                var isHidden = assessorsTable.classList.toggle(tableClassName);
-                updateColumnButtonState(button, isHidden);
+                assessorCsvFileSearchField.hidden = assessorImportSelect.value !== 'csv';
             }
 
-            button.addEventListener('click', function () {
-                toggleColumn();
-            });
-
-            button.addEventListener('keydown', function (event) {
-                if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    toggleColumn();
+            function applyAssessorTableFilter() {
+                if (!assessorsTableBody) {
+                    return;
                 }
-            });
-        });
-    }
 
-    if (assessorFilterToggleBtn && assessorFilterPanel) {
-        assessorFilterToggleBtn.addEventListener('click', function () {
-            var isHidden = assessorFilterPanel.hidden;
-            assessorFilterPanel.hidden = !isHidden;
-            assessorFilterToggleBtn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
-        });
-    }
+                var matchMode = getAssessorMatchMode();
+                var idFilter = document.getElementById('filter-assessor-id').value;
+                var nameFilter = document.getElementById('filter-assessor-name').value;
+                var emailFilter = document.getElementById('filter-assessor-email').value;
+                var departmentFilter = document.getElementById('filter-assessor-department').value;
+                var titleFilter = document.getElementById('filter-assessor-title').value;
+                var typeFilter = document.getElementById('filter-assessor-type').value;
+                var importFilter = document.getElementById('filter-assessor-import').value;
+                var csvFileNameFilter = document.getElementById('filter-assessor-csv-file-name').value;
+                var availableFilter = document.getElementById('filter-assessor-available').value;
 
-    if (assessorFilterApplyBtn) {
-        assessorFilterApplyBtn.addEventListener('click', applyAssessorTableFilter);
-    }
+                var rows = assessorsTableBody.querySelectorAll('tr');
+                rows.forEach(function (row) {
+                    var cells = row.querySelectorAll('td');
+                    if (cells.length < 11) {
+                        return;
+                    }
 
-    if (assessorFilterResetBtn) {
-        assessorFilterResetBtn.addEventListener('click', resetAssessorTableFilter);
-    }
+                    var idValue = cells[2].textContent;
+                    var nameValue = cells[3].textContent;
+                    var emailValue = cells[4].textContent;
+                    var departmentValue = cells[5].textContent;
+                    var titleValue = cells[6].textContent;
+                    var typeValue = normalizeText(cells[8].textContent);
+                    var importValue = normalizeText(cells[9].textContent);
+                    var availableValue = normalizeText(cells[10].textContent);
+                    var importSourceValue = normalizeText(row.getAttribute('data-import-source'));
 
-    if (assessorImportSelect) {
-        assessorImportSelect.addEventListener('change', function () {
-            toggleAssessorCsvSearchField();
-            applyAssessorTableFilter();
-        });
-    }
+                    var textPass =
+                        textMatches(idValue, idFilter, matchMode) &&
+                        textMatches(nameValue, nameFilter, matchMode) &&
+                        textMatches(emailValue, emailFilter, matchMode) &&
+                        textMatches(departmentValue, departmentFilter, matchMode) &&
+                        textMatches(titleValue, titleFilter, matchMode);
 
-    if (assessorCsvFileNameSelect) {
-        assessorCsvFileNameSelect.addEventListener('change', applyAssessorTableFilter);
-    }
+                    var typePass = true;
+                    if (typeFilter === 'lecturer') {
+                        typePass = typeValue === 'lecturer';
+                    } else if (typeFilter === 'industry_supervisor') {
+                        typePass = typeValue.indexOf('supervisor') !== -1;
+                    }
 
-    if (assessorsTableBody) {
-        assessorsTableBody.addEventListener('change', function (event) {
-            if (event.target && event.target.classList.contains('assessor-select-checkbox')) {
+                    var importPass = true;
+                    if (importFilter === 'manual') {
+                        importPass = importValue === 'manual';
+                    } else if (importFilter === 'csv') {
+                        importPass = importValue !== 'manual';
+                        if (importPass && csvFileNameFilter !== 'all') {
+                            importPass = importSourceValue === normalizeText(csvFileNameFilter);
+                        }
+                    }
+
+                    var availablePass = true;
+                    if (availableFilter === 'yes') {
+                        availablePass = availableValue === 'yes';
+                    } else if (availableFilter === 'no') {
+                        availablePass = availableValue === 'no';
+                    }
+
+                    var isVisible = textPass && typePass && importPass && availablePass;
+                    row.style.display = isVisible ? '' : 'none';
+
+                    if (!isVisible) {
+                        var rowCheckbox = row.querySelector('.assessor-select-checkbox');
+                        if (rowCheckbox) {
+                            rowCheckbox.checked = false;
+                        }
+                    }
+                });
+
+                renumberVisibleAssessorRows();
                 refreshSelectionState();
             }
-        });
-    }
 
-    if (selectAllAssessors) {
-        selectAllAssessors.addEventListener('change', function () {
-            var checked = selectAllAssessors.checked;
-            var visibleCheckboxes = getVisibleRowCheckboxes();
+            function renumberVisibleAssessorRows() {
+                if (!assessorsTableBody) {
+                    return;
+                }
 
-            visibleCheckboxes.forEach(function (checkbox) {
-                checkbox.checked = checked;
-            });
+                var rows = assessorsTableBody.querySelectorAll('tr');
+                var counter = 1;
 
+                rows.forEach(function (row) {
+                    if (row.style.display === 'none') {
+                        return;
+                    }
+
+                    var numberCell = row.querySelector('.assessor-row-number');
+                    if (!numberCell) {
+                        return;
+                    }
+
+                    numberCell.innerHTML = '<strong>' + counter + '</strong>';
+                    counter++;
+                });
+            }
+
+            function getVisibleRowCheckboxes() {
+                if (!assessorsTableBody) {
+                    return [];
+                }
+
+                var allCheckboxes = assessorsTableBody.querySelectorAll('.assessor-select-checkbox');
+                var visibleCheckboxes = [];
+
+                allCheckboxes.forEach(function (checkbox) {
+                    var row = checkbox.closest('tr');
+                    if (row && row.style.display !== 'none') {
+                        visibleCheckboxes.push(checkbox);
+                    }
+                });
+
+                return visibleCheckboxes;
+            }
+
+            function refreshSelectionState() {
+                var visibleCheckboxes = getVisibleRowCheckboxes();
+                var checkedCount = 0;
+
+                visibleCheckboxes.forEach(function (checkbox) {
+                    if (checkbox.checked) {
+                        checkedCount++;
+                    }
+                });
+
+                if (selectedAssessorDeleteBtn) {
+                    selectedAssessorDeleteBtn.style.display = checkedCount > 0 ? 'inline-flex' : 'none';
+                }
+
+                if (selectedAssessorExportBtn) {
+                    selectedAssessorExportBtn.style.display = checkedCount > 0 ? 'inline-flex' : 'none';
+                }
+
+                if (selectedAssessorResetBtn) {
+                    selectedAssessorResetBtn.style.display = checkedCount > 0 ? 'inline-flex' : 'none';
+                }
+
+                if (selectAllAssessors) {
+                    if (visibleCheckboxes.length === 0) {
+                        selectAllAssessors.checked = false;
+                        selectAllAssessors.indeterminate = false;
+                    } else if (checkedCount === 0) {
+                        selectAllAssessors.checked = false;
+                        selectAllAssessors.indeterminate = false;
+                    } else if (checkedCount === visibleCheckboxes.length) {
+                        selectAllAssessors.checked = true;
+                        selectAllAssessors.indeterminate = false;
+                    } else {
+                        selectAllAssessors.checked = false;
+                        selectAllAssessors.indeterminate = true;
+                    }
+                }
+            }
+
+            function resetAssessorTableFilter() {
+                document.getElementById('filter-assessor-id').value = '';
+                document.getElementById('filter-assessor-name').value = '';
+                document.getElementById('filter-assessor-email').value = '';
+                document.getElementById('filter-assessor-department').value = '';
+                document.getElementById('filter-assessor-title').value = '';
+                document.getElementById('filter-assessor-type').value = 'all';
+                document.getElementById('filter-assessor-import').value = 'all';
+                document.getElementById('filter-assessor-csv-file-name').value = 'all';
+                if (window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
+                    window.jQuery('#filter-assessor-csv-file-name').trigger('change.select2');
+                }
+                document.getElementById('filter-assessor-available').value = 'all';
+
+                var startsWith = document.querySelector('input[name="assessor-filter-match-mode"][value="startsWith"]');
+                if (startsWith) {
+                    startsWith.checked = true;
+                }
+
+                toggleAssessorCsvSearchField();
+                applyAssessorTableFilter();
+            }
+
+            function updateColumnButtonState(button, isHidden) {
+                if (!button) {
+                    return;
+                }
+
+                button.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
+            }
+
+            if (assessorsTable && assessorColumnVisibilityButtons.length > 0) {
+                assessorColumnVisibilityButtons.forEach(function (button) {
+                    function toggleColumn() {
+                        var columnKey = button.getAttribute('data-column-key');
+                        if (!columnKey) {
+                            return;
+                        }
+
+                        var tableClassName = 'col-hidden-' + columnKey;
+                        var isHidden = assessorsTable.classList.toggle(tableClassName);
+                        updateColumnButtonState(button, isHidden);
+                    }
+
+                    button.addEventListener('click', function () {
+                        toggleColumn();
+                    });
+
+                    button.addEventListener('keydown', function (event) {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            toggleColumn();
+                        }
+                    });
+                });
+            }
+
+            if (assessorFilterToggleBtn && assessorFilterPanel) {
+                assessorFilterToggleBtn.addEventListener('click', function () {
+                    var isHidden = assessorFilterPanel.hidden;
+                    assessorFilterPanel.hidden = !isHidden;
+                    assessorFilterToggleBtn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+                });
+            }
+
+            if (assessorFilterApplyBtn) {
+                assessorFilterApplyBtn.addEventListener('click', applyAssessorTableFilter);
+            }
+
+            if (assessorFilterResetBtn) {
+                assessorFilterResetBtn.addEventListener('click', resetAssessorTableFilter);
+            }
+
+            if (assessorImportSelect) {
+                assessorImportSelect.addEventListener('change', function () {
+                    toggleAssessorCsvSearchField();
+                    applyAssessorTableFilter();
+                });
+            }
+
+            if (assessorCsvFileNameSelect) {
+                assessorCsvFileNameSelect.addEventListener('change', applyAssessorTableFilter);
+            }
+
+            if (assessorsTableBody) {
+                assessorsTableBody.addEventListener('change', function (event) {
+                    if (event.target && event.target.classList.contains('assessor-select-checkbox')) {
+                        refreshSelectionState();
+                    }
+                });
+            }
+
+            if (selectAllAssessors) {
+                selectAllAssessors.addEventListener('change', function () {
+                    var checked = selectAllAssessors.checked;
+                    var visibleCheckboxes = getVisibleRowCheckboxes();
+
+                    visibleCheckboxes.forEach(function (checkbox) {
+                        checkbox.checked = checked;
+                    });
+
+                    refreshSelectionState();
+                });
+            }
+
+            toggleAssessorCsvSearchField();
+            renumberVisibleAssessorRows();
             refreshSelectionState();
         });
-    }
-
-    toggleAssessorCsvSearchField();
-    renumberVisibleAssessorRows();
-    refreshSelectionState();
-});
-</script>
-<?php if ($open_import_modal): ?>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    if (typeof openImportModal === 'function') {
-        openImportModal();
-    }
-});
-</script>
-<?php endif; ?>
+    </script>
+    <?php if ($open_import_modal): ?>
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                if (typeof openImportModal === 'function') {
+                    openImportModal();
+                }
+            });
+        </script>
+    <?php endif; ?>
 
 </body>
+
 </html>

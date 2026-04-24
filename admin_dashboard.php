@@ -123,12 +123,18 @@ $distribution_data = [
 
 while ($row = $distribution_result->fetch_assoc()) {
     $score = $row['avg_score'];
-    if ($score >= 90) $distribution_data['90-100']++;
-    elseif ($score >= 80) $distribution_data['80-89']++;
-    elseif ($score >= 70) $distribution_data['70-79']++;
-    elseif ($score >= 60) $distribution_data['60-69']++;
-    elseif ($score >= 50) $distribution_data['50-59']++;
-    else $distribution_data['Below 50']++;
+    if ($score >= 90)
+        $distribution_data['90-100']++;
+    elseif ($score >= 80)
+        $distribution_data['80-89']++;
+    elseif ($score >= 70)
+        $distribution_data['70-79']++;
+    elseif ($score >= 60)
+        $distribution_data['60-69']++;
+    elseif ($score >= 50)
+        $distribution_data['50-59']++;
+    else
+        $distribution_data['Below 50']++;
 }
 
 $labels = array_keys($distribution_data);
@@ -148,6 +154,7 @@ $conn->close();
 
 <!DOCTYPE html>
 <html>
+
 <head>
     <title>Admin Dashboard - DIB Group 11</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -167,6 +174,11 @@ $conn->close();
             <div class="collapse navbar-collapse" id="navbar">
                 <ul class="navbar-nav ms-auto mt-2">
                     <li class="nav-item">
+                        <a class="nav-link navbar-history" href="history_log.php">
+                            History Log
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link navbar-logout" href="logout.php">
                             Log Out
                         </a>
@@ -177,30 +189,34 @@ $conn->close();
     </nav>
 
     <h1 class="admin-role">Role: <?php echo htmlspecialchars(ucfirst(strtolower($_SESSION['role'] ?? 'user'))); ?> </h1>
-    
+
     <!-- Dashboard Menu -->
     <table class="dashboard-table">
         <tr>
             <td class="dashboard-td">
                 <a href="manage.php" class="no-decoration">
-                    <div class="dashboard-box">📚 Manage Students<br><small>(<?php echo $total_students; ?> registered)</small></div>
+                    <div class="dashboard-box">📚 Manage Students<br><small>(<?php echo $total_students; ?>
+                            registered)</small></div>
                 </a>
             </td>
             <td class="dashboard-td">
                 <a href="assessors.php" class="no-decoration">
-                    <div class="dashboard-box">👥 Manage Assessors<br><small>(<?php echo $total_assessors; ?> assessors)</small></div>
+                    <div class="dashboard-box">👥 Manage Assessors<br><small>(<?php echo $total_assessors; ?>
+                            assessors)</small></div>
                 </a>
             </td>
         </tr>
         <tr>
             <td class="dashboard-td">
                 <a href="internships.php" class="no-decoration">
-                    <div class="dashboard-box">📋 Manage Internships<br><small>(<?php echo $total_internships; ?> internships)</small></div>
+                    <div class="dashboard-box">📋 Manage Internships<br><small>(<?php echo $total_internships; ?>
+                            internships)</small></div>
                 </a>
             </td>
             <td class="dashboard-td">
                 <a href="results.php" class="no-decoration">
-                    <div class="dashboard-box">📊 View Internship Results<br><small>(<?php echo $total_assessed; ?> assessed)</small></div>
+                    <div class="dashboard-box">📊 View Internship Results<br><small>(<?php echo $total_assessed; ?>
+                            assessed)</small></div>
                 </a>
             </td>
         </tr>
@@ -209,7 +225,7 @@ $conn->close();
     <!-- Analytics Dashboard Section -->
     <div class="analytics-section">
         <h2 class="analytics-title">📈 Analytics Dashboard</h2>
-        
+
         <!-- Statistics Cards Row -->
         <div class="row g-4">
             <div class="col-md-3 col-sm-6">
@@ -246,7 +262,8 @@ $conn->close();
             <div class="col-12">
                 <div class="info-card p-3">
                     <small class="text-muted">
-                        ! Scores shown are the <strong>average of Lecturer and Supervisor assessments</strong> when both are available.
+                        ! Scores shown are the <strong>average of Lecturer and Supervisor assessments</strong> when both
+                        are available.
                         If only one assessor has submitted, that score is used.
                     </small>
                 </div>
@@ -278,10 +295,10 @@ $conn->close();
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php 
+                                <?php
                                 $rank = 1;
                                 $has_data = false;
-                                while ($student = $top_students->fetch_assoc()): 
+                                while ($student = $top_students->fetch_assoc()):
                                     $has_data = true;
                                     $status = $student['final_score'] >= 50 ? 'Pass' : 'Fail';
                                     $badge_class = $student['final_score'] >= 50 ? 'badge-pass' : 'badge-fail';
@@ -293,14 +310,18 @@ $conn->close();
                                     } elseif ($student['supervisor_score']) {
                                         $tooltip = "Supervisor: {$student['supervisor_score']}% (Lecturer not yet graded)";
                                     }
-                                ?>
+                                    ?>
                                     <tr title="<?php echo htmlspecialchars($tooltip); ?>">
                                         <td>
-                                            <?php 
-                                            if ($rank == 1) echo "🥇";
-                                            elseif ($rank == 2) echo "🥈";
-                                            elseif ($rank == 3) echo "🥉";
-                                            else echo "#" . $rank;
+                                            <?php
+                                            if ($rank == 1)
+                                                echo "🥇";
+                                            elseif ($rank == 2)
+                                                echo "🥈";
+                                            elseif ($rank == 3)
+                                                echo "🥉";
+                                            else
+                                                echo "#" . $rank;
                                             ?>
                                         </td>
                                         <td><?php echo htmlspecialchars($student['student_name']); ?></td>
@@ -308,11 +329,11 @@ $conn->close();
                                         <td class="score-highlight"><?php echo $student['final_score']; ?>%</td>
                                         <td><span class="<?php echo $badge_class; ?>"><?php echo $status; ?></span></td>
                                     </tr>
-                                <?php 
-                                $rank++;
-                                endwhile; 
-                                if (!$has_data): 
-                                ?>
+                                    <?php
+                                    $rank++;
+                                endwhile;
+                                if (!$has_data):
+                                    ?>
                                     <tr>
                                         <td colspan="5" class="text-center text-muted py-4">
                                             No assessment data available yet.
@@ -331,4 +352,5 @@ $conn->close();
         initDashboardChart(<?php echo json_encode($labels); ?>, <?php echo json_encode($data); ?>);
     </script>
 </body>
+
 </html>

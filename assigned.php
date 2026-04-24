@@ -63,8 +63,8 @@ $result = $stmt->get_result();
 $assigned_rows = [];
 $csv_sources = [];
 while ($row = $result->fetch_assoc()) {
-    $is_csv = isset($row['import_from_csv']) && (int)$row['import_from_csv'] === 1;
-    $source_name = trim((string)($row['import_file_name'] ?? ''));
+    $is_csv = isset($row['import_from_csv']) && (int) $row['import_from_csv'] === 1;
+    $source_name = trim((string) ($row['import_file_name'] ?? ''));
 
     $row['import_type'] = $is_csv ? 'csv' : 'manual';
     $row['import_source'] = $is_csv ? ($source_name !== '' ? $source_name : 'csv_import') : 'manual';
@@ -81,6 +81,7 @@ sort($csv_source_list, SORT_NATURAL | SORT_FLAG_CASE);
 ?>
 
 <html>
+
 <head>
     <title>My Assigned Students - <?php echo htmlspecialchars($assessor_role); ?></title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -88,316 +89,320 @@ sort($csv_source_list, SORT_NATURAL | SORT_FLAG_CASE);
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
 </head>
+
 <body class="background">
 
-<!-- Navbar -->
-<nav class="navbar navbar-expand-md navbar-dark main-navbar">
-    <div class="container-fluid">
-        <a class="navbar-brand navbar-home" href="main.php">Home</a>
-        <div class="collapse navbar-collapse" id="navbar">
-            <ul class="navbar-nav ms-auto mt-2">
-                <li class="nav-item">
-                    <a class="nav-link navbar-logout" href="logout.php">Log Out</a>
-                </li>
-            </ul>
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-md navbar-dark main-navbar">
+        <div class="container-fluid">
+            <a class="navbar-brand navbar-home" href="main.php">Home</a>
+            <div class="collapse navbar-collapse" id="navbar">
+                <ul class="navbar-nav ms-auto mt-2">
+                    <li class="nav-item">
+                        <a class="nav-link navbar-logout" href="logout.php">Log Out</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <br>
+    <div class="results-header-row">
+        <a href="assessor_dashboard.php" class="header-action-btn back-link-btn">Back</a>
+        <h2 class="page-title">
+            My Assigned Students
+            <span class="role-badge"><?php echo htmlspecialchars($assessor_role); ?></span>
+        </h2>
+        <div class="header-action-spacer" aria-hidden="true"></div>
+    </div>
+
+    <!-- Filter Panel -->
+    <div id="filter-panel" class="filter-panel" hidden>
+        <div class="filter-panel-inner">
+            <h3 class="filter-title">Filter Options</h3>
+            <div class="filter-mode-selector">
+                <label class="filter-mode-label">
+                    <input type="radio" name="filter-match-mode" value="startsWith" checked> Starts with
+                </label>
+                <label class="filter-mode-label">
+                    <input type="radio" name="filter-match-mode" value="includes"> Includes
+                </label>
+            </div>
+            <div class="filter-grid">
+                <div class="filter-field">
+                    <label for="filter-student-id">Student ID</label>
+                    <input type="text" id="filter-student-id" class="filter-input" placeholder="Search Student ID">
+                </div>
+                <div class="filter-field">
+                    <label for="filter-student-name">Student Name</label>
+                    <input type="text" id="filter-student-name" class="filter-input" placeholder="Search Student Name">
+                </div>
+                <div class="filter-field">
+                    <label for="filter-company">Company</label>
+                    <input type="text" id="filter-company" class="filter-input" placeholder="Search Company">
+                </div>
+                <div class="filter-field">
+                    <label for="filter-import-from">Import From</label>
+                    <select id="filter-import-from" class="filter-input">
+                        <option value="all">All</option>
+                        <option value="manual">manual</option>
+                        <option value="csv">csv</option>
+                    </select>
+                </div>
+                <div class="filter-field" id="csv-file-select-field" hidden>
+                    <label for="filter-csv-file">CSV File</label>
+                    <select id="filter-csv-file" class="filter-input">
+                        <option value="all">All CSV Files</option>
+                        <?php foreach ($csv_source_list as $csv_file): ?>
+                            <option value="<?php echo htmlspecialchars($csv_file); ?>">
+                                <?php echo htmlspecialchars($csv_file); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+            <div class="filter-actions">
+                <button type="button" id="filter-reset-btn" class="filter-btn reset-btn">Reset</button>
+                <button type="button" id="filter-apply-btn" class="filter-btn apply-btn">Apply</button>
+            </div>
         </div>
     </div>
-</nav>
 
-<br>
-<div class="results-header-row">
-    <a href="assessor_dashboard.php" class="header-action-btn back-link-btn">Back</a>
-    <h2 class="page-title">
-        My Assigned Students 
-        <span class="role-badge"><?php echo htmlspecialchars($assessor_role); ?></span>
-    </h2>
-    <div class="header-action-spacer" aria-hidden="true"></div>
-</div>
-
-<!-- Filter Panel -->
-<div id="filter-panel" class="filter-panel" hidden>
-    <div class="filter-panel-inner">
-        <h3 class="filter-title">Filter Options</h3>
-        <div class="filter-mode-selector">
-            <label class="filter-mode-label">
-                <input type="radio" name="filter-match-mode" value="startsWith" checked> Starts with
-            </label>
-            <label class="filter-mode-label">
-                <input type="radio" name="filter-match-mode" value="includes"> Includes
-            </label>
+    <!-- Assigned Students Table -->
+    <div class="table-wrapper">
+        <div class="d-flex justify-content-end mb-2">
+            <button type="button" id="filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false"
+                aria-controls="filter-panel">
+                Filter
+            </button>
         </div>
-        <div class="filter-grid">
-            <div class="filter-field">
-                <label for="filter-student-id">Student ID</label>
-                <input type="text" id="filter-student-id" class="filter-input" placeholder="Search Student ID">
-            </div>
-            <div class="filter-field">
-                <label for="filter-student-name">Student Name</label>
-                <input type="text" id="filter-student-name" class="filter-input" placeholder="Search Student Name">
-            </div>
-            <div class="filter-field">
-                <label for="filter-company">Company</label>
-                <input type="text" id="filter-company" class="filter-input" placeholder="Search Company">
-            </div>
-            <div class="filter-field">
-                <label for="filter-import-from">Import From</label>
-                <select id="filter-import-from" class="filter-input">
-                    <option value="all">All</option>
-                    <option value="manual">manual</option>
-                    <option value="csv">csv</option>
-                </select>
-            </div>
-            <div class="filter-field" id="csv-file-select-field" hidden>
-                <label for="filter-csv-file">CSV File</label>
-                <select id="filter-csv-file" class="filter-input">
-                    <option value="all">All CSV Files</option>
-                    <?php foreach ($csv_source_list as $csv_file): ?>
-                        <option value="<?php echo htmlspecialchars($csv_file); ?>"><?php echo htmlspecialchars($csv_file); ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-        </div>
-        <div class="filter-actions">
-            <button type="button" id="filter-reset-btn" class="filter-btn reset-btn">Reset</button>
-            <button type="button" id="filter-apply-btn" class="filter-btn apply-btn">Apply</button>
-        </div>
-    </div>
-</div>
-
-<!-- Assigned Students Table -->
-<div class="table-wrapper">
-    <div class="d-flex justify-content-end mb-2">
-        <button type="button" id="filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false" aria-controls="filter-panel">
-            Filter
-        </button>
-    </div>
-    <div class="table-responsive">
-        <table class="table table-bordered assigned-table assigned-students-table" id="assigned-table">
-            <thead class="table-dark">
-                <tr>
-                    <th>Student ID</th>
-                    <th>Name</th>
-                    <th>Programme ID</th>
-                    <th>Programme Name</th>
-                    <th>Company</th>
-                    <th>Duration</th>
-                </tr>
-            </thead>
-            <tbody id="assigned-table-body">
-                <?php if (empty($assigned_rows)): ?>
-                    <tr id="no-data-row">
-                        <td colspan="6" class="text-center text-muted">
-                            No students assigned to you as <?php echo htmlspecialchars($assessor_role); ?>.
-                        </td>
+        <div class="table-responsive">
+            <table class="table table-bordered assigned-table assigned-students-table" id="assigned-table">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Student ID</th>
+                        <th>Name</th>
+                        <th>Programme ID</th>
+                        <th>Programme Name</th>
+                        <th>Company</th>
+                        <th>Duration</th>
                     </tr>
-                <?php else: ?>
-                    <?php foreach ($assigned_rows as $row): ?>
-                        <tr data-import-type="<?php echo htmlspecialchars($row['import_type']); ?>" 
-                            data-import-source="<?php echo htmlspecialchars($row['import_source']); ?>">
-                            <td class="id-col"><?php echo htmlspecialchars($row['student_id']); ?></td>
-                            <td class="name-col"><?php echo htmlspecialchars($row['student_name']); ?></td>
-                            <td><?php echo htmlspecialchars($row['programme_id']); ?></td>
-                            <td><?php echo htmlspecialchars($row['programme_name']); ?></td>
-                            <td class="company-col"><?php echo htmlspecialchars($row['company_name']); ?></td>
-                            <td class="duration-col">
-                                <?php 
-                                if (!empty($row['start_date']) && !empty($row['end_date'])) {
-                                    echo date('d M Y', strtotime($row['start_date'])) . ' - ' . date('d M Y', strtotime($row['end_date']));
-                                } else {
-                                    echo '—';
-                                }
-                                ?>
+                </thead>
+                <tbody id="assigned-table-body">
+                    <?php if (empty($assigned_rows)): ?>
+                        <tr id="no-data-row">
+                            <td colspan="6" class="text-center text-muted">
+                                No students assigned to you as <?php echo htmlspecialchars($assessor_role); ?>.
                             </td>
                         </tr>
-                    <?php endforeach; ?>
-                <?php endif; ?>
-            </tbody>
-        </table>
+                    <?php else: ?>
+                        <?php foreach ($assigned_rows as $row): ?>
+                            <tr data-import-type="<?php echo htmlspecialchars($row['import_type']); ?>"
+                                data-import-source="<?php echo htmlspecialchars($row['import_source']); ?>">
+                                <td class="id-col"><?php echo htmlspecialchars($row['student_id']); ?></td>
+                                <td class="name-col"><?php echo htmlspecialchars($row['student_name']); ?></td>
+                                <td><?php echo htmlspecialchars($row['programme_id']); ?></td>
+                                <td><?php echo htmlspecialchars($row['programme_name']); ?></td>
+                                <td class="company-col"><?php echo htmlspecialchars($row['company_name']); ?></td>
+                                <td class="duration-col">
+                                    <?php
+                                    if (!empty($row['start_date']) && !empty($row['end_date'])) {
+                                        echo date('d M Y', strtotime($row['start_date'])) . ' - ' . date('d M Y', strtotime($row['end_date']));
+                                    } else {
+                                        echo '—';
+                                    }
+                                    ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
     </div>
-</div>
 
-<script>
-// Self-contained filter functionality for assigned.php
-document.addEventListener('DOMContentLoaded', function() {
-    console.log('DOM loaded - initializing filters');
-    
-    // Get all filter elements
-    const filterToggleBtn = document.getElementById('filter-toggle-btn');
-    const filterPanel = document.getElementById('filter-panel');
-    const filterStudentId = document.getElementById('filter-student-id');
-    const filterStudentName = document.getElementById('filter-student-name');
-    const filterCompany = document.getElementById('filter-company');
-    const filterImportFrom = document.getElementById('filter-import-from');
-    const filterCsvFile = document.getElementById('filter-csv-file');
-    const filterApplyBtn = document.getElementById('filter-apply-btn');
-    const filterResetBtn = document.getElementById('filter-reset-btn');
-    const csvFileSelectField = document.getElementById('csv-file-select-field');
-    const tableBody = document.getElementById('assigned-table-body');
-    
-    if (!filterToggleBtn || !filterPanel) {
-        console.log('Filter elements not found');
-        return;
-    }
-    
-    // Toggle filter panel visibility
-    filterToggleBtn.addEventListener('click', function(e) {
-        e.preventDefault();
-        const isHidden = filterPanel.hasAttribute('hidden');
-        if (isHidden) {
-            filterPanel.removeAttribute('hidden');
-            filterToggleBtn.setAttribute('aria-expanded', 'true');
-        } else {
-            filterPanel.setAttribute('hidden', 'hidden');
-            filterToggleBtn.setAttribute('aria-expanded', 'false');
-        }
-    });
-    
-    // Toggle CSV file field visibility
-    function toggleCsvFileField() {
-        if (filterImportFrom && csvFileSelectField) {
-            csvFileSelectField.hidden = filterImportFrom.value !== 'csv';
-        }
-    }
-    
-    // Get match mode (startsWith or includes)
-    function getMatchMode() {
-        const checked = document.querySelector('input[name="filter-match-mode"]:checked');
-        return checked ? checked.value : 'startsWith';
-    }
-    
-    // Normalize text for comparison
-    function normalizeText(value) {
-        return (value || '').toString().trim().toLowerCase();
-    }
-    
-    // Check if text matches filter
-    function textMatches(cellValue, filterValue, matchMode) {
-        if (!filterValue) return true;
-        const source = normalizeText(cellValue);
-        const filter = normalizeText(filterValue);
-        if (matchMode === 'includes') {
-            return source.indexOf(filter) !== -1;
-        }
-        return source.indexOf(filter) === 0;
-    }
-    
-    // Apply all filters
-    function applyFilters() {
-        if (!tableBody) return;
-        
-        const matchMode = getMatchMode();
-        const idQuery = filterStudentId ? filterStudentId.value.trim() : '';
-        const nameQuery = filterStudentName ? filterStudentName.value.trim() : '';
-        const companyQuery = filterCompany ? filterCompany.value.trim() : '';
-        const importFromValue = filterImportFrom ? filterImportFrom.value : 'all';
-        const csvFileValue = filterCsvFile ? filterCsvFile.value : 'all';
-        
-        const rows = tableBody.querySelectorAll('tr');
-        let visibleCount = 0;
-        
-        rows.forEach(function(row) {
+    <script>
+        // Self-contained filter functionality for assigned.php
+        document.addEventListener('DOMContentLoaded', function () {
+            console.log('DOM loaded - initializing filters');
 
-            if (row.id === 'no-data-row') {
+            // Get all filter elements
+            const filterToggleBtn = document.getElementById('filter-toggle-btn');
+            const filterPanel = document.getElementById('filter-panel');
+            const filterStudentId = document.getElementById('filter-student-id');
+            const filterStudentName = document.getElementById('filter-student-name');
+            const filterCompany = document.getElementById('filter-company');
+            const filterImportFrom = document.getElementById('filter-import-from');
+            const filterCsvFile = document.getElementById('filter-csv-file');
+            const filterApplyBtn = document.getElementById('filter-apply-btn');
+            const filterResetBtn = document.getElementById('filter-reset-btn');
+            const csvFileSelectField = document.getElementById('csv-file-select-field');
+            const tableBody = document.getElementById('assigned-table-body');
+
+            if (!filterToggleBtn || !filterPanel) {
+                console.log('Filter elements not found');
                 return;
             }
-            
-            const idText = row.querySelector('.id-col')?.textContent || '';
-            const nameText = row.querySelector('.name-col')?.textContent || '';
-            const companyText = row.querySelector('.company-col')?.textContent || '';
-            const importType = row.getAttribute('data-import-type') || '';
-            const importSource = row.getAttribute('data-import-source') || '';
-            
-            const idMatch = textMatches(idText, idQuery, matchMode);
-            const nameMatch = textMatches(nameText, nameQuery, matchMode);
-            const companyMatch = textMatches(companyText, companyQuery, matchMode);
-            
-            let importMatch = true;
-            if (importFromValue === 'manual') {
-                importMatch = importType === 'manual';
-            } else if (importFromValue === 'csv') {
-                importMatch = importType === 'csv';
-                if (importMatch && csvFileValue !== 'all') {
-                    importMatch = importSource === csvFileValue;
-                }
-            }
-            
-            const shouldShow = (idMatch && nameMatch && companyMatch && importMatch);
-            row.style.display = shouldShow ? '' : 'none';
-            if (shouldShow) visibleCount++;
-        });
-        
-        const noDataRow = document.getElementById('no-data-row');
-        if (noDataRow) {
-            noDataRow.style.display = visibleCount === 0 ? '' : 'none';
-        }
-    }
-    
-    // Reset all filters
-    function resetFilters() {
-        if (filterStudentId) filterStudentId.value = '';
-        if (filterStudentName) filterStudentName.value = '';
-        if (filterCompany) filterCompany.value = '';
-        if (filterImportFrom) filterImportFrom.value = 'all';
-        if (filterCsvFile) filterCsvFile.value = 'all';
-        
-        const startsWithMode = document.querySelector('input[name="filter-match-mode"][value="startsWith"]');
-        if (startsWithMode) startsWithMode.checked = true;
-        
-        toggleCsvFileField();
-        applyFilters();
-    }
-    
-    // Event listeners for buttons
-    if (filterApplyBtn) {
-        filterApplyBtn.addEventListener('click', function(e) {
-            e.preventDefault();
-            applyFilters();
-        });
-    }
-    
-    if (filterResetBtn) {
-        filterResetBtn.addEventListener('click', function(e) {
-            e.preventDefault();
-            resetFilters();
-        });
-    }
-    
-    // Event listeners for dropdown changes
-    if (filterImportFrom) {
-        filterImportFrom.addEventListener('change', function() {
-            toggleCsvFileField();
-            applyFilters();
-        });
-    }
-    
-    if (filterCsvFile) {
-        filterCsvFile.addEventListener('change', applyFilters);
-    }
-    
-    // Event listeners for radio buttons
-    const matchModeRadios = document.querySelectorAll('input[name="filter-match-mode"]');
-    matchModeRadios.forEach(radio => {
-        radio.addEventListener('change', applyFilters);
-    });
-    
-    const textInputs = [filterStudentId, filterStudentName, filterCompany];
-    textInputs.forEach(function(input) {
-        if (input) {
-            input.addEventListener('keypress', function(e) {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    applyFilters();
+
+            // Toggle filter panel visibility
+            filterToggleBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                const isHidden = filterPanel.hasAttribute('hidden');
+                if (isHidden) {
+                    filterPanel.removeAttribute('hidden');
+                    filterToggleBtn.setAttribute('aria-expanded', 'true');
+                } else {
+                    filterPanel.setAttribute('hidden', 'hidden');
+                    filterToggleBtn.setAttribute('aria-expanded', 'false');
                 }
             });
-        }
-    });
-    
-    toggleCsvFileField();
-    applyFilters();
-    
-    console.log('Filter initialization complete');
-});
-</script>
+
+            // Toggle CSV file field visibility
+            function toggleCsvFileField() {
+                if (filterImportFrom && csvFileSelectField) {
+                    csvFileSelectField.hidden = filterImportFrom.value !== 'csv';
+                }
+            }
+
+            // Get match mode (startsWith or includes)
+            function getMatchMode() {
+                const checked = document.querySelector('input[name="filter-match-mode"]:checked');
+                return checked ? checked.value : 'startsWith';
+            }
+
+            // Normalize text for comparison
+            function normalizeText(value) {
+                return (value || '').toString().trim().toLowerCase();
+            }
+
+            // Check if text matches filter
+            function textMatches(cellValue, filterValue, matchMode) {
+                if (!filterValue) return true;
+                const source = normalizeText(cellValue);
+                const filter = normalizeText(filterValue);
+                if (matchMode === 'includes') {
+                    return source.indexOf(filter) !== -1;
+                }
+                return source.indexOf(filter) === 0;
+            }
+
+            // Apply all filters
+            function applyFilters() {
+                if (!tableBody) return;
+
+                const matchMode = getMatchMode();
+                const idQuery = filterStudentId ? filterStudentId.value.trim() : '';
+                const nameQuery = filterStudentName ? filterStudentName.value.trim() : '';
+                const companyQuery = filterCompany ? filterCompany.value.trim() : '';
+                const importFromValue = filterImportFrom ? filterImportFrom.value : 'all';
+                const csvFileValue = filterCsvFile ? filterCsvFile.value : 'all';
+
+                const rows = tableBody.querySelectorAll('tr');
+                let visibleCount = 0;
+
+                rows.forEach(function (row) {
+
+                    if (row.id === 'no-data-row') {
+                        return;
+                    }
+
+                    const idText = row.querySelector('.id-col')?.textContent || '';
+                    const nameText = row.querySelector('.name-col')?.textContent || '';
+                    const companyText = row.querySelector('.company-col')?.textContent || '';
+                    const importType = row.getAttribute('data-import-type') || '';
+                    const importSource = row.getAttribute('data-import-source') || '';
+
+                    const idMatch = textMatches(idText, idQuery, matchMode);
+                    const nameMatch = textMatches(nameText, nameQuery, matchMode);
+                    const companyMatch = textMatches(companyText, companyQuery, matchMode);
+
+                    let importMatch = true;
+                    if (importFromValue === 'manual') {
+                        importMatch = importType === 'manual';
+                    } else if (importFromValue === 'csv') {
+                        importMatch = importType === 'csv';
+                        if (importMatch && csvFileValue !== 'all') {
+                            importMatch = importSource === csvFileValue;
+                        }
+                    }
+
+                    const shouldShow = (idMatch && nameMatch && companyMatch && importMatch);
+                    row.style.display = shouldShow ? '' : 'none';
+                    if (shouldShow) visibleCount++;
+                });
+
+                const noDataRow = document.getElementById('no-data-row');
+                if (noDataRow) {
+                    noDataRow.style.display = visibleCount === 0 ? '' : 'none';
+                }
+            }
+
+            // Reset all filters
+            function resetFilters() {
+                if (filterStudentId) filterStudentId.value = '';
+                if (filterStudentName) filterStudentName.value = '';
+                if (filterCompany) filterCompany.value = '';
+                if (filterImportFrom) filterImportFrom.value = 'all';
+                if (filterCsvFile) filterCsvFile.value = 'all';
+
+                const startsWithMode = document.querySelector('input[name="filter-match-mode"][value="startsWith"]');
+                if (startsWithMode) startsWithMode.checked = true;
+
+                toggleCsvFileField();
+                applyFilters();
+            }
+
+            // Event listeners for buttons
+            if (filterApplyBtn) {
+                filterApplyBtn.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    applyFilters();
+                });
+            }
+
+            if (filterResetBtn) {
+                filterResetBtn.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    resetFilters();
+                });
+            }
+
+            // Event listeners for dropdown changes
+            if (filterImportFrom) {
+                filterImportFrom.addEventListener('change', function () {
+                    toggleCsvFileField();
+                    applyFilters();
+                });
+            }
+
+            if (filterCsvFile) {
+                filterCsvFile.addEventListener('change', applyFilters);
+            }
+
+            // Event listeners for radio buttons
+            const matchModeRadios = document.querySelectorAll('input[name="filter-match-mode"]');
+            matchModeRadios.forEach(radio => {
+                radio.addEventListener('change', applyFilters);
+            });
+
+            const textInputs = [filterStudentId, filterStudentName, filterCompany];
+            textInputs.forEach(function (input) {
+                if (input) {
+                    input.addEventListener('keypress', function (e) {
+                        if (e.key === 'Enter') {
+                            e.preventDefault();
+                            applyFilters();
+                        }
+                    });
+                }
+            });
+
+            toggleCsvFileField();
+            applyFilters();
+
+            console.log('Filter initialization complete');
+        });
+    </script>
 
 </body>
+
 </html>

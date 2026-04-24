@@ -130,6 +130,14 @@
     margin-right: 30px;
 }
 
+.navbar-history {
+    font-family: 'Times New Roman', serif;
+    font-weight: bold;
+    font-size: 26px;
+    color: #ffffff;
+    margin-right: 30px;
+}
+
 .dashboard-link {
     text-decoration: none;
 }

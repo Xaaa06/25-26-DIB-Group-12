@@ -1,6 +1,7 @@
 <?php
 session_start();
 include 'config.php';
+include_once 'includes/activity_log.php';
 
 // redirect to login if not authenticated
 if (!isset($_SESSION['user_id']) || !isset($_SESSION['role'])) {
@@ -11,6 +12,7 @@ if (!isset($_SESSION['user_id']) || !isset($_SESSION['role'])) {
 $user_id = $_SESSION['user_id'];
 $role = $_SESSION['role'];
 $page_message = '';
+$actor_user_id = $_SESSION['user_id'] ?? null;
 
 if ($role === 'admin') {
     $dashboard_link = 'admin_dashboard.php';
@@ -67,7 +69,7 @@ if ($role === 'admin') {
 } elseif ($role === 'assessor') {
     $dashboard_link = 'assessor_dashboard.php';
     $assessor_id = $_SESSION['assessor_id'];
-    
+
     // First get the assessor's role
     $role_query = "SELECT assessor_type FROM assessor_profiles WHERE assessor_id = ?";
     $role_stmt = $conn->prepare($role_query);
@@ -77,7 +79,7 @@ if ($role === 'admin') {
     $assessor_role_row = $role_result->fetch_assoc();
     $assessor_role = $assessor_role_row ? $assessor_role_row['assessor_type'] : 'Lecturer';
     $role_stmt->close();
-    
+
     // For assessor: Show only their assigned students with their own assessment scores
     if ($assessor_role === 'Lecturer') {
         $sql = "SELECT
@@ -144,7 +146,7 @@ if ($role === 'admin') {
                     END,
                     students.student_name ASC";
     }
-    
+
     $stmt = $conn->prepare($sql);
     $stmt->bind_param("s", $assessor_id);
 } else {
@@ -156,14 +158,14 @@ $result = $stmt->get_result();
 
 // Max marks per component — used only for display (e.g. tooltip or label)
 $max_marks = [
-    'undertaking_tasks'   => 10,
-    'health_safety'       => 10,
-    'theory_use'          => 10,
+    'undertaking_tasks' => 10,
+    'health_safety' => 10,
+    'theory_use' => 10,
     'report_presentation' => 15,
-    'language_clarity'    => 10,
-    'lifelong_learning'   => 15,
-    'project_management'  => 15,
-    'time_management'     => 15
+    'language_clarity' => 10,
+    'lifelong_learning' => 15,
+    'project_management' => 15,
+    'time_management' => 15
 ];
 
 // Column key order — matches table columns
@@ -185,7 +187,7 @@ if (isset($_POST['export_selected_results'])) {
     } else {
         $clean_student_ids = [];
         foreach ($selected_results as $student_id) {
-            $student_id = trim((string)$student_id);
+            $student_id = trim((string) $student_id);
             if ($student_id !== '') {
                 $clean_student_ids[$student_id] = true;
             }
@@ -239,6 +241,16 @@ if (isset($_POST['export_selected_results'])) {
                     $export_result = $export_stmt->get_result();
 
                     $filename = 'selected_assessment_results_' . date('Ymd_His') . '.csv';
+
+                    logActivity(
+                        $conn,
+                        $actor_user_id,
+                        'Exported results CSV',
+                        'result',
+                        null,
+                        'Exported results CSV'
+                    );
+
                     header('Content-Type: text/csv; charset=utf-8');
                     header('Content-Disposition: attachment; filename=' . $filename);
 
@@ -381,6 +393,7 @@ if (isset($_POST['export_selected_results'])) {
                     $export_result = $export_stmt->get_result();
 
                     $filename = 'selected_assessment_results_' . date('Ymd_His') . '.csv';
+
                     header('Content-Type: text/csv; charset=utf-8');
                     header('Content-Disposition: attachment; filename=' . $filename);
 
@@ -408,15 +421,15 @@ if (isset($_POST['export_selected_results'])) {
                             $row['student_id'],
                             $row['student_name'],
                             $row['company_name'] ?? 'Not assigned',
-                            $is_graded ? number_format((float)$row['undertaking_tasks'], 2, '.', '') : '-',
-                            $is_graded ? number_format((float)$row['health_safety'], 2, '.', '') : '-',
-                            $is_graded ? number_format((float)$row['theory_use'], 2, '.', '') : '-',
-                            $is_graded ? number_format((float)$row['report_presentation'], 2, '.', '') : '-',
-                            $is_graded ? number_format((float)$row['language_clarity'], 2, '.', '') : '-',
-                            $is_graded ? number_format((float)$row['lifelong_learning'], 2, '.', '') : '-',
-                            $is_graded ? number_format((float)$row['project_management'], 2, '.', '') : '-',
-                            $is_graded ? number_format((float)$row['time_management'], 2, '.', '') : '-',
-                            $is_graded ? number_format((float)$row['final_score'], 2, '.', '') : '-',
+                            $is_graded ? number_format((float) $row['undertaking_tasks'], 2, '.', '') : '-',
+                            $is_graded ? number_format((float) $row['health_safety'], 2, '.', '') : '-',
+                            $is_graded ? number_format((float) $row['theory_use'], 2, '.', '') : '-',
+                            $is_graded ? number_format((float) $row['report_presentation'], 2, '.', '') : '-',
+                            $is_graded ? number_format((float) $row['language_clarity'], 2, '.', '') : '-',
+                            $is_graded ? number_format((float) $row['lifelong_learning'], 2, '.', '') : '-',
+                            $is_graded ? number_format((float) $row['project_management'], 2, '.', '') : '-',
+                            $is_graded ? number_format((float) $row['time_management'], 2, '.', '') : '-',
+                            $is_graded ? number_format((float) $row['final_score'], 2, '.', '') : '-',
                             $is_graded ? 'Graded' : 'Not Graded',
                             $row['comments'] ?? ''
                         ]);
@@ -433,6 +446,7 @@ if (isset($_POST['export_selected_results'])) {
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -463,10 +477,12 @@ if (isset($_POST['export_selected_results'])) {
         <a href="<?php echo htmlspecialchars($dashboard_link); ?>" class="header-action-btn back-link-btn">Back</a>
         <h2 class="page-title">Assessment Results</h2>
         <div class="results-header-actions">
-            <button type="submit" form="results-export-form" name="export_selected_results" id="selected-results-export-btn" class="header-action-btn" style="display:none;">
+            <button type="submit" form="results-export-form" name="export_selected_results"
+                id="selected-results-export-btn" class="header-action-btn" style="display:none;">
                 Export as CSV
             </button>
-            <button type="button" id="filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false" aria-controls="filter-panel">
+            <button type="button" id="filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false"
+                aria-controls="filter-panel">
                 Filter
             </button>
         </div>
@@ -514,451 +530,485 @@ if (isset($_POST['export_selected_results'])) {
     </div>
 
     <form id="results-export-form" method="POST" action="<?php echo basename(__FILE__); ?>">
-    <div class="table-wrapper">
-        <table id="results-table-main" class="results-table">
-            <thead>
-                <tr>
-                    <th class="results-select-cell">
-                        <input type="checkbox" id="select-all-results" aria-label="Select all rows">
-                    </th>
-                    <th class="results-no-col">No.</th>
-                    <th class="id-col col-head-student-id"><span class="column-header-label">Student ID</span><span class="column-visibility-btn" data-column-key="student-id" aria-pressed="false" aria-label="Toggle Student ID column" role="button" tabindex="0">&lt;&gt;</span></th>
-                    <th class="name-col col-head-student-name"><span class="column-header-label">Student Name</span><span class="column-visibility-btn" data-column-key="student-name" aria-pressed="false" aria-label="Toggle Student Name column" role="button" tabindex="0">&lt;&gt;</span></th>
-                    <th class="company-col">
-                        <span class="sort-label">Company</span>
-                        <button type="button" id="company-sequence-toggle" class="sort-btn"
-                            data-unassigned-first="false" aria-label="Toggle company sequence">⇅</button>
-                    </th>
-                    <th class="num-col sortable-mark-header" data-sort-col="5">
-                        <span class="sort-label">Undertaking (10%)</span>
-                        <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort undertaking highest first">▲</button>
-                        <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort undertaking lowest first">▼</button>
-                    </th>
-                    <th class="num-col sortable-mark-header" data-sort-col="6">
-                        <span class="sort-label">Health (10%)</span>
-                        <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort health highest first">▲</button>
-                        <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort health lowest first">▼</button>
-                    </th>
-                    <th class="num-col sortable-mark-header" data-sort-col="7">
-                        <span class="sort-label">Theory (10%)</span>
-                        <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort theory highest first">▲</button>
-                        <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort theory lowest first">▼</button>
-                    </th>
-                    <th class="num-col sortable-mark-header" data-sort-col="8">
-                        <span class="sort-label">Report (15%)</span>
-                        <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort report highest first">▲</button>
-                        <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort report lowest first">▼</button>
-                    </th>
-                    <th class="num-col sortable-mark-header" data-sort-col="9">
-                        <span class="sort-label">Language (10%)</span>
-                        <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort language highest first">▲</button>
-                        <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort language lowest first">▼</button>
-                    </th>
-                    <th class="num-col sortable-mark-header" data-sort-col="10">
-                        <span class="sort-label">Lifelong (15%)</span>
-                        <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort lifelong highest first">▲</button>
-                        <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort lifelong lowest first">▼</button>
-                    </th>
-                    <th class="num-col sortable-mark-header" data-sort-col="11">
-                        <span class="sort-label">Project (15%)</span>
-                        <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort project highest first">▲</button>
-                        <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort project lowest first">▼</button>
-                    </th>
-                    <th class="num-col sortable-mark-header" data-sort-col="12">
-                        <span class="sort-label">Time (15%)</span>
-                        <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort time highest first">▲</button>
-                        <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort time lowest first">▼</button>
-                    </th>
-                    <th class="num-col sortable-mark-header" data-sort-col="13">
-                        <span class="sort-label">Total (100%)</span>
-                        <button type="button" class="sort-btn sort-up" data-sort-direction="desc" aria-label="Sort total highest first">▲</button>
-                        <button type="button" class="sort-btn sort-down" data-sort-direction="asc" aria-label="Sort total lowest first">▼</button>
-                    </th>
-                    <th class="status-col">Status</th>
-                    <th class="comment-col">Comments</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php $row_no = 1; ?>
-                <?php while ($row = $result->fetch_assoc()): 
-                    // For admin: Calculate average scores from both assessors
-                    if ($role === 'admin') {
-                        $lecturer_graded = !is_null($row['lecturer_final_score']);
-                        $supervisor_graded = !is_null($row['supervisor_final_score']);
-                        $both_graded = $lecturer_graded && $supervisor_graded;
-                        $partial_graded = ($lecturer_graded || $supervisor_graded) && !$both_graded;
-                        
-                        // Calculate average for each component
-                        $avg_scores = [];
-                        foreach ($components as $comp) {
-                            $lecturer_val = floatval($row['lecturer_' . $comp] ?? -1);
-                            $supervisor_val = floatval($row['supervisor_' . $comp] ?? -1);
-                            
-                            if ($lecturer_val >= 0 && $supervisor_val >= 0) {
-                                $avg_scores[$comp] = ($lecturer_val + $supervisor_val) / 2;
-                            } elseif ($lecturer_val >= 0) {
-                                $avg_scores[$comp] = $lecturer_val;
-                            } elseif ($supervisor_val >= 0) {
-                                $avg_scores[$comp] = $supervisor_val;
-                            } else {
-                                $avg_scores[$comp] = null;
-                            }
-                        }
-                        
-                        // Calculate average final score
-                        if ($lecturer_graded && $supervisor_graded) {
-                            $avg_final_score = (floatval($row['lecturer_final_score']) + floatval($row['supervisor_final_score'])) / 2;
-                            $status = 'Both Graded';
-                            $status_class = 'graded';
-                        } elseif ($partial_graded) {
-                            $avg_final_score = $lecturer_graded ? floatval($row['lecturer_final_score']) : floatval($row['supervisor_final_score']);
-                            $status = 'Partially Graded';
-                            $status_class = 'partial-graded';
-                        } else {
-                            $avg_final_score = null;
-                            $status = 'Not Graded';
-                            $status_class = 'not-graded';
-                        }
-                    } else {
-                        // For assessor: Just show their own assessment
-                        $isGraded = !is_null($row['final_score']);
-                        $status = $isGraded ? 'Graded' : 'Not Graded';
-                        $status_class = $isGraded ? 'graded' : 'not-graded';
-                    }
-                ?>
-                    <tr data-lecturer-graded="<?php echo $role === 'admin' ? ($lecturer_graded ? '1' : '0') : ''; ?>"
-                        data-supervisor-graded="<?php echo $role === 'admin' ? ($supervisor_graded ? '1' : '0') : ''; ?>">
-                        <td class="results-select-cell">
-                            <input type="checkbox" class="results-select-checkbox" name="selected_results[]" value="<?php echo htmlspecialchars($row['student_id'], ENT_QUOTES); ?>" aria-label="Select <?php echo htmlspecialchars($row['student_id']); ?>">
-                        </td>
-                        <td class="results-no-col results-row-number"><strong><?php echo $row_no; ?></strong></td>
-                        <td class="id-col"><?php echo htmlspecialchars($row['student_id']); ?></td>
-                        <td class="name-col" title="<?php echo htmlspecialchars($row['student_name']); ?>">
-                            <?php echo htmlspecialchars($row['student_name']); ?>
-                            <?php if ($role === 'admin' && $both_graded): ?>
-                                <span class="tooltip-icon" title="Average of Lecturer (<?php echo number_format(floatval($row['lecturer_final_score']), 1); ?>%) and Supervisor (<?php echo number_format(floatval($row['supervisor_final_score']), 1); ?>%)">ⓘ</span>
-                            <?php elseif ($role === 'admin' && $partial_graded): ?>
-                                <span class="tooltip-icon" title="Only one assessor has graded this student yet">⚠️</span>
-                            <?php endif; ?>
-                        </td>
-                        <td class="company-col"><?php echo htmlspecialchars($row['company_name'] ?? 'Not assigned'); ?></td>
-
-                        <?php if ($role === 'admin'): ?>
-                            <?php foreach ($components as $comp): ?>
-                                <td class="num-col <?php echo ($avg_scores[$comp] !== null) ? '' : 'text-muted'; ?>">
-                                    <?php
-                                    if ($avg_scores[$comp] !== null) {
-                                        $display_score = number_format($avg_scores[$comp], 2);
-                                        echo $display_score;
-                                        
-                                        // Show tooltip for component breakdown if both exist
-                                        if ($lecturer_graded && $supervisor_graded) {
-                                            $lect_val = number_format(floatval($row['lecturer_' . $comp]), 2);
-                                            $sup_val = number_format(floatval($row['supervisor_' . $comp]), 2);
-                                            echo '<span class="score-detail" title="Lecturer: ' . $lect_val . ' | Supervisor: ' . $sup_val . '">ⓘ</span>';
-                                        }
-                                    } else {
-                                        echo '-';
-                                    }
-                                    ?>
-                                </td>
-                            <?php endforeach; ?>
-                            <td class="num-col <?php echo ($avg_final_score !== null) ? '' : 'text-muted'; ?>">
-                                <?php echo ($avg_final_score !== null) ? number_format($avg_final_score, 2) : '-'; ?>
-                            </td>
-                        <?php else: ?>
-                            <?php foreach ($components as $comp): ?>
-                                <td class="num-col">
-                                    <?php
-                                    echo $isGraded
-                                        ? htmlspecialchars(number_format((float)$row[$comp], 2))
-                                        : '-';
-                                    ?>
-                                 </td>
-                            <?php endforeach; ?>
-                            <td class="num-col">
-                                <?php echo $isGraded
-                                    ? htmlspecialchars(number_format((float)$row['final_score'], 2))
-                                    : '-'; ?>
-                            </td>
-                        <?php endif; ?>
-
-                        <td class="status-col <?php echo $status_class; ?>">
-                            <?php echo $status; ?>
-                        </td>
-                        <td class="comment-col">
-    <?php if ($role === 'admin'): ?>
-        <?php if ($lecturer_graded || $supervisor_graded): ?>
-            <div class="dropdown">
-                <button class="btn btn-sm btn-link dropdown-toggle" type="button" data-bs-toggle="dropdown">
-                    View Comments
-                </button>
-                <ul class="dropdown-menu">
-                    <?php if ($lecturer_graded && !empty($row['lecturer_comments']) && !empty($row['internship_id'])): ?>
-                        <li><a class="dropdown-item" href="view_comment.php?internship_id=<?php echo urlencode($row['internship_id']); ?>&role=Lecturer">Lecturer Comment</a></li>
-                    <?php endif; ?>
-                    <?php if ($supervisor_graded && !empty($row['supervisor_comments']) && !empty($row['internship_id'])): ?>
-                        <li><a class="dropdown-item" href="view_comment.php?internship_id=<?php echo urlencode($row['internship_id']); ?>&role=Supervisor">Supervisor Comment</a></li>
-                    <?php endif; ?>
-                    <?php if (!$lecturer_graded && !$supervisor_graded): ?>
-                        <li><span class="dropdown-item text-muted">No comments available</span></li>
-                    <?php endif; ?>
-                </ul>
-            </div>
-        <?php else: ?>
-            -
-        <?php endif; ?>
-    <?php else: ?>
-        <?php if ($isGraded && !empty($row['comments'])): ?>
-            <a href="view_comment.php?internship_id=<?php echo urlencode($row['internship_id']); ?>">View</a>
-        <?php else: ?>
-            -
-        <?php endif; ?>
-    <?php endif; ?>
-</td>
+        <div class="table-wrapper">
+            <table id="results-table-main" class="results-table">
+                <thead>
+                    <tr>
+                        <th class="results-select-cell">
+                            <input type="checkbox" id="select-all-results" aria-label="Select all rows">
+                        </th>
+                        <th class="results-no-col">No.</th>
+                        <th class="id-col col-head-student-id"><span class="column-header-label">Student ID</span><span
+                                class="column-visibility-btn" data-column-key="student-id" aria-pressed="false"
+                                aria-label="Toggle Student ID column" role="button" tabindex="0">&lt;&gt;</span></th>
+                        <th class="name-col col-head-student-name"><span class="column-header-label">Student
+                                Name</span><span class="column-visibility-btn" data-column-key="student-name"
+                                aria-pressed="false" aria-label="Toggle Student Name column" role="button"
+                                tabindex="0">&lt;&gt;</span></th>
+                        <th class="company-col">
+                            <span class="sort-label">Company</span>
+                            <button type="button" id="company-sequence-toggle" class="sort-btn"
+                                data-unassigned-first="false" aria-label="Toggle company sequence">⇅</button>
+                        </th>
+                        <th class="num-col sortable-mark-header" data-sort-col="5">
+                            <span class="sort-label">Undertaking (10%)</span>
+                            <button type="button" class="sort-btn sort-up" data-sort-direction="desc"
+                                aria-label="Sort undertaking highest first">▲</button>
+                            <button type="button" class="sort-btn sort-down" data-sort-direction="asc"
+                                aria-label="Sort undertaking lowest first">▼</button>
+                        </th>
+                        <th class="num-col sortable-mark-header" data-sort-col="6">
+                            <span class="sort-label">Health (10%)</span>
+                            <button type="button" class="sort-btn sort-up" data-sort-direction="desc"
+                                aria-label="Sort health highest first">▲</button>
+                            <button type="button" class="sort-btn sort-down" data-sort-direction="asc"
+                                aria-label="Sort health lowest first">▼</button>
+                        </th>
+                        <th class="num-col sortable-mark-header" data-sort-col="7">
+                            <span class="sort-label">Theory (10%)</span>
+                            <button type="button" class="sort-btn sort-up" data-sort-direction="desc"
+                                aria-label="Sort theory highest first">▲</button>
+                            <button type="button" class="sort-btn sort-down" data-sort-direction="asc"
+                                aria-label="Sort theory lowest first">▼</button>
+                        </th>
+                        <th class="num-col sortable-mark-header" data-sort-col="8">
+                            <span class="sort-label">Report (15%)</span>
+                            <button type="button" class="sort-btn sort-up" data-sort-direction="desc"
+                                aria-label="Sort report highest first">▲</button>
+                            <button type="button" class="sort-btn sort-down" data-sort-direction="asc"
+                                aria-label="Sort report lowest first">▼</button>
+                        </th>
+                        <th class="num-col sortable-mark-header" data-sort-col="9">
+                            <span class="sort-label">Language (10%)</span>
+                            <button type="button" class="sort-btn sort-up" data-sort-direction="desc"
+                                aria-label="Sort language highest first">▲</button>
+                            <button type="button" class="sort-btn sort-down" data-sort-direction="asc"
+                                aria-label="Sort language lowest first">▼</button>
+                        </th>
+                        <th class="num-col sortable-mark-header" data-sort-col="10">
+                            <span class="sort-label">Lifelong (15%)</span>
+                            <button type="button" class="sort-btn sort-up" data-sort-direction="desc"
+                                aria-label="Sort lifelong highest first">▲</button>
+                            <button type="button" class="sort-btn sort-down" data-sort-direction="asc"
+                                aria-label="Sort lifelong lowest first">▼</button>
+                        </th>
+                        <th class="num-col sortable-mark-header" data-sort-col="11">
+                            <span class="sort-label">Project (15%)</span>
+                            <button type="button" class="sort-btn sort-up" data-sort-direction="desc"
+                                aria-label="Sort project highest first">▲</button>
+                            <button type="button" class="sort-btn sort-down" data-sort-direction="asc"
+                                aria-label="Sort project lowest first">▼</button>
+                        </th>
+                        <th class="num-col sortable-mark-header" data-sort-col="12">
+                            <span class="sort-label">Time (15%)</span>
+                            <button type="button" class="sort-btn sort-up" data-sort-direction="desc"
+                                aria-label="Sort time highest first">▲</button>
+                            <button type="button" class="sort-btn sort-down" data-sort-direction="asc"
+                                aria-label="Sort time lowest first">▼</button>
+                        </th>
+                        <th class="num-col sortable-mark-header" data-sort-col="13">
+                            <span class="sort-label">Total (100%)</span>
+                            <button type="button" class="sort-btn sort-up" data-sort-direction="desc"
+                                aria-label="Sort total highest first">▲</button>
+                            <button type="button" class="sort-btn sort-down" data-sort-direction="asc"
+                                aria-label="Sort total lowest first">▼</button>
+                        </th>
+                        <th class="status-col">Status</th>
+                        <th class="comment-col">Comments</th>
                     </tr>
-                    <?php $row_no++; ?>
-                <?php endwhile; ?>
-            </tbody>
-        </table>
-    </div>
+                </thead>
+                <tbody>
+                    <?php $row_no = 1; ?>
+                    <?php while ($row = $result->fetch_assoc()):
+                        // For admin: Calculate average scores from both assessors
+                        if ($role === 'admin') {
+                            $lecturer_graded = !is_null($row['lecturer_final_score']);
+                            $supervisor_graded = !is_null($row['supervisor_final_score']);
+                            $both_graded = $lecturer_graded && $supervisor_graded;
+                            $partial_graded = ($lecturer_graded || $supervisor_graded) && !$both_graded;
+
+                            // Calculate average for each component
+                            $avg_scores = [];
+                            foreach ($components as $comp) {
+                                $lecturer_val = floatval($row['lecturer_' . $comp] ?? -1);
+                                $supervisor_val = floatval($row['supervisor_' . $comp] ?? -1);
+
+                                if ($lecturer_val >= 0 && $supervisor_val >= 0) {
+                                    $avg_scores[$comp] = ($lecturer_val + $supervisor_val) / 2;
+                                } elseif ($lecturer_val >= 0) {
+                                    $avg_scores[$comp] = $lecturer_val;
+                                } elseif ($supervisor_val >= 0) {
+                                    $avg_scores[$comp] = $supervisor_val;
+                                } else {
+                                    $avg_scores[$comp] = null;
+                                }
+                            }
+
+                            // Calculate average final score
+                            if ($lecturer_graded && $supervisor_graded) {
+                                $avg_final_score = (floatval($row['lecturer_final_score']) + floatval($row['supervisor_final_score'])) / 2;
+                                $status = 'Both Graded';
+                                $status_class = 'graded';
+                            } elseif ($partial_graded) {
+                                $avg_final_score = $lecturer_graded ? floatval($row['lecturer_final_score']) : floatval($row['supervisor_final_score']);
+                                $status = 'Partially Graded';
+                                $status_class = 'partial-graded';
+                            } else {
+                                $avg_final_score = null;
+                                $status = 'Not Graded';
+                                $status_class = 'not-graded';
+                            }
+                        } else {
+                            // For assessor: Just show their own assessment
+                            $isGraded = !is_null($row['final_score']);
+                            $status = $isGraded ? 'Graded' : 'Not Graded';
+                            $status_class = $isGraded ? 'graded' : 'not-graded';
+                        }
+                        ?>
+                        <tr data-lecturer-graded="<?php echo $role === 'admin' ? ($lecturer_graded ? '1' : '0') : ''; ?>"
+                            data-supervisor-graded="<?php echo $role === 'admin' ? ($supervisor_graded ? '1' : '0') : ''; ?>">
+                            <td class="results-select-cell">
+                                <input type="checkbox" class="results-select-checkbox" name="selected_results[]"
+                                    value="<?php echo htmlspecialchars($row['student_id'], ENT_QUOTES); ?>"
+                                    aria-label="Select <?php echo htmlspecialchars($row['student_id']); ?>">
+                            </td>
+                            <td class="results-no-col results-row-number"><strong><?php echo $row_no; ?></strong></td>
+                            <td class="id-col"><?php echo htmlspecialchars($row['student_id']); ?></td>
+                            <td class="name-col" title="<?php echo htmlspecialchars($row['student_name']); ?>">
+                                <?php echo htmlspecialchars($row['student_name']); ?>
+                                <?php if ($role === 'admin' && $both_graded): ?>
+                                    <span class="tooltip-icon"
+                                        title="Average of Lecturer (<?php echo number_format(floatval($row['lecturer_final_score']), 1); ?>%) and Supervisor (<?php echo number_format(floatval($row['supervisor_final_score']), 1); ?>%)">ⓘ</span>
+                                <?php elseif ($role === 'admin' && $partial_graded): ?>
+                                    <span class="tooltip-icon" title="Only one assessor has graded this student yet">⚠️</span>
+                                <?php endif; ?>
+                            </td>
+                            <td class="company-col"><?php echo htmlspecialchars($row['company_name'] ?? 'Not assigned'); ?>
+                            </td>
+
+                            <?php if ($role === 'admin'): ?>
+                                <?php foreach ($components as $comp): ?>
+                                    <td class="num-col <?php echo ($avg_scores[$comp] !== null) ? '' : 'text-muted'; ?>">
+                                        <?php
+                                        if ($avg_scores[$comp] !== null) {
+                                            $display_score = number_format($avg_scores[$comp], 2);
+                                            echo $display_score;
+
+                                            // Show tooltip for component breakdown if both exist
+                                            if ($lecturer_graded && $supervisor_graded) {
+                                                $lect_val = number_format(floatval($row['lecturer_' . $comp]), 2);
+                                                $sup_val = number_format(floatval($row['supervisor_' . $comp]), 2);
+                                                echo '<span class="score-detail" title="Lecturer: ' . $lect_val . ' | Supervisor: ' . $sup_val . '">ⓘ</span>';
+                                            }
+                                        } else {
+                                            echo '-';
+                                        }
+                                        ?>
+                                    </td>
+                                <?php endforeach; ?>
+                                <td class="num-col <?php echo ($avg_final_score !== null) ? '' : 'text-muted'; ?>">
+                                    <?php echo ($avg_final_score !== null) ? number_format($avg_final_score, 2) : '-'; ?>
+                                </td>
+                            <?php else: ?>
+                                <?php foreach ($components as $comp): ?>
+                                    <td class="num-col">
+                                        <?php
+                                        echo $isGraded
+                                            ? htmlspecialchars(number_format((float) $row[$comp], 2))
+                                            : '-';
+                                        ?>
+                                    </td>
+                                <?php endforeach; ?>
+                                <td class="num-col">
+                                    <?php echo $isGraded
+                                        ? htmlspecialchars(number_format((float) $row['final_score'], 2))
+                                        : '-'; ?>
+                                </td>
+                            <?php endif; ?>
+
+                            <td class="status-col <?php echo $status_class; ?>">
+                                <?php echo $status; ?>
+                            </td>
+                            <td class="comment-col">
+                                <?php if ($role === 'admin'): ?>
+                                    <?php if ($lecturer_graded || $supervisor_graded): ?>
+                                        <div class="dropdown">
+                                            <button class="btn btn-sm btn-link dropdown-toggle" type="button"
+                                                data-bs-toggle="dropdown">
+                                                View Comments
+                                            </button>
+                                            <ul class="dropdown-menu">
+                                                <?php if ($lecturer_graded && !empty($row['lecturer_comments']) && !empty($row['internship_id'])): ?>
+                                                    <li><a class="dropdown-item"
+                                                            href="view_comment.php?internship_id=<?php echo urlencode($row['internship_id']); ?>&role=Lecturer">Lecturer
+                                                            Comment</a></li>
+                                                <?php endif; ?>
+                                                <?php if ($supervisor_graded && !empty($row['supervisor_comments']) && !empty($row['internship_id'])): ?>
+                                                    <li><a class="dropdown-item"
+                                                            href="view_comment.php?internship_id=<?php echo urlencode($row['internship_id']); ?>&role=Supervisor">Supervisor
+                                                            Comment</a></li>
+                                                <?php endif; ?>
+                                                <?php if (!$lecturer_graded && !$supervisor_graded): ?>
+                                                    <li><span class="dropdown-item text-muted">No comments available</span></li>
+                                                <?php endif; ?>
+                                            </ul>
+                                        </div>
+                                    <?php else: ?>
+                                        -
+                                    <?php endif; ?>
+                                <?php else: ?>
+                                    <?php if ($isGraded && !empty($row['comments'])): ?>
+                                        <a
+                                            href="view_comment.php?internship_id=<?php echo urlencode($row['internship_id']); ?>">View</a>
+                                    <?php else: ?>
+                                        -
+                                    <?php endif; ?>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                        <?php $row_no++; ?>
+                    <?php endwhile; ?>
+                </tbody>
+            </table>
+        </div>
     </form>
 
-        <script>
-    document.addEventListener('DOMContentLoaded', function () {
-        var resultsTable = document.getElementById('results-table-main');
-        if (!resultsTable) {
-            return;
-        }
-
-        var columnVisibilityButtons = resultsTable.querySelectorAll('.column-visibility-btn');
-        if (!columnVisibilityButtons.length) {
-            return;
-        }
-
-        function setToggleState(toggle, isHidden) {
-            toggle.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
-        }
-
-        columnVisibilityButtons.forEach(function (toggle) {
-            function toggleColumn() {
-                var columnKey = toggle.getAttribute('data-column-key');
-                if (!columnKey) {
-                    return;
-                }
-
-                var className = 'col-hidden-' + columnKey;
-                var isHidden = resultsTable.classList.toggle(className);
-                setToggleState(toggle, isHidden);
-            }
-
-            toggle.addEventListener('click', toggleColumn);
-            toggle.addEventListener('keydown', function (event) {
-                if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    toggleColumn();
-                }
-            });
-        });
-        
-        // Filter functionality
-        var filterToggleBtn = document.getElementById('filter-toggle-btn');
-        var filterPanel = document.getElementById('filter-panel');
-        var filterStudentId = document.getElementById('filter-student-id');
-        var filterStudentName = document.getElementById('filter-student-name');
-        var filterCompany = document.getElementById('filter-company');
-        var filterStatus = document.getElementById('filter-status');
-        var filterApplyBtn = document.getElementById('filter-apply-btn');
-        var filterResetBtn = document.getElementById('filter-reset-btn');
-        var selectAllResults = document.getElementById('select-all-results');
-        var selectedResultsExportBtn = document.getElementById('selected-results-export-btn');
-
-        function renumberVisibleRows() {
-            var rows = resultsTable.querySelectorAll('tbody tr');
-            var index = 1;
-            rows.forEach(function (row) {
-                var numberCell = row.querySelector('.results-row-number');
-                if (!numberCell) {
-                    return;
-                }
-
-                if (row.style.display === 'none') {
-                    return;
-                }
-
-                numberCell.innerHTML = '<strong>' + index + '</strong>';
-                index++;
-            });
-        }
-
-        function refreshSelectAllState() {
-            if (!selectAllResults) {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var resultsTable = document.getElementById('results-table-main');
+            if (!resultsTable) {
                 return;
             }
 
-            var visibleCheckboxes = Array.from(resultsTable.querySelectorAll('tbody .results-select-checkbox')).filter(function (checkbox) {
-                var row = checkbox.closest('tr');
-                return row && row.style.display !== 'none';
-            });
-
-            var checkedCount = visibleCheckboxes.filter(function (checkbox) {
-                return checkbox.checked;
-            }).length;
-
-            if (visibleCheckboxes.length === 0) {
-                selectAllResults.checked = false;
-                selectAllResults.indeterminate = false;
-            } else if (checkedCount === 0) {
-                selectAllResults.checked = false;
-                selectAllResults.indeterminate = false;
-            } else if (checkedCount === visibleCheckboxes.length) {
-                selectAllResults.checked = true;
-                selectAllResults.indeterminate = false;
-            } else {
-                selectAllResults.checked = false;
-                selectAllResults.indeterminate = true;
+            var columnVisibilityButtons = resultsTable.querySelectorAll('.column-visibility-btn');
+            if (!columnVisibilityButtons.length) {
+                return;
             }
 
-            if (selectedResultsExportBtn) {
-                selectedResultsExportBtn.style.display = checkedCount > 0 ? 'inline-flex' : 'none';
+            function setToggleState(toggle, isHidden) {
+                toggle.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
             }
-        }
-        
-        function applyFilters() {
-            var idQuery = filterStudentId ? filterStudentId.value.trim().toLowerCase() : '';
-            var nameQuery = filterStudentName ? filterStudentName.value.trim().toLowerCase() : '';
-            var companyQuery = filterCompany ? filterCompany.value.trim().toLowerCase() : '';
-            var statusFilter = filterStatus ? filterStatus.value : 'all';
-            
-            var matchModeRadio = document.querySelector('input[name="filter-match-mode"]:checked');
-            var matchMode = matchModeRadio ? matchModeRadio.value : 'startsWith';
-            
-            function matches(text, query) {
-                if (query === '') return true;
-                if (matchMode === 'includes') {
-                    return text.includes(query);
-                } else {
-                    return text.startsWith(query);
-                }
-            }
-            
-            var rows = resultsTable.querySelectorAll('tbody tr');
-            rows.forEach(function(row) {
-                var idText = row.querySelector('.id-col')?.textContent.trim().toLowerCase() || '';
-                var nameText = row.querySelector('.name-col')?.textContent.trim().toLowerCase() || '';
-                var companyText = row.querySelector('.company-col')?.textContent.trim().toLowerCase() || '';
-                
-                var idMatch = matches(idText, idQuery);
-                var nameMatch = matches(nameText, nameQuery);
-                var companyMatch = matches(companyText, companyQuery);
-                
-                var statusMatch = true;
-                <?php if ($role === 'admin'): ?>
-                var lecturerGraded = row.getAttribute('data-lecturer-graded') === '1';
-                var supervisorGraded = row.getAttribute('data-supervisor-graded') === '1';
-                if (statusFilter === 'graded') {
-                    statusMatch = lecturerGraded && supervisorGraded;
-                } else if (statusFilter === 'partial') {
-                    statusMatch = (lecturerGraded || supervisorGraded) && !(lecturerGraded && supervisorGraded);
-                } else if (statusFilter === 'ungraded') {
-                    statusMatch = !lecturerGraded && !supervisorGraded;
-                }
-                <?php else: ?>
-                var statusCell = row.querySelector('.status-col');
-                var isGraded = statusCell && statusCell.textContent.trim() === 'Graded';
-                if (statusFilter === 'graded') {
-                    statusMatch = isGraded;
-                } else if (statusFilter === 'ungraded') {
-                    statusMatch = !isGraded;
-                }
-                <?php endif; ?>
-                
-                row.style.display = (idMatch && nameMatch && companyMatch && statusMatch) ? '' : 'none';
 
-                if (row.style.display === 'none') {
-                    var rowCheckbox = row.querySelector('.results-select-checkbox');
-                    if (rowCheckbox) {
-                        rowCheckbox.checked = false;
+            columnVisibilityButtons.forEach(function (toggle) {
+                function toggleColumn() {
+                    var columnKey = toggle.getAttribute('data-column-key');
+                    if (!columnKey) {
+                        return;
                     }
-                }
-            });
 
-            renumberVisibleRows();
-            refreshSelectAllState();
-        }
-        
-        // ===== ENTER KEY SUPPORT =====
-        var textInputs = [filterStudentId, filterStudentName, filterCompany];
-        textInputs.forEach(function(input) {
-            if (input) {
-                input.addEventListener('keypress', function(e) {
-                    if (e.key === 'Enter') {
-                        e.preventDefault();
-                        applyFilters();
+                    var className = 'col-hidden-' + columnKey;
+                    var isHidden = resultsTable.classList.toggle(className);
+                    setToggleState(toggle, isHidden);
+                }
+
+                toggle.addEventListener('click', toggleColumn);
+                toggle.addEventListener('keydown', function (event) {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        toggleColumn();
                     }
                 });
-            }
-        });
-        
-        function resetFilters() {
-            if (filterStudentId) filterStudentId.value = '';
-            if (filterStudentName) filterStudentName.value = '';
-            if (filterCompany) filterCompany.value = '';
-            if (filterStatus) filterStatus.value = 'all';
-            var startsWithMode = document.querySelector('input[name="filter-match-mode"][value="startsWith"]');
-            if (startsWithMode) startsWithMode.checked = true;
-            applyFilters();
-        }
-        
-        if (filterToggleBtn && filterPanel) {
-            filterToggleBtn.addEventListener('click', function() {
-                var isHidden = filterPanel.hasAttribute('hidden');
-                if (isHidden) {
-                    filterPanel.removeAttribute('hidden');
-                    filterToggleBtn.setAttribute('aria-expanded', 'true');
-                } else {
-                    filterPanel.setAttribute('hidden', 'hidden');
-                    filterToggleBtn.setAttribute('aria-expanded', 'false');
-                }
             });
-        }
-        
-        if (filterApplyBtn) filterApplyBtn.addEventListener('click', applyFilters);
-        if (filterResetBtn) filterResetBtn.addEventListener('click', resetFilters);
 
-        if (selectAllResults) {
-            selectAllResults.addEventListener('change', function () {
-                var shouldCheck = selectAllResults.checked;
-                resultsTable.querySelectorAll('tbody .results-select-checkbox').forEach(function (checkbox) {
+            // Filter functionality
+            var filterToggleBtn = document.getElementById('filter-toggle-btn');
+            var filterPanel = document.getElementById('filter-panel');
+            var filterStudentId = document.getElementById('filter-student-id');
+            var filterStudentName = document.getElementById('filter-student-name');
+            var filterCompany = document.getElementById('filter-company');
+            var filterStatus = document.getElementById('filter-status');
+            var filterApplyBtn = document.getElementById('filter-apply-btn');
+            var filterResetBtn = document.getElementById('filter-reset-btn');
+            var selectAllResults = document.getElementById('select-all-results');
+            var selectedResultsExportBtn = document.getElementById('selected-results-export-btn');
+
+            function renumberVisibleRows() {
+                var rows = resultsTable.querySelectorAll('tbody tr');
+                var index = 1;
+                rows.forEach(function (row) {
+                    var numberCell = row.querySelector('.results-row-number');
+                    if (!numberCell) {
+                        return;
+                    }
+
+                    if (row.style.display === 'none') {
+                        return;
+                    }
+
+                    numberCell.innerHTML = '<strong>' + index + '</strong>';
+                    index++;
+                });
+            }
+
+            function refreshSelectAllState() {
+                if (!selectAllResults) {
+                    return;
+                }
+
+                var visibleCheckboxes = Array.from(resultsTable.querySelectorAll('tbody .results-select-checkbox')).filter(function (checkbox) {
                     var row = checkbox.closest('tr');
-                    if (row && row.style.display !== 'none') {
-                        checkbox.checked = shouldCheck;
+                    return row && row.style.display !== 'none';
+                });
+
+                var checkedCount = visibleCheckboxes.filter(function (checkbox) {
+                    return checkbox.checked;
+                }).length;
+
+                if (visibleCheckboxes.length === 0) {
+                    selectAllResults.checked = false;
+                    selectAllResults.indeterminate = false;
+                } else if (checkedCount === 0) {
+                    selectAllResults.checked = false;
+                    selectAllResults.indeterminate = false;
+                } else if (checkedCount === visibleCheckboxes.length) {
+                    selectAllResults.checked = true;
+                    selectAllResults.indeterminate = false;
+                } else {
+                    selectAllResults.checked = false;
+                    selectAllResults.indeterminate = true;
+                }
+
+                if (selectedResultsExportBtn) {
+                    selectedResultsExportBtn.style.display = checkedCount > 0 ? 'inline-flex' : 'none';
+                }
+            }
+
+            function applyFilters() {
+                var idQuery = filterStudentId ? filterStudentId.value.trim().toLowerCase() : '';
+                var nameQuery = filterStudentName ? filterStudentName.value.trim().toLowerCase() : '';
+                var companyQuery = filterCompany ? filterCompany.value.trim().toLowerCase() : '';
+                var statusFilter = filterStatus ? filterStatus.value : 'all';
+
+                var matchModeRadio = document.querySelector('input[name="filter-match-mode"]:checked');
+                var matchMode = matchModeRadio ? matchModeRadio.value : 'startsWith';
+
+                function matches(text, query) {
+                    if (query === '') return true;
+                    if (matchMode === 'includes') {
+                        return text.includes(query);
+                    } else {
+                        return text.startsWith(query);
+                    }
+                }
+
+                var rows = resultsTable.querySelectorAll('tbody tr');
+                rows.forEach(function (row) {
+                    var idText = row.querySelector('.id-col')?.textContent.trim().toLowerCase() || '';
+                    var nameText = row.querySelector('.name-col')?.textContent.trim().toLowerCase() || '';
+                    var companyText = row.querySelector('.company-col')?.textContent.trim().toLowerCase() || '';
+
+                    var idMatch = matches(idText, idQuery);
+                    var nameMatch = matches(nameText, nameQuery);
+                    var companyMatch = matches(companyText, companyQuery);
+
+                    var statusMatch = true;
+                    <?php if ($role === 'admin'): ?>
+                        var lecturerGraded = row.getAttribute('data-lecturer-graded') === '1';
+                        var supervisorGraded = row.getAttribute('data-supervisor-graded') === '1';
+                        if (statusFilter === 'graded') {
+                            statusMatch = lecturerGraded && supervisorGraded;
+                        } else if (statusFilter === 'partial') {
+                            statusMatch = (lecturerGraded || supervisorGraded) && !(lecturerGraded && supervisorGraded);
+                        } else if (statusFilter === 'ungraded') {
+                            statusMatch = !lecturerGraded && !supervisorGraded;
+                        }
+                    <?php else: ?>
+                        var statusCell = row.querySelector('.status-col');
+                        var isGraded = statusCell && statusCell.textContent.trim() === 'Graded';
+                        if (statusFilter === 'graded') {
+                            statusMatch = isGraded;
+                        } else if (statusFilter === 'ungraded') {
+                            statusMatch = !isGraded;
+                        }
+                    <?php endif; ?>
+
+                    row.style.display = (idMatch && nameMatch && companyMatch && statusMatch) ? '' : 'none';
+
+                    if (row.style.display === 'none') {
+                        var rowCheckbox = row.querySelector('.results-select-checkbox');
+                        if (rowCheckbox) {
+                            rowCheckbox.checked = false;
+                        }
                     }
                 });
-                refreshSelectAllState();
-            });
-        }
 
-        resultsTable.addEventListener('change', function (event) {
-            if (event.target && event.target.classList.contains('results-select-checkbox')) {
+                renumberVisibleRows();
                 refreshSelectAllState();
             }
-        });
 
-        var tbodyObserver = new MutationObserver(function () {
+            // ===== ENTER KEY SUPPORT =====
+            var textInputs = [filterStudentId, filterStudentName, filterCompany];
+            textInputs.forEach(function (input) {
+                if (input) {
+                    input.addEventListener('keypress', function (e) {
+                        if (e.key === 'Enter') {
+                            e.preventDefault();
+                            applyFilters();
+                        }
+                    });
+                }
+            });
+
+            function resetFilters() {
+                if (filterStudentId) filterStudentId.value = '';
+                if (filterStudentName) filterStudentName.value = '';
+                if (filterCompany) filterCompany.value = '';
+                if (filterStatus) filterStatus.value = 'all';
+                var startsWithMode = document.querySelector('input[name="filter-match-mode"][value="startsWith"]');
+                if (startsWithMode) startsWithMode.checked = true;
+                applyFilters();
+            }
+
+            if (filterToggleBtn && filterPanel) {
+                filterToggleBtn.addEventListener('click', function () {
+                    var isHidden = filterPanel.hasAttribute('hidden');
+                    if (isHidden) {
+                        filterPanel.removeAttribute('hidden');
+                        filterToggleBtn.setAttribute('aria-expanded', 'true');
+                    } else {
+                        filterPanel.setAttribute('hidden', 'hidden');
+                        filterToggleBtn.setAttribute('aria-expanded', 'false');
+                    }
+                });
+            }
+
+            if (filterApplyBtn) filterApplyBtn.addEventListener('click', applyFilters);
+            if (filterResetBtn) filterResetBtn.addEventListener('click', resetFilters);
+
+            if (selectAllResults) {
+                selectAllResults.addEventListener('change', function () {
+                    var shouldCheck = selectAllResults.checked;
+                    resultsTable.querySelectorAll('tbody .results-select-checkbox').forEach(function (checkbox) {
+                        var row = checkbox.closest('tr');
+                        if (row && row.style.display !== 'none') {
+                            checkbox.checked = shouldCheck;
+                        }
+                    });
+                    refreshSelectAllState();
+                });
+            }
+
+            resultsTable.addEventListener('change', function (event) {
+                if (event.target && event.target.classList.contains('results-select-checkbox')) {
+                    refreshSelectAllState();
+                }
+            });
+
+            var tbodyObserver = new MutationObserver(function () {
+                renumberVisibleRows();
+                refreshSelectAllState();
+            });
+            tbodyObserver.observe(resultsTable.querySelector('tbody'), { childList: true });
+
+            var matchModeRadios = document.querySelectorAll('input[name="filter-match-mode"]');
+            matchModeRadios.forEach(function (radio) {
+                radio.addEventListener('change', applyFilters);
+            });
+
             renumberVisibleRows();
             refreshSelectAllState();
         });
-        tbodyObserver.observe(resultsTable.querySelector('tbody'), { childList: true });
-        
-        var matchModeRadios = document.querySelectorAll('input[name="filter-match-mode"]');
-        matchModeRadios.forEach(function(radio) {
-            radio.addEventListener('change', applyFilters);
-        });
-
-        renumberVisibleRows();
-        refreshSelectAllState();
-    });
     </script>
 </body>
+
 </html>

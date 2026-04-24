@@ -12,6 +12,7 @@ $role = strtolower($_SESSION['role'] ?? '');
 ?>
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -42,7 +43,7 @@ $role = strtolower($_SESSION['role'] ?? '');
             </div>
         </div>
     </nav>
-    
+
     <div class="main-title">
         Welcome back, <?php echo htmlspecialchars($fullName); ?>!
         <?php if ($role === 'admin'): ?>
@@ -54,16 +55,16 @@ $role = strtolower($_SESSION['role'] ?? '');
 
     <div class="button-wrap">
         <?php
-            if ($role === 'admin') {
-                $dashboard = 'admin_dashboard.php';
-                $button_text = 'Go to Admin Dashboard';
-            } elseif ($role === 'assessor') {
-                $dashboard = 'assessor_dashboard.php';
-                $button_text = 'Go to Assessor Dashboard';
-            } else {
-                $dashboard = 'index.php';
-                $button_text = 'Return to Login';
-            }
+        if ($role === 'admin') {
+            $dashboard = 'admin_dashboard.php';
+            $button_text = 'Go to Admin Dashboard';
+        } elseif ($role === 'assessor') {
+            $dashboard = 'assessor_dashboard.php';
+            $button_text = 'Go to Assessor Dashboard';
+        } else {
+            $dashboard = 'index.php';
+            $button_text = 'Return to Login';
+        }
         ?>
         <form action="<?php echo htmlspecialchars($dashboard); ?>" method="get">
             <button class="main-redirect"><?php echo htmlspecialchars($button_text); ?> →</button>
@@ -74,4 +75,5 @@ $role = strtolower($_SESSION['role'] ?? '');
         <img src="Static/bridge.png" class="center-bridge" alt="Bridge Image">
     </div>
 </body>
+
 </html>

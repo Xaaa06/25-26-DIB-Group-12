@@ -1,11 +1,13 @@
 <?php
 session_start();
+include_once 'includes/activity_log.php';
 if (!isset($_SESSION['user_id']) || strtolower($_SESSION['role']) !== 'assessor') {
     header('Location: index.php');
     exit();
 }
 
 $assessor_id = $_SESSION['assessor_id'];
+$actor_user_id = $_SESSION['user_id'] ?? null;
 $conn = new mysqli("localhost", "root", "root", "comp1044_database");
 if ($conn->connect_error) {
     die("Connection failed: " . $conn->connect_error);
@@ -24,36 +26,36 @@ if ($assessor_role === 'Industry Supervisor') {
 }
 
 $weights = [
-    'undertaking_tasks'   => 0.10,
-    'health_safety'       => 0.10,
-    'theory_use'          => 0.10,
+    'undertaking_tasks' => 0.10,
+    'health_safety' => 0.10,
+    'theory_use' => 0.10,
     'report_presentation' => 0.15,
-    'language_clarity'    => 0.10,
-    'lifelong_learning'   => 0.15,
-    'project_management'  => 0.15,
-    'time_management'     => 0.15
+    'language_clarity' => 0.10,
+    'lifelong_learning' => 0.15,
+    'project_management' => 0.15,
+    'time_management' => 0.15
 ];
 
 $max_marks = [
-    'undertaking_tasks'   => 10,
-    'health_safety'       => 10,
-    'theory_use'          => 10,
+    'undertaking_tasks' => 10,
+    'health_safety' => 10,
+    'theory_use' => 10,
     'report_presentation' => 15,
-    'language_clarity'    => 10,
-    'lifelong_learning'   => 15,
-    'project_management'  => 15,
-    'time_management'     => 15
+    'language_clarity' => 10,
+    'lifelong_learning' => 15,
+    'project_management' => 15,
+    'time_management' => 15
 ];
 
 $components = [
-    'undertaking_tasks'   => 'Undertaking Tasks/Projects',
-    'health_safety'       => 'Health and Safety Requirements',
-    'theory_use'          => 'Connectivity and Use of Theoretical Knowledge',
+    'undertaking_tasks' => 'Undertaking Tasks/Projects',
+    'health_safety' => 'Health and Safety Requirements',
+    'theory_use' => 'Connectivity and Use of Theoretical Knowledge',
     'report_presentation' => 'Report Presentation',
-    'language_clarity'    => 'Clarity of Language and Illustration',
-    'lifelong_learning'   => 'Lifelong Learning Activities',
-    'project_management'  => 'Project Management',
-    'time_management'     => 'Time Management'
+    'language_clarity' => 'Clarity of Language and Illustration',
+    'lifelong_learning' => 'Lifelong Learning Activities',
+    'project_management' => 'Project Management',
+    'time_management' => 'Time Management'
 ];
 
 // Fetch all ungraded students based on assessor role
@@ -188,7 +190,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $scores = [];
     $missing_fields = [];
-    
+
     // Check each component is filled
     foreach ($components as $key => $label) {
         if (!isset($_POST[$key]) || $_POST[$key] === '') {
@@ -203,7 +205,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $scores[$key] = $val;
         }
     }
-    
+
     if (!empty($missing_fields)) {
         $errors[] = "Please fill in all assessment components: " . implode(", ", $missing_fields);
     }
@@ -214,33 +216,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $final_score = 0;
         foreach ($components as $key => $_) {
             $final_score += ($scores[$key] / $max_marks[$key]) * $weights[$key];
-            }
-            $final_score = $final_score * 100;
+        }
+        $final_score = $final_score * 100;
 
         // Check if assessment already exists for this internship and role
-        $check_stmt = $conn->prepare("SELECT assessment_id FROM assessments WHERE internship_id = ? AND assessor_role = ?");
+        $check_stmt = $conn->prepare("SELECT assessment_id, final_score FROM assessments WHERE internship_id = ? AND assessor_role = ?");
         $check_stmt->bind_param("is", $internship_id, $assessor_role);
         $check_stmt->execute();
         $check_result = $check_stmt->get_result();
+        $existing_assessment = $check_result ? $check_result->fetch_assoc() : null;
 
-        if ($check_result->num_rows > 0) {
+        if ($existing_assessment) {
             // Update existing assessment
             $set_clauses = implode(', ', array_map(
-                fn($k) => "$k = ?", array_keys($scores)
+                fn($k) => "$k = ?",
+                array_keys($scores)
             ));
             $update_sql = "UPDATE assessments SET $set_clauses, final_score = ?, comments = ? WHERE internship_id = ? AND assessor_role = ?";
             $update_stmt = $conn->prepare($update_sql);
-            
+
             // Bind parameters dynamically
-            $types = str_repeat('d', count($scores)) . 'dssis';
+            $types = str_repeat('d', count($scores)) . 'dsis';
             $params = array_values($scores);
             $params[] = $final_score;
             $params[] = $comments;
             $params[] = $internship_id;
             $params[] = $assessor_role;
-            
+
             $update_stmt->bind_param($types, ...$params);
-            $update_stmt->execute();
+            if (!$update_stmt->execute()) {
+                throw new Exception($update_stmt->error);
+            }
+
+            $old_final_score = $existing_assessment['final_score'];
+            $student_id_for_log = $selected_student ? (string) ($selected_student['student_id'] ?? '') : '';
+            $student_name_for_log = $selected_student ? (string) ($selected_student['student_name'] ?? '') : '';
+            $old_score_text = is_null($old_final_score) ? 'N/A' : rtrim(rtrim((string) number_format((float) $old_final_score, 2, '.', ''), '0'), '.');
+            $new_score_text = rtrim(rtrim((string) number_format((float) $final_score, 2, '.', ''), '0'), '.');
+            $description = "Updated marks for student {$student_id_for_log} - {$student_name_for_log} from {$old_score_text} to {$new_score_text}";
+            logActivity($conn, $actor_user_id, 'Updated assessment marks', 'assessment', $student_id_for_log, $description);
+
             $update_stmt->close();
         } else {
             // Insert new assessment
@@ -254,16 +269,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $insert_sql = "INSERT INTO assessments (internship_id, assessor_role, assessor_id, " . implode(', ', $keys) . ", final_score, comments) 
                            VALUES (?, ?, ?, $placeholders, ?, ?)";
             $insert_stmt = $conn->prepare($insert_sql);
-            
+
             // Bind parameters: internship_id (i), assessor_role (s), assessor_id (s), scores (d each), final_score (d), comments (s)
             $types = 'iss' . str_repeat('d', count($keys)) . 'ds';
             $params = [$internship_id, $assessor_role, $assessor_id];
             $params = array_merge($params, array_values($scores));
             $params[] = $final_score;
             $params[] = $comments;
-            
+
             $insert_stmt->bind_param($types, ...$params);
-            $insert_stmt->execute();
+            if (!$insert_stmt->execute()) {
+                throw new Exception($insert_stmt->error);
+            }
+
+            $student_id_for_log = $selected_student ? (string) ($selected_student['student_id'] ?? '') : '';
+            $student_name_for_log = $selected_student ? (string) ($selected_student['student_name'] ?? '') : '';
+            $score_text = rtrim(rtrim((string) number_format((float) $final_score, 2, '.', ''), '0'), '.');
+            $description = "Submitted marks for student {$student_id_for_log} - {$student_name_for_log} with total score {$score_text}";
+            logActivity($conn, $actor_user_id, 'Submitted assessment marks', 'assessment', $student_id_for_log, $description);
+
             $insert_stmt->close();
         }
         $check_stmt->close();
@@ -332,374 +356,376 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 <!DOCTYPE html>
 <html>
+
 <head>
     <title>Enter Assessment Marks - <?php echo htmlspecialchars($assessor_role); ?></title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
+
 <body class="background">
 
-<nav class="navbar navbar-expand-md navbar-dark main-navbar">
-    <div class="container-fluid">
-        <a class="navbar-brand navbar-home" href="main.php">Home</a>
-        <div class="collapse navbar-collapse" id="navbar">
-            <ul class="navbar-nav ms-auto mt-2">
-                <li class="nav-item">
-                    <a class="nav-link navbar-logout" href="logout.php">Log Out</a>
-                </li>
-            </ul>
-        </div>
-    </div>
-</nav>
-
-<div class="marks-page-wrapper">
-    <div class="results-header-row marks-header-row">
-        <a href="assessor_dashboard.php" class="header-action-btn back-link-btn">Back</a>
-        <h2 class="page-title">
-            Enter Assessment Marks 
-            <span class="assessor-role-badge"><?php echo htmlspecialchars($assessor_role); ?></span>
-        </h2>
-        <button type="button" id="marks-filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false" aria-controls="marks-filter-panel" onclick="toggleMarksFilterPanel()">
-            Filter
-        </button>
-    </div>
-
-    <!-- Filter Panel with Ungraded Students -->
-    <div id="marks-filter-panel" class="filter-panel" hidden>
-        <div class="filter-panel-inner">
-            <div class="filter-panel-header">
-                <h3 class="filter-title">Filter Options</h3>
-                <h3 class="filter-subtitle">Ungraded Students</h3>
-            </div>
-            <div class="filter-mode-selector">
-                <label class="filter-mode-label">
-                    <input type="radio" name="filter-match-mode" value="startsWith" checked> Starts with
-                </label>
-                <label class="filter-mode-label">
-                    <input type="radio" name="filter-match-mode" value="includes"> Includes
-                </label>
-            </div>
-            <div class="filter-grid">
-                <div class="filter-field">
-                    <label class="filter-label" for="marks-filter-student-id">Student ID</label>
-                    <input type="text" id="marks-filter-student-id" class="filter-input" placeholder="Search Student ID">
-                </div>
-                <div class="filter-field">
-                    <label class="filter-label" for="marks-filter-student-name">Student Name</label>
-                    <input type="text" id="marks-filter-student-name" class="filter-input" placeholder="Search Student Name">
-                </div>
-                <div class="filter-field">
-                    <label class="filter-label" for="marks-filter-company">Company</label>
-                    <input type="text" id="marks-filter-company" class="filter-input" placeholder="Search Company">
-                </div>
-            </div>
-            <div class="filter-actions">
-                <button type="button" id="marks-filter-reset-btn" class="filter-btn reset-btn">Reset</button>
-                <button type="button" id="marks-filter-apply-btn" class="filter-btn apply-btn">Apply</button>
-            </div>
-            <div class="table-wrapper marks-filter-table-wrapper">
-                <div class="table-responsive marks-filter-table">
-                    <table class="table table-bordered assigned-table">
-                        <thead>
-                            <tr>
-                                <th>Student ID</th>
-                                <th>Name</th>
-                                <th>Programme</th>
-                                <th>Company</th>
-                            </tr>
-                        </thead>
-                        <tbody id="ungraded-students-tbody">
-                            <?php
-                            $ungraded_result->data_seek(0);
-                            while ($row = $ungraded_result->fetch_assoc()): ?>
-                                <tr class="student-row" data-internship-id="<?php echo (int) $row['internship_id']; ?>" style="cursor: pointer;">
-                                    <td class="id-col"><?php echo htmlspecialchars($row['student_id']); ?></td>
-                                    <td class="name-col"><?php echo htmlspecialchars($row['student_name']); ?></td>
-                                    <td><?php echo htmlspecialchars($row['programme_name']); ?></td>
-                                    <td class="company-col"><?php echo htmlspecialchars($row['company_name']); ?></td>
-                                </tr>
-                            <?php endwhile; ?>
-                        </tbody>
-                    </table>
-                </div>
+    <nav class="navbar navbar-expand-md navbar-dark main-navbar">
+        <div class="container-fluid">
+            <a class="navbar-brand navbar-home" href="main.php">Home</a>
+            <div class="collapse navbar-collapse" id="navbar">
+                <ul class="navbar-nav ms-auto mt-2">
+                    <li class="nav-item">
+                        <a class="nav-link navbar-logout" href="logout.php">Log Out</a>
+                    </li>
+                </ul>
             </div>
         </div>
-    </div>
+    </nav>
 
-    <?php if (isset($_GET['saved']) && $_GET['saved'] === '1'): ?>
-        <div class="alert alert-success"><?php echo htmlspecialchars((string) ($_GET['saved_name'] ?? 'Student')); ?> has been successfully graded.</div>
-    <?php endif; ?>
-
-    <?php if (!empty($errors)): ?>
-        <div class="alert alert-danger">
-            <ul class="mb-0">
-                <?php foreach ($errors as $e): ?>
-                    <li><?php echo $e; ?></li>
-                <?php endforeach; ?>
-            </ul>
-        </div>
-    <?php endif; ?>
-
-    <?php if ($selected_student): ?>
-        <div class="table-responsive marks-student-profile">
-            <table class="table table-bordered assigned-table">
-                <thead>
-                    <tr>
-                        <th>Student ID</th>
-                        <th>Name</th>
-                        <th>Programme ID</th>
-                        <th>Programme Name</th>
-                        <th>Company</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td class="id-col"><?php echo htmlspecialchars($selected_student['student_id']); ?></td>
-                        <td class="name-col"><?php echo htmlspecialchars($selected_student['student_name']); ?></td>
-                        <td><?php echo htmlspecialchars($selected_student['programme_id']); ?></td>
-                        <td><?php echo htmlspecialchars($selected_student['programme_name']); ?></td>
-                        <td class="company-col"><?php echo htmlspecialchars($selected_student['company_name']); ?></td>
-                    </tr>
-                </tbody>
-            </table>
+    <div class="marks-page-wrapper">
+        <div class="results-header-row marks-header-row">
+            <a href="assessor_dashboard.php" class="header-action-btn back-link-btn">Back</a>
+            <h2 class="page-title">
+                Enter Assessment Marks
+                <span class="assessor-role-badge"><?php echo htmlspecialchars($assessor_role); ?></span>
+            </h2>
+            <button type="button" id="marks-filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false"
+                aria-controls="marks-filter-panel" onclick="toggleMarksFilterPanel()">
+                Filter
+            </button>
         </div>
 
-        <form method="POST" id="assessmentForm" novalidate>
-            <input type="hidden" name="internship_id" value="<?php echo htmlspecialchars((string) $selected_internship_id); ?>">
-
-            <!-- Assessment Components -->
-            <?php foreach ($components as $key => $label):
-                $max  = $max_marks[$key];
-                $pct  = intval($weights[$key] * 100);
-                $prev = isset($_POST[$key]) ? htmlspecialchars($_POST[$key]) : '';
-            ?>
-                <div class="mb-3">
-                    <label class="form-label">
-                        <?php echo htmlspecialchars($label); ?>
-                        <span class="text-muted">(<?php echo $pct; ?>%)</span>
-                        <span style="color:red">*</span>
+        <!-- Filter Panel with Ungraded Students -->
+        <div id="marks-filter-panel" class="filter-panel" hidden>
+            <div class="filter-panel-inner">
+                <div class="filter-panel-header">
+                    <h3 class="filter-title">Filter Options</h3>
+                    <h3 class="filter-subtitle">Ungraded Students</h3>
+                </div>
+                <div class="filter-mode-selector">
+                    <label class="filter-mode-label">
+                        <input type="radio" name="filter-match-mode" value="startsWith" checked> Starts with
                     </label>
-                    <input
-                        type="number"
-                        step="any"
-                        name="<?php echo $key; ?>"
-                        id="<?php echo $key; ?>"
-                        min="0"
-                        max="<?php echo $max; ?>"
-                        class="form-control"
-                        value="<?php echo $prev; ?>"
-                        required
-                    >
-                    <div class="invalid-feedback" id="<?php echo $key; ?>-feedback">
-                        Please enter a value between 0 and <?php echo $max; ?>.
+                    <label class="filter-mode-label">
+                        <input type="radio" name="filter-match-mode" value="includes"> Includes
+                    </label>
+                </div>
+                <div class="filter-grid">
+                    <div class="filter-field">
+                        <label class="filter-label" for="marks-filter-student-id">Student ID</label>
+                        <input type="text" id="marks-filter-student-id" class="filter-input"
+                            placeholder="Search Student ID">
+                    </div>
+                    <div class="filter-field">
+                        <label class="filter-label" for="marks-filter-student-name">Student Name</label>
+                        <input type="text" id="marks-filter-student-name" class="filter-input"
+                            placeholder="Search Student Name">
+                    </div>
+                    <div class="filter-field">
+                        <label class="filter-label" for="marks-filter-company">Company</label>
+                        <input type="text" id="marks-filter-company" class="filter-input" placeholder="Search Company">
                     </div>
                 </div>
-            <?php endforeach; ?>
+                <div class="filter-actions">
+                    <button type="button" id="marks-filter-reset-btn" class="filter-btn reset-btn">Reset</button>
+                    <button type="button" id="marks-filter-apply-btn" class="filter-btn apply-btn">Apply</button>
+                </div>
+                <div class="table-wrapper marks-filter-table-wrapper">
+                    <div class="table-responsive marks-filter-table">
+                        <table class="table table-bordered assigned-table">
+                            <thead>
+                                <tr>
+                                    <th>Student ID</th>
+                                    <th>Name</th>
+                                    <th>Programme</th>
+                                    <th>Company</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ungraded-students-tbody">
+                                <?php
+                                $ungraded_result->data_seek(0);
+                                while ($row = $ungraded_result->fetch_assoc()): ?>
+                                    <tr class="student-row" data-internship-id="<?php echo (int) $row['internship_id']; ?>"
+                                        style="cursor: pointer;">
+                                        <td class="id-col"><?php echo htmlspecialchars($row['student_id']); ?></td>
+                                        <td class="name-col"><?php echo htmlspecialchars($row['student_name']); ?></td>
+                                        <td><?php echo htmlspecialchars($row['programme_name']); ?></td>
+                                        <td class="company-col"><?php echo htmlspecialchars($row['company_name']); ?></td>
+                                    </tr>
+                                <?php endwhile; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
 
-            <div class="mb-3">
-                <label class="form-label">Comments:</label>
-                <textarea name="comments" class="form-control" rows="4" placeholder="Optional comments"><?php echo isset($_POST['comments']) ? htmlspecialchars($_POST['comments']) : ''; ?></textarea>
+        <?php if (isset($_GET['saved']) && $_GET['saved'] === '1'): ?>
+            <div class="alert alert-success"><?php echo htmlspecialchars((string) ($_GET['saved_name'] ?? 'Student')); ?>
+                has been successfully graded.</div>
+        <?php endif; ?>
+
+        <?php if (!empty($errors)): ?>
+            <div class="alert alert-danger">
+                <ul class="mb-0">
+                    <?php foreach ($errors as $e): ?>
+                        <li><?php echo $e; ?></li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+        <?php endif; ?>
+
+        <?php if ($selected_student): ?>
+            <div class="table-responsive marks-student-profile">
+                <table class="table table-bordered assigned-table">
+                    <thead>
+                        <tr>
+                            <th>Student ID</th>
+                            <th>Name</th>
+                            <th>Programme ID</th>
+                            <th>Programme Name</th>
+                            <th>Company</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="id-col"><?php echo htmlspecialchars($selected_student['student_id']); ?></td>
+                            <td class="name-col"><?php echo htmlspecialchars($selected_student['student_name']); ?></td>
+                            <td><?php echo htmlspecialchars($selected_student['programme_id']); ?></td>
+                            <td><?php echo htmlspecialchars($selected_student['programme_name']); ?></td>
+                            <td class="company-col"><?php echo htmlspecialchars($selected_student['company_name']); ?></td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
 
-            <button type="submit" class="btn btn-primary save-btn" onclick="return validateForm()">Save Marks</button>
-        </form>
+            <form method="POST" id="assessmentForm" novalidate>
+                <input type="hidden" name="internship_id"
+                    value="<?php echo htmlspecialchars((string) $selected_internship_id); ?>">
 
-    <?php else: ?>
-        <div class="alert alert-warning mt-4">No ungraded students found for you as <?php echo htmlspecialchars($assessor_role); ?>.</div>
-    <?php endif; ?>
-</div>
+                <!-- Assessment Components -->
+                <?php foreach ($components as $key => $label):
+                    $max = $max_marks[$key];
+                    $pct = intval($weights[$key] * 100);
+                    $prev = isset($_POST[$key]) ? htmlspecialchars($_POST[$key]) : '';
+                    ?>
+                    <div class="mb-3">
+                        <label class="form-label">
+                            <?php echo htmlspecialchars($label); ?>
+                            <span class="text-muted">(<?php echo $pct; ?>%)</span>
+                            <span style="color:red">*</span>
+                        </label>
+                        <input type="number" step="any" name="<?php echo $key; ?>" id="<?php echo $key; ?>" min="0"
+                            max="<?php echo $max; ?>" class="form-control" value="<?php echo $prev; ?>" required>
+                        <div class="invalid-feedback" id="<?php echo $key; ?>-feedback">
+                            Please enter a value between 0 and <?php echo $max; ?>.
+                        </div>
+                    </div>
+                <?php endforeach; ?>
 
-<script>
-function toggleMarksFilterPanel() {
-    const filterToggleBtn = document.querySelector('#marks-filter-toggle-btn');
-    const filterPanel = document.querySelector('#marks-filter-panel');
-    if (filterToggleBtn && filterPanel) {
-        const isHidden = filterPanel.hasAttribute('hidden');
-        if (isHidden) {
-            filterPanel.removeAttribute('hidden');
-            filterToggleBtn.setAttribute('aria-expanded', 'true');
-        } else {
-            filterPanel.setAttribute('hidden', 'hidden');
-            filterToggleBtn.setAttribute('aria-expanded', 'false');
-        }
-    }
-}
+                <div class="mb-3">
+                    <label class="form-label">Comments:</label>
+                    <textarea name="comments" class="form-control" rows="4"
+                        placeholder="Optional comments"><?php echo isset($_POST['comments']) ? htmlspecialchars($_POST['comments']) : ''; ?></textarea>
+                </div>
 
-function validateForm() {
-    let isValid = true;
-    const maxMarks = <?php echo json_encode($max_marks); ?>;
-    const fields = <?php echo json_encode(array_keys($components)); ?>;
-    
-    for (let i = 0; i < fields.length; i++) {
-        const fieldName = fields[i];
-        const input = document.getElementById(fieldName);
-        const feedbackDiv = document.getElementById(fieldName + '-feedback');
-        
-        if (!input) continue;
-        
-        const value = input.value.trim();
-        const max = maxMarks[fieldName];
-        
-        // Reset validation state
-        input.classList.remove('is-invalid', 'is-valid');
-        if (feedbackDiv) feedbackDiv.style.display = 'none';
-        
-        if (value === '') {
-            input.classList.add('is-invalid');
-            if (feedbackDiv) {
-                feedbackDiv.textContent = 'This field is required.';
-                feedbackDiv.style.display = 'block';
-            }
-            isValid = false;
-        } else {
-            const numValue = parseFloat(value);
-            if (isNaN(numValue) || numValue < 0 || numValue > max) {
-                input.classList.add('is-invalid');
-                if (feedbackDiv) {
-                    feedbackDiv.textContent = 'Please enter a value between 0 and ' + max + '.';
-                    feedbackDiv.style.display = 'block';
+                <button type="submit" class="btn btn-primary save-btn" onclick="return validateForm()">Save Marks</button>
+            </form>
+
+        <?php else: ?>
+            <div class="alert alert-warning mt-4">No ungraded students found for you as
+                <?php echo htmlspecialchars($assessor_role); ?>.</div>
+        <?php endif; ?>
+    </div>
+
+    <script>
+        function toggleMarksFilterPanel() {
+            const filterToggleBtn = document.querySelector('#marks-filter-toggle-btn');
+            const filterPanel = document.querySelector('#marks-filter-panel');
+            if (filterToggleBtn && filterPanel) {
+                const isHidden = filterPanel.hasAttribute('hidden');
+                if (isHidden) {
+                    filterPanel.removeAttribute('hidden');
+                    filterToggleBtn.setAttribute('aria-expanded', 'true');
+                } else {
+                    filterPanel.setAttribute('hidden', 'hidden');
+                    filterToggleBtn.setAttribute('aria-expanded', 'false');
                 }
-                isValid = false;
-            } else {
-                input.classList.add('is-valid');
-                if (feedbackDiv) feedbackDiv.style.display = 'none';
             }
         }
-    }
-    
-    if (!isValid) {
-        alert('Please fill in all required fields with valid values (0 to max marks).');
-        return false;
-    }
-    
-    return true;
-}
 
-// Real-time validation on input change
-document.addEventListener('DOMContentLoaded', function() {
-    const maxMarks = <?php echo json_encode($max_marks); ?>;
-    const fields = <?php echo json_encode(array_keys($components)); ?>;
-    
-    // Add feedback divs and validation to each input
-    fields.forEach(function(fieldName) {
-        const input = document.getElementById(fieldName);
-        let feedbackDiv = document.getElementById(fieldName + '-feedback');
-        
-        // Create feedback div if it doesn't exist
-        if (!feedbackDiv && input) {
-            feedbackDiv = document.createElement('div');
-            feedbackDiv.className = 'invalid-feedback';
-            feedbackDiv.id = fieldName + '-feedback';
-            feedbackDiv.textContent = 'Please enter a value between 0 and ' + maxMarks[fieldName] + '.';
-            input.parentNode.appendChild(feedbackDiv);
-        }
-        
-        if (input) {
-            input.addEventListener('input', function() {
-                const value = this.value.trim();
+        function validateForm() {
+            let isValid = true;
+            const maxMarks = <?php echo json_encode($max_marks); ?>;
+            const fields = <?php echo json_encode(array_keys($components)); ?>;
+
+            for (let i = 0; i < fields.length; i++) {
+                const fieldName = fields[i];
+                const input = document.getElementById(fieldName);
+                const feedbackDiv = document.getElementById(fieldName + '-feedback');
+
+                if (!input) continue;
+
+                const value = input.value.trim();
                 const max = maxMarks[fieldName];
-                const fbDiv = document.getElementById(fieldName + '-feedback');
-                
+
+                // Reset validation state
+                input.classList.remove('is-invalid', 'is-valid');
+                if (feedbackDiv) feedbackDiv.style.display = 'none';
+
                 if (value === '') {
-                    this.classList.add('is-invalid');
-                    this.classList.remove('is-valid');
-                    if (fbDiv) {
-                        fbDiv.textContent = 'This field is required.';
-                        fbDiv.style.display = 'block';
+                    input.classList.add('is-invalid');
+                    if (feedbackDiv) {
+                        feedbackDiv.textContent = 'This field is required.';
+                        feedbackDiv.style.display = 'block';
                     }
+                    isValid = false;
                 } else {
                     const numValue = parseFloat(value);
                     if (isNaN(numValue) || numValue < 0 || numValue > max) {
-                        this.classList.add('is-invalid');
-                        this.classList.remove('is-valid');
-                        if (fbDiv) {
-                            fbDiv.textContent = 'Please enter a value between 0 and ' + max + '.';
-                            fbDiv.style.display = 'block';
+                        input.classList.add('is-invalid');
+                        if (feedbackDiv) {
+                            feedbackDiv.textContent = 'Please enter a value between 0 and ' + max + '.';
+                            feedbackDiv.style.display = 'block';
                         }
+                        isValid = false;
                     } else {
-                        this.classList.remove('is-invalid');
-                        this.classList.add('is-valid');
-                        if (fbDiv) fbDiv.style.display = 'none';
+                        input.classList.add('is-valid');
+                        if (feedbackDiv) feedbackDiv.style.display = 'none';
                     }
                 }
-            });
-        }
-    });
-    
-    // Initialize filter panel functionality
-    const studentRows = document.querySelectorAll('.student-row');
-    const marksFilterStudentIdInput = document.querySelector('#marks-filter-student-id');
-    const marksFilterStudentNameInput = document.querySelector('#marks-filter-student-name');
-    const marksFilterCompanyInput = document.querySelector('#marks-filter-company');
-    const marksFilterApplyBtn = document.querySelector('#marks-filter-apply-btn');
-    const marksFilterResetBtn = document.querySelector('#marks-filter-reset-btn');
-
-    const applyMarksStudentFilters = function() {
-        const studentIdQuery = marksFilterStudentIdInput ? marksFilterStudentIdInput.value.trim().toLowerCase() : '';
-        const studentNameQuery = marksFilterStudentNameInput ? marksFilterStudentNameInput.value.trim().toLowerCase() : '';
-        const companyQuery = marksFilterCompanyInput ? marksFilterCompanyInput.value.trim().toLowerCase() : '';
-        
-        const matchModeRadio = document.querySelector('input[name="filter-match-mode"]:checked');
-        const matchMode = matchModeRadio ? matchModeRadio.value : 'startsWith';
-        
-        const matches = (text, query) => {
-            if (query === '') return true;
-            if (matchMode === 'includes') {
-                return text.includes(query);
-            } else {
-                return text.startsWith(query);
             }
-        };
 
-        studentRows.forEach(row => {
-            const idText = row.querySelector('.id-col')?.textContent.trim().toLowerCase() || '';
-            const nameText = row.querySelector('.name-col')?.textContent.trim().toLowerCase() || '';
-            const companyText = row.querySelector('.company-col')?.textContent.trim().toLowerCase() || '';
+            if (!isValid) {
+                alert('Please fill in all required fields with valid values (0 to max marks).');
+                return false;
+            }
 
-            const idMatch = matches(idText, studentIdQuery);
-            const nameMatch = matches(nameText, studentNameQuery);
-            const companyMatch = matches(companyText, companyQuery);
+            return true;
+        }
 
-            row.style.display = idMatch && nameMatch && companyMatch ? '' : 'none';
-        });
-    };
+        // Real-time validation on input change
+        document.addEventListener('DOMContentLoaded', function () {
+            const maxMarks = <?php echo json_encode($max_marks); ?>;
+            const fields = <?php echo json_encode(array_keys($components)); ?>;
 
-    const resetMarksStudentFilters = function() {
-        if (marksFilterStudentIdInput) marksFilterStudentIdInput.value = '';
-        if (marksFilterStudentNameInput) marksFilterStudentNameInput.value = '';
-        if (marksFilterCompanyInput) marksFilterCompanyInput.value = '';
-        applyMarksStudentFilters();
-    };
+            // Add feedback divs and validation to each input
+            fields.forEach(function (fieldName) {
+                const input = document.getElementById(fieldName);
+                let feedbackDiv = document.getElementById(fieldName + '-feedback');
 
-    const matchModeRadios = document.querySelectorAll('input[name="filter-match-mode"]');
-    matchModeRadios.forEach(radio => {
-        radio.addEventListener('change', applyMarksStudentFilters);
-    });
+                // Create feedback div if it doesn't exist
+                if (!feedbackDiv && input) {
+                    feedbackDiv = document.createElement('div');
+                    feedbackDiv.className = 'invalid-feedback';
+                    feedbackDiv.id = fieldName + '-feedback';
+                    feedbackDiv.textContent = 'Please enter a value between 0 and ' + maxMarks[fieldName] + '.';
+                    input.parentNode.appendChild(feedbackDiv);
+                }
 
-    if (marksFilterApplyBtn) marksFilterApplyBtn.addEventListener('click', applyMarksStudentFilters);
-    if (marksFilterResetBtn) marksFilterResetBtn.addEventListener('click', resetMarksStudentFilters);
+                if (input) {
+                    input.addEventListener('input', function () {
+                        const value = this.value.trim();
+                        const max = maxMarks[fieldName];
+                        const fbDiv = document.getElementById(fieldName + '-feedback');
 
-    [marksFilterStudentIdInput, marksFilterStudentNameInput, marksFilterCompanyInput].forEach(input => {
-        if (input) {
-            input.addEventListener('keydown', function(e) {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    applyMarksStudentFilters();
+                        if (value === '') {
+                            this.classList.add('is-invalid');
+                            this.classList.remove('is-valid');
+                            if (fbDiv) {
+                                fbDiv.textContent = 'This field is required.';
+                                fbDiv.style.display = 'block';
+                            }
+                        } else {
+                            const numValue = parseFloat(value);
+                            if (isNaN(numValue) || numValue < 0 || numValue > max) {
+                                this.classList.add('is-invalid');
+                                this.classList.remove('is-valid');
+                                if (fbDiv) {
+                                    fbDiv.textContent = 'Please enter a value between 0 and ' + max + '.';
+                                    fbDiv.style.display = 'block';
+                                }
+                            } else {
+                                this.classList.remove('is-invalid');
+                                this.classList.add('is-valid');
+                                if (fbDiv) fbDiv.style.display = 'none';
+                            }
+                        }
+                    });
                 }
             });
-        }
-    });
 
-    studentRows.forEach(row => {
-        row.addEventListener('click', function() {
-            const internshipId = this.dataset.internshipId;
-            if (internshipId) {
-                window.location.href = 'marks.php?internship_id=' + encodeURIComponent(internshipId);
-            }
+            // Initialize filter panel functionality
+            const studentRows = document.querySelectorAll('.student-row');
+            const marksFilterStudentIdInput = document.querySelector('#marks-filter-student-id');
+            const marksFilterStudentNameInput = document.querySelector('#marks-filter-student-name');
+            const marksFilterCompanyInput = document.querySelector('#marks-filter-company');
+            const marksFilterApplyBtn = document.querySelector('#marks-filter-apply-btn');
+            const marksFilterResetBtn = document.querySelector('#marks-filter-reset-btn');
+
+            const applyMarksStudentFilters = function () {
+                const studentIdQuery = marksFilterStudentIdInput ? marksFilterStudentIdInput.value.trim().toLowerCase() : '';
+                const studentNameQuery = marksFilterStudentNameInput ? marksFilterStudentNameInput.value.trim().toLowerCase() : '';
+                const companyQuery = marksFilterCompanyInput ? marksFilterCompanyInput.value.trim().toLowerCase() : '';
+
+                const matchModeRadio = document.querySelector('input[name="filter-match-mode"]:checked');
+                const matchMode = matchModeRadio ? matchModeRadio.value : 'startsWith';
+
+                const matches = (text, query) => {
+                    if (query === '') return true;
+                    if (matchMode === 'includes') {
+                        return text.includes(query);
+                    } else {
+                        return text.startsWith(query);
+                    }
+                };
+
+                studentRows.forEach(row => {
+                    const idText = row.querySelector('.id-col')?.textContent.trim().toLowerCase() || '';
+                    const nameText = row.querySelector('.name-col')?.textContent.trim().toLowerCase() || '';
+                    const companyText = row.querySelector('.company-col')?.textContent.trim().toLowerCase() || '';
+
+                    const idMatch = matches(idText, studentIdQuery);
+                    const nameMatch = matches(nameText, studentNameQuery);
+                    const companyMatch = matches(companyText, companyQuery);
+
+                    row.style.display = idMatch && nameMatch && companyMatch ? '' : 'none';
+                });
+            };
+
+            const resetMarksStudentFilters = function () {
+                if (marksFilterStudentIdInput) marksFilterStudentIdInput.value = '';
+                if (marksFilterStudentNameInput) marksFilterStudentNameInput.value = '';
+                if (marksFilterCompanyInput) marksFilterCompanyInput.value = '';
+                applyMarksStudentFilters();
+            };
+
+            const matchModeRadios = document.querySelectorAll('input[name="filter-match-mode"]');
+            matchModeRadios.forEach(radio => {
+                radio.addEventListener('change', applyMarksStudentFilters);
+            });
+
+            if (marksFilterApplyBtn) marksFilterApplyBtn.addEventListener('click', applyMarksStudentFilters);
+            if (marksFilterResetBtn) marksFilterResetBtn.addEventListener('click', resetMarksStudentFilters);
+
+            [marksFilterStudentIdInput, marksFilterStudentNameInput, marksFilterCompanyInput].forEach(input => {
+                if (input) {
+                    input.addEventListener('keydown', function (e) {
+                        if (e.key === 'Enter') {
+                            e.preventDefault();
+                            applyMarksStudentFilters();
+                        }
+                    });
+                }
+            });
+
+            studentRows.forEach(row => {
+                row.addEventListener('click', function () {
+                    const internshipId = this.dataset.internshipId;
+                    if (internshipId) {
+                        window.location.href = 'marks.php?internship_id=' + encodeURIComponent(internshipId);
+                    }
+                });
+            });
         });
-    });
-});
-</script>
+    </script>
 
 </body>
+
 </html>

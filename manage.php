@@ -1,36 +1,46 @@
 <?php
 session_start();
-include 'config.php'; 
+include 'config.php';
+include_once 'includes/activity_log.php';
 
 // Enable error reporting
 ini_set('display_errors', 1);
 error_reporting(E_ALL);
 
-$message = ""; 
+$message = "";
 $import_message = "";
 $open_import_modal = false;
+$actor_user_id = $_SESSION['user_id'] ?? null;
 
 // Logic to ADD Student
 if (isset($_POST['add_student'])) {
     // Map form inputs to variables 
-    $uid   = mysqli_real_escape_string($conn, $_POST['user_id']);
-    $name  = mysqli_real_escape_string($conn, $_POST['full_name']);
+    $uid = mysqli_real_escape_string($conn, $_POST['user_id']);
+    $name = mysqli_real_escape_string($conn, $_POST['full_name']);
     $email = mysqli_real_escape_string($conn, $_POST['email']);
     $prog_id = mysqli_real_escape_string($conn, $_POST['programme_id']);
-    $year  = mysqli_real_escape_string($conn, $_POST['current_year']);
+    $year = mysqli_real_escape_string($conn, $_POST['current_year']);
 
     // Check if Student ID already exists in the 'students' table 
     $check = mysqli_query($conn, "SELECT * FROM students WHERE student_id = '$uid'");
-    
+
     if (mysqli_num_rows($check) > 0) {
         $message = "<div class='alert alert-danger'>Error: Student ID $uid already exists!</div>";
     } else {
         // Insert into the correct table 'students' with correct columns 
         $sql = "INSERT INTO students (student_id, email, student_name, programme_id, current_year, import_from_csv, import_file_name) 
             VALUES ('$uid', '$email', '$name', '$prog_id', '$year', 0, NULL)";
-        
+
         if (mysqli_query($conn, $sql)) {
             $message = "<div class='alert alert-success'>Student registered successfully!</div>";
+            logActivity(
+                $conn,
+                $actor_user_id,
+                'Added student',
+                'student',
+                $uid,
+                "Added student {$uid} - {$name}"
+            );
         } else {
             $message = "<div class='alert alert-danger'>Database Error: " . mysqli_error($conn) . "</div>";
         }
@@ -51,7 +61,12 @@ if (isset($_POST['import_students_csv'])) {
     } else {
         $csv_file = $_FILES['students_csv'];
         $extension = strtolower(pathinfo($csv_file['name'], PATHINFO_EXTENSION));
-        $import_file_name = trim((string)pathinfo($csv_file['name'], PATHINFO_FILENAME));
+        $uploaded_csv_name = trim((string) $csv_file['name']);
+        $import_file_name = trim((string) pathinfo($csv_file['name'], PATHINFO_FILENAME));
+
+        if ($uploaded_csv_name === '') {
+            $uploaded_csv_name = $import_file_name !== '' ? ($import_file_name . '.csv') : 'students.csv';
+        }
 
         if ($import_file_name === '') {
             $import_file_name = 'csv_import';
@@ -59,7 +74,7 @@ if (isset($_POST['import_students_csv'])) {
 
         if ($extension !== 'csv') {
             $import_message = "<div class='alert alert-danger mb-3'>Invalid file type. Please upload a .csv file.</div>";
-        } elseif ((int)$csv_file['size'] <= 0) {
+        } elseif ((int) $csv_file['size'] <= 0) {
             $import_message = "<div class='alert alert-danger mb-3'>The uploaded file is empty.</div>";
         } elseif (($handle = fopen($csv_file['tmp_name'], 'r')) === false) {
             $import_message = "<div class='alert alert-danger mb-3'>Unable to read uploaded file.</div>";
@@ -81,7 +96,7 @@ if (isset($_POST['import_students_csv'])) {
             $valid_programmes = [];
             $programme_result = mysqli_query($conn, "SELECT programme_id FROM programmes");
             while ($programme_row = mysqli_fetch_assoc($programme_result)) {
-                $valid_programmes[(string)$programme_row['programme_id']] = true;
+                $valid_programmes[(string) $programme_row['programme_id']] = true;
             }
 
             $seen_student_ids = [];
@@ -94,7 +109,7 @@ if (isset($_POST['import_students_csv'])) {
 
                 // Normalize cells by trimming whitespace.
                 $row = array_map(function ($value) {
-                    return trim((string)$value);
+                    return trim((string) $value);
                 }, $row);
 
                 // Ignore fully blank rows.
@@ -139,7 +154,7 @@ if (isset($_POST['import_students_csv'])) {
 
                 if ($current_year_raw !== '') {
                     $current_year_int = filter_var($current_year_raw, FILTER_VALIDATE_INT);
-                    if ($current_year_int === false || (int)$current_year_int <= 0) {
+                    if ($current_year_int === false || (int) $current_year_int <= 0) {
                         $validation_errors[] = "Row {$row_number}: current_year must be a positive integer.";
                     }
                 }
@@ -171,7 +186,7 @@ if (isset($_POST['import_students_csv'])) {
                     'email' => $email,
                     'student_name' => $student_name,
                     'programme_id' => ($programme_id_raw === '' ? null : $programme_id_raw),
-                    'current_year' => (int)$current_year_raw
+                    'current_year' => (int) $current_year_raw
                 ];
             }
 
@@ -267,6 +282,15 @@ if (isset($_POST['import_students_csv'])) {
                                 }
                                 $import_message = "<div class='alert alert-success mb-3'><strong>No new rows were inserted.</strong> All uploaded rows already exist and were skipped.<ul class='mb-0 mt-2'>{$warning_items}</ul></div>";
                             }
+
+                            logActivity(
+                                $conn,
+                                $actor_user_id,
+                                'Imported students CSV',
+                                'student',
+                                null,
+                                "Imported 0 students from {$uploaded_csv_name}, {$skipped_existing_count} rows skipped"
+                            );
                         } else {
                             $import_message = "<div class='alert alert-success mb-3'>No rows were inserted.</div>";
                         }
@@ -307,6 +331,15 @@ if (isset($_POST['import_students_csv'])) {
                         } else {
                             $import_message = "<div class='alert alert-success mb-3'>CSV import completed successfully. {$inserted_count} students inserted.</div>";
                         }
+
+                        logActivity(
+                            $conn,
+                            $actor_user_id,
+                            'Imported students CSV',
+                            'student',
+                            null,
+                            "Imported {$inserted_count} students from {$uploaded_csv_name}, {$skipped_existing_count} rows skipped"
+                        );
                     } catch (Exception $e) {
                         mysqli_rollback($conn);
                         $import_message = "<div class='alert alert-danger mb-3'>Import failed: " . htmlspecialchars($e->getMessage()) . "</div>";
@@ -338,7 +371,7 @@ if (isset($_POST['export_selected_students'])) {
     } else {
         $clean_ids = [];
         foreach ($selected_students as $student_id) {
-            $student_id = trim((string)$student_id);
+            $student_id = trim((string) $student_id);
             if ($student_id !== '') {
                 $clean_ids[$student_id] = true;
             }
@@ -364,6 +397,15 @@ if (isset($_POST['export_selected_students'])) {
                 $message = "<div class='alert alert-danger'>Database Error: Unable to export selected students.</div>";
             } else {
                 $filename = 'selected_students_' . date('Ymd_His') . '.csv';
+
+                logActivity(
+                    $conn,
+                    $actor_user_id,
+                    'Exported students CSV',
+                    'student',
+                    null,
+                    'Exported students CSV'
+                );
 
                 header('Content-Type: text/csv; charset=utf-8');
                 header('Content-Disposition: attachment; filename="' . $filename . '"');
@@ -399,17 +441,27 @@ if (isset($_POST['delete_selected_students'])) {
         $message = "<div class='alert alert-warning'>Please select at least one student to delete.</div>";
     } else {
         $delete_stmt = $conn->prepare("DELETE FROM students WHERE student_id = ?");
+        $student_lookup_stmt = $conn->prepare("SELECT student_name FROM students WHERE student_id = ? LIMIT 1");
 
-        if (!$delete_stmt) {
+        if (!$delete_stmt || !$student_lookup_stmt) {
             $message = "<div class='alert alert-danger'>Database Error: Unable to prepare bulk delete.</div>";
         } else {
             $deleted_count = 0;
             mysqli_begin_transaction($conn);
             try {
                 foreach ($selected_students as $student_id) {
-                    $student_id = trim((string)$student_id);
+                    $student_id = trim((string) $student_id);
                     if ($student_id === '') {
                         continue;
+                    }
+
+                    $student_name = '';
+                    $student_lookup_stmt->bind_param('s', $student_id);
+                    $student_lookup_stmt->execute();
+                    $student_lookup_result = $student_lookup_stmt->get_result();
+                    if ($student_lookup_result && $student_lookup_result->num_rows > 0) {
+                        $student_row = $student_lookup_result->fetch_assoc();
+                        $student_name = trim((string) ($student_row['student_name'] ?? ''));
                     }
 
                     $delete_stmt->bind_param('s', $student_id);
@@ -419,6 +471,10 @@ if (isset($_POST['delete_selected_students'])) {
 
                     if ($delete_stmt->affected_rows > 0) {
                         $deleted_count++;
+                        $description = $student_name !== ''
+                            ? "Deleted student {$student_id} - {$student_name}"
+                            : "Deleted student {$student_id}";
+                        logActivity($conn, $actor_user_id, 'Deleted student', 'student', $student_id, $description);
                     }
                 }
 
@@ -430,17 +486,44 @@ if (isset($_POST['delete_selected_students'])) {
             }
 
             $delete_stmt->close();
+            $student_lookup_stmt->close();
         }
     }
 }
 
 // Logic to DELETE a Student
 if (isset($_GET['delete_student'])) {
-    $student_id = mysqli_real_escape_string($conn, $_GET['delete_student']);
-    // Delete from 'students' table 
-    $sql = "DELETE FROM students WHERE student_id='$student_id'";
-    
-    if (mysqli_query($conn, $sql)) {
+    $student_id = trim((string) ($_GET['delete_student'] ?? ''));
+    $student_name = '';
+
+    if ($student_id !== '') {
+        $lookup_stmt = $conn->prepare("SELECT student_name FROM students WHERE student_id = ? LIMIT 1");
+        if ($lookup_stmt) {
+            $lookup_stmt->bind_param('s', $student_id);
+            $lookup_stmt->execute();
+            $lookup_result = $lookup_stmt->get_result();
+            if ($lookup_result && $lookup_result->num_rows > 0) {
+                $lookup_row = $lookup_result->fetch_assoc();
+                $student_name = trim((string) ($lookup_row['student_name'] ?? ''));
+            }
+            $lookup_stmt->close();
+        }
+    }
+
+    $delete_single_stmt = $conn->prepare("DELETE FROM students WHERE student_id = ?");
+    if ($delete_single_stmt) {
+        $delete_single_stmt->bind_param('s', $student_id);
+        $deleted = $delete_single_stmt->execute() && $delete_single_stmt->affected_rows > 0;
+        $delete_single_stmt->close();
+    } else {
+        $deleted = false;
+    }
+
+    if ($deleted) {
+        $description = $student_name !== ''
+            ? "Deleted student {$student_id} - {$student_name}"
+            : "Deleted student {$student_id}";
+        logActivity($conn, $actor_user_id, 'Deleted student', 'student', $student_id, $description);
         echo "<script>alert('Student deleted successfully'); window.location='manage.php';</script>";
     } else {
         echo "Error: " . mysqli_error($conn);
@@ -450,6 +533,7 @@ if (isset($_GET['delete_student'])) {
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <title>Manage Students - Admin</title>
@@ -457,241 +541,278 @@ if (isset($_GET['delete_student'])) {
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
+
 <body class="background">
 
-<nav class="navbar navbar-expand-md navbar-dark main-navbar">
-    <div class="container-fluid">
-        <a class="navbar-brand navbar-home" href="main.php">Home</a>
-        <div class="collapse navbar-collapse" id="navbar">
-            <ul class="navbar-nav ms-auto mt-2">
-                <li class="nav-item">
-                    <a class="nav-link navbar-logout" href="logout.php">Log Out</a>
-                </li>
-            </ul>
+    <nav class="navbar navbar-expand-md navbar-dark main-navbar">
+        <div class="container-fluid">
+            <a class="navbar-brand navbar-home" href="main.php">Home</a>
+            <div class="collapse navbar-collapse" id="navbar">
+                <ul class="navbar-nav ms-auto mt-2">
+                    <li class="nav-item">
+                        <a class="nav-link navbar-logout" href="logout.php">Log Out</a>
+                    </li>
+                </ul>
+            </div>
         </div>
-    </div>
-</nav>
+    </nav>
 
-<div class="page-container manage-page-container">
-    <?php echo $message; ?>
+    <div class="page-container manage-page-container">
+        <?php echo $message; ?>
 
-    <div class="results-header-row">
-        <a href="admin_dashboard.php" class="header-action-btn back-link-btn">Back</a>
-        <h2 class="page-title">Add New Student</h2>
-        <div class="header-action-spacer" aria-hidden="true"></div>
-    </div>
-
-    <div class="content-card">
-        <div class="card-header">
-            <button type="button" id="add-student-fold-btn" class="section-fold-btn" aria-expanded="true" aria-controls="add-student-panel" title="Fold/Unfold Add New Student">
-                ^
-            </button>
-            <button type="button" class="button button-outline-primary ms-auto" onclick="openImportModal()">
-                Import CSV
-            </button>
+        <div class="results-header-row">
+            <a href="admin_dashboard.php" class="header-action-btn back-link-btn">Back</a>
+            <h2 class="page-title">Add New Student</h2>
+            <div class="header-action-spacer" aria-hidden="true"></div>
         </div>
-        <div id="add-student-panel">
-        <form method="POST" action="manage.php" class="form-grid">
-            <div class="form-field">
-                <label class="form-label">Student ID <span class="text-danger">*</span></label>
-                <input type="text" name="user_id" class="form-input" placeholder="e.g. 20676720" required>
-            </div>
-            <div class="form-field">
-                <label class="form-label">Full Name <span class="text-danger">*</span></label>
-                <input type="text" name="full_name" class="form-input" required>
-            </div>
-            <div class="form-field">
-                <label class="form-label">Email Address <span class="text-danger">*</span></label>
-                <input type="email" name="email" class="form-input" required>
-            </div>
-            <div class="form-field">
-                <label class="form-label">Programme <span class="text-danger">*</span></label>
-                <select name="programme_id" id="programme-select" class="form-select" required>
-                    <option value="">-- Select Programme --</option>
-                    <?php
-                    $p_res = mysqli_query($conn, "SELECT * FROM programmes ORDER BY programme_name ASC");
-                    while($p_row = mysqli_fetch_assoc($p_res)) {
-                        $programme_id = htmlspecialchars((string)$p_row['programme_id'], ENT_QUOTES);
-                        $programme_name = htmlspecialchars((string)$p_row['programme_name']);
-                        echo "<option value='{$programme_id}'>{$programme_name} ({$programme_id})</option>";
-                    }
-                    ?>
-                </select>
-            </div>
-            <div class="form-field">
-                <label class="form-label">Current Year <span class="text-danger">*</span></label>
-                <input type="number" name="current_year" class="form-input" min="1" max="5" value="1" required>
-            </div>
-            <div class="form-actions">
-                <button type="submit" name="add_student" class="button button-primary">Register Student</button>
-            </div>
-        </form>
-        </div>
-    </div>
 
-    <div class="modal-overlay" id="importCsvModal" aria-hidden="true">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">Import Students from CSV</h5>
-                    <button type="button" class="modal-close-button" onclick="closeImportModal()" aria-label="Close">&times;</button>
-                </div>
-                <form id="importCsvForm" method="POST" action="manage.php" enctype="multipart/form-data">
-                    <div class="modal-body">
-                        <div id="importMessageContainer" class="import-message-container"><?php echo $import_message; ?></div>
-
-                        <p>
-                            Upload a CSV file to import multiple students at once. The header must
-                            match the students table format exactly. Download the example CSV file
-                            below. If you are using an Excel(.xlsx) file, here is a link for you to convert:
-                            <a href="https://cloudconvert.com/xlsx-to-csv" target="_blank">Convert XLSX to CSV</a>
-                        </p>
-
-                        <div class="file-group">
-                            <a href="Resource/Add_Student_Example.csv" class="button button-outline-secondary button-sm" download>
-                                Download Example File
-                            </a>
-                        </div>
-
-                        <div class="file-group">
-                            <input type="file" id="students_csv" name="students_csv" class="form-input" accept=".csv,text/csv" required>
-                        </div>
-
-                        <div class="checkbox-group">
-                            <label class="checkbox-label" for="skip_existing_students">
-                                <input type="checkbox" id="skip_existing_students" name="skip_existing_students" value="1">
-                                Skip existing students and import the rest (existing students will not be modified)
-                            </label>
-                        </div>
-
-                        <div class="csv-sample">
-                            <div class="csv-sample-title">Required Header (OPTIONAL VALUE CAN BE BLANK)</div>
-                            <code>student_id,email,student_name,programme_id,current_year</code>
-                        </div>
+        <div class="content-card">
+            <div class="card-header">
+                <button type="button" id="add-student-fold-btn" class="section-fold-btn" aria-expanded="true"
+                    aria-controls="add-student-panel" title="Fold/Unfold Add New Student">
+                    ^
+                </button>
+                <button type="button" class="button button-outline-primary ms-auto" onclick="openImportModal()">
+                    Import CSV
+                </button>
+            </div>
+            <div id="add-student-panel">
+                <form method="POST" action="manage.php" class="form-grid">
+                    <div class="form-field">
+                        <label class="form-label">Student ID <span class="text-danger">*</span></label>
+                        <input type="text" name="user_id" class="form-input" placeholder="e.g. 20676720" required>
                     </div>
-                    <div class="modal-footer">
-                        <button type="button" class="button button-secondary" onclick="closeImportModal()">Cancel</button>
-                        <button type="submit" name="import_students_csv" class="button button-primary">Upload & Import</button>
+                    <div class="form-field">
+                        <label class="form-label">Full Name <span class="text-danger">*</span></label>
+                        <input type="text" name="full_name" class="form-input" required>
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">Email Address <span class="text-danger">*</span></label>
+                        <input type="email" name="email" class="form-input" required>
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">Programme <span class="text-danger">*</span></label>
+                        <select name="programme_id" id="programme-select" class="form-select" required>
+                            <option value="">-- Select Programme --</option>
+                            <?php
+                            $p_res = mysqli_query($conn, "SELECT * FROM programmes ORDER BY programme_name ASC");
+                            while ($p_row = mysqli_fetch_assoc($p_res)) {
+                                $programme_id = htmlspecialchars((string) $p_row['programme_id'], ENT_QUOTES);
+                                $programme_name = htmlspecialchars((string) $p_row['programme_name']);
+                                echo "<option value='{$programme_id}'>{$programme_name} ({$programme_id})</option>";
+                            }
+                            ?>
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">Current Year <span class="text-danger">*</span></label>
+                        <input type="number" name="current_year" class="form-input" min="1" max="5" value="1" required>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" name="add_student" class="button button-primary">Register Student</button>
                     </div>
                 </form>
             </div>
         </div>
-    </div>
 
-    <div class="content-card">
-        <div class="card-header">
-            <h2 class="page-title mb-0">Registered Students</h2>
-            <div class="student-table-actions">
-                <button type="submit" form="registered-students-form" name="export_selected_students" id="selected-export-btn" class="manage-bulk-export-btn" onclick="return confirm('Do you want to export the selected data as CSV? The file will contain the original values stored in the database.');">
-                    Export as CSV
-                </button>
-                <button type="submit" form="registered-students-form" name="delete_selected_students" id="selected-delete-btn" class="manage-bulk-delete-btn" onclick="return confirm('Delete selected student(s)? This will also remove their internship assignments and assessments.');">
-                    Delete Selected
-                </button>
-                <button type="button" id="student-filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false" aria-controls="student-filter-panel">
-                    Filter
-                </button>
-            </div>
-        </div>
+        <div class="modal-overlay" id="importCsvModal" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Import Students from CSV</h5>
+                        <button type="button" class="modal-close-button" onclick="closeImportModal()"
+                            aria-label="Close">&times;</button>
+                    </div>
+                    <form id="importCsvForm" method="POST" action="manage.php" enctype="multipart/form-data">
+                        <div class="modal-body">
+                            <div id="importMessageContainer" class="import-message-container">
+                                <?php echo $import_message; ?></div>
 
-        <div id="student-filter-panel" class="filter-panel manage-filter-panel" hidden>
-            <div class="filter-panel-inner">
-                <h3 class="filter-title">Filter Options</h3>
-                <div class="filter-mode-selector">
-                    <label class="filter-mode-label">
-                        <input type="radio" name="student-filter-match-mode" value="startsWith" checked> Starts with
-                    </label>
-                    <label class="filter-mode-label">
-                        <input type="radio" name="student-filter-match-mode" value="includes"> Includes
-                    </label>
-                </div>
+                            <p>
+                                Upload a CSV file to import multiple students at once. The header must
+                                match the students table format exactly. Download the example CSV file
+                                below. If you are using an Excel(.xlsx) file, here is a link for you to convert:
+                                <a href="https://cloudconvert.com/xlsx-to-csv" target="_blank">Convert XLSX to CSV</a>
+                            </p>
 
-                <div class="manage-filter-grid">
-                    <div class="manage-filter-field">
-                        <label for="filter-student-id">Student ID</label>
-                        <input type="text" id="filter-student-id" placeholder="Search Student ID">
-                    </div>
-                    <div class="manage-filter-field">
-                        <label for="filter-student-name">Name</label>
-                        <input type="text" id="filter-student-name" placeholder="Search Name">
-                    </div>
-                    <div class="manage-filter-field">
-                        <label for="filter-student-email">Email</label>
-                        <input type="text" id="filter-student-email" placeholder="Search Email">
-                    </div>
-                    <div class="manage-filter-field">
-                        <label for="filter-student-programme">Programme ID</label>
-                        <input type="text" id="filter-student-programme" placeholder="Search Programme ID">
-                    </div>
-                    <div class="manage-filter-field">
-                        <label for="filter-student-year">Year</label>
-                        <select id="filter-student-year">
-                            <option value="all">All</option>
-                            <option value="1">1</option>
-                            <option value="2">2</option>
-                            <option value="3">3</option>
-                            <option value="4">4</option>
-                            <option value="5">5</option>
-                        </select>
-                    </div>
-                    <div class="manage-filter-field">
-                        <label for="filter-student-import">Import</label>
-                        <select id="filter-student-import">
-                            <option value="all">All</option>
-                            <option value="manual">manual</option>
-                            <option value="csv">csv</option>
-                        </select>
-                    </div>
-                    <div class="manage-filter-field" id="csv-file-search-field" hidden>
-                        <label for="filter-csv-file-name">CSV File Name</label>
-                        <select id="filter-csv-file-name">
-                            <option value="all">All CSV Files</option>
-                            <?php foreach ($student_csv_sources as $csv_source): ?>
-                                <option value="<?php echo htmlspecialchars($csv_source); ?>"><?php echo htmlspecialchars($csv_source); ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="manage-filter-field">
-                        <label for="filter-student-status">Status</label>
-                        <select id="filter-student-status">
-                            <option value="all">All</option>
-                            <option value="not_assigned">Not Assigned</option>
-                            <option value="assigned">Assigned</option>
-                            <option value="partially_graded">Partially Graded</option>
-                            <option value="graded">Graded</option>
-                        </select>
-                    </div>
-                </div>
+                            <div class="file-group">
+                                <a href="Resource/Add_Student_Example.csv"
+                                    class="button button-outline-secondary button-sm" download>
+                                    Download Example File
+                                </a>
+                            </div>
 
-                <div class="manage-filter-actions">
-                    <button type="button" id="student-filter-reset-btn" class="manage-filter-btn reset">Reset</button>
-                    <button type="button" id="student-filter-apply-btn" class="manage-filter-btn">Apply</button>
+                            <div class="file-group">
+                                <input type="file" id="students_csv" name="students_csv" class="form-input"
+                                    accept=".csv,text/csv" required>
+                            </div>
+
+                            <div class="checkbox-group">
+                                <label class="checkbox-label" for="skip_existing_students">
+                                    <input type="checkbox" id="skip_existing_students" name="skip_existing_students"
+                                        value="1">
+                                    Skip existing students and import the rest (existing students will not be modified)
+                                </label>
+                            </div>
+
+                            <div class="csv-sample">
+                                <div class="csv-sample-title">Required Header (OPTIONAL VALUE CAN BE BLANK)</div>
+                                <code>student_id,email,student_name,programme_id,current_year</code>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="button button-secondary"
+                                onclick="closeImportModal()">Cancel</button>
+                            <button type="submit" name="import_students_csv" class="button button-primary">Upload &
+                                Import</button>
+                        </div>
+                    </form>
                 </div>
             </div>
         </div>
 
-        <form id="registered-students-form" method="POST" action="manage.php">
-            <div class="table-scroll-container">
-                <table class="data-table">
-                    <thead class="table-header">
-                        <tr>
-                            <th class="student-select-cell">
-                                <input type="checkbox" id="select-all-students" aria-label="Select all students">
-                            </th>
-                            <th>No.</th>
-                            <th class="column-head col-head-student-id"><span class="column-header-label">Student ID</span><span class="column-visibility-btn" data-column-key="student-id" aria-pressed="false" aria-label="Toggle Student ID column" role="button" tabindex="0">&lt;&gt;</span></th>
-                            <th class="column-head col-head-student-name"><span class="column-header-label">Name</span><span class="column-visibility-btn" data-column-key="student-name" aria-pressed="false" aria-label="Toggle Name column" role="button" tabindex="0">&lt;&gt;</span></th>
-                            <th class="column-head col-head-student-email"><span class="column-header-label">Email</span><span class="column-visibility-btn" data-column-key="student-email" aria-pressed="false" aria-label="Toggle Email column" role="button" tabindex="0">&lt;&gt;</span></th>
-                            <th class="column-head col-head-programme-id"><span class="column-header-label">Programme ID</span><span class="column-visibility-btn" data-column-key="programme-id" aria-pressed="false" aria-label="Toggle Programme ID column" role="button" tabindex="0">&lt;&gt;</span></th>
-                            <th class="column-head col-head-year"><span class="column-header-label">Year</span><span class="column-visibility-btn" data-column-key="year" aria-pressed="false" aria-label="Toggle Year column" role="button" tabindex="0">&lt;&gt;</span></th>
-                            <th class="column-head col-head-import"><span class="column-header-label">Import</span><span class="column-visibility-btn" data-column-key="import" aria-pressed="false" aria-label="Toggle Import column" role="button" tabindex="0">&lt;&gt;</span></th>
-                            <th class="column-head col-head-status"><span class="column-header-label">Status</span><span class="column-visibility-btn" data-column-key="status" aria-pressed="false" aria-label="Toggle Status column" role="button" tabindex="0">&lt;&gt;</span></th>
-                        </tr>
-                    </thead>
-                    <tbody id="registered-students-body">
-                    <?php
-                        // Determine status from number of assessor roles that have graded each internship.
-                        $query = "SELECT s.*,
+        <div class="content-card">
+            <div class="card-header">
+                <h2 class="page-title mb-0">Registered Students</h2>
+                <div class="student-table-actions">
+                    <button type="submit" form="registered-students-form" name="export_selected_students"
+                        id="selected-export-btn" class="manage-bulk-export-btn"
+                        onclick="return confirm('Do you want to export the selected data as CSV? The file will contain the original values stored in the database.');">
+                        Export as CSV
+                    </button>
+                    <button type="submit" form="registered-students-form" name="delete_selected_students"
+                        id="selected-delete-btn" class="manage-bulk-delete-btn"
+                        onclick="return confirm('Delete selected student(s)? This will also remove their internship assignments and assessments.');">
+                        Delete Selected
+                    </button>
+                    <button type="button" id="student-filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false"
+                        aria-controls="student-filter-panel">
+                        Filter
+                    </button>
+                </div>
+            </div>
+
+            <div id="student-filter-panel" class="filter-panel manage-filter-panel" hidden>
+                <div class="filter-panel-inner">
+                    <h3 class="filter-title">Filter Options</h3>
+                    <div class="filter-mode-selector">
+                        <label class="filter-mode-label">
+                            <input type="radio" name="student-filter-match-mode" value="startsWith" checked> Starts with
+                        </label>
+                        <label class="filter-mode-label">
+                            <input type="radio" name="student-filter-match-mode" value="includes"> Includes
+                        </label>
+                    </div>
+
+                    <div class="manage-filter-grid">
+                        <div class="manage-filter-field">
+                            <label for="filter-student-id">Student ID</label>
+                            <input type="text" id="filter-student-id" placeholder="Search Student ID">
+                        </div>
+                        <div class="manage-filter-field">
+                            <label for="filter-student-name">Name</label>
+                            <input type="text" id="filter-student-name" placeholder="Search Name">
+                        </div>
+                        <div class="manage-filter-field">
+                            <label for="filter-student-email">Email</label>
+                            <input type="text" id="filter-student-email" placeholder="Search Email">
+                        </div>
+                        <div class="manage-filter-field">
+                            <label for="filter-student-programme">Programme ID</label>
+                            <input type="text" id="filter-student-programme" placeholder="Search Programme ID">
+                        </div>
+                        <div class="manage-filter-field">
+                            <label for="filter-student-year">Year</label>
+                            <select id="filter-student-year">
+                                <option value="all">All</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                            </select>
+                        </div>
+                        <div class="manage-filter-field">
+                            <label for="filter-student-import">Import</label>
+                            <select id="filter-student-import">
+                                <option value="all">All</option>
+                                <option value="manual">manual</option>
+                                <option value="csv">csv</option>
+                            </select>
+                        </div>
+                        <div class="manage-filter-field" id="csv-file-search-field" hidden>
+                            <label for="filter-csv-file-name">CSV File Name</label>
+                            <select id="filter-csv-file-name">
+                                <option value="all">All CSV Files</option>
+                                <?php foreach ($student_csv_sources as $csv_source): ?>
+                                    <option value="<?php echo htmlspecialchars($csv_source); ?>">
+                                        <?php echo htmlspecialchars($csv_source); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="manage-filter-field">
+                            <label for="filter-student-status">Status</label>
+                            <select id="filter-student-status">
+                                <option value="all">All</option>
+                                <option value="not_assigned">Not Assigned</option>
+                                <option value="assigned">Assigned</option>
+                                <option value="partially_graded">Partially Graded</option>
+                                <option value="graded">Graded</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="manage-filter-actions">
+                        <button type="button" id="student-filter-reset-btn"
+                            class="manage-filter-btn reset">Reset</button>
+                        <button type="button" id="student-filter-apply-btn" class="manage-filter-btn">Apply</button>
+                    </div>
+                </div>
+            </div>
+
+            <form id="registered-students-form" method="POST" action="manage.php">
+                <div class="table-scroll-container">
+                    <table class="data-table">
+                        <thead class="table-header">
+                            <tr>
+                                <th class="student-select-cell">
+                                    <input type="checkbox" id="select-all-students" aria-label="Select all students">
+                                </th>
+                                <th>No.</th>
+                                <th class="column-head col-head-student-id"><span class="column-header-label">Student
+                                        ID</span><span class="column-visibility-btn" data-column-key="student-id"
+                                        aria-pressed="false" aria-label="Toggle Student ID column" role="button"
+                                        tabindex="0">&lt;&gt;</span></th>
+                                <th class="column-head col-head-student-name"><span
+                                        class="column-header-label">Name</span><span class="column-visibility-btn"
+                                        data-column-key="student-name" aria-pressed="false"
+                                        aria-label="Toggle Name column" role="button" tabindex="0">&lt;&gt;</span></th>
+                                <th class="column-head col-head-student-email"><span
+                                        class="column-header-label">Email</span><span class="column-visibility-btn"
+                                        data-column-key="student-email" aria-pressed="false"
+                                        aria-label="Toggle Email column" role="button" tabindex="0">&lt;&gt;</span></th>
+                                <th class="column-head col-head-programme-id"><span
+                                        class="column-header-label">Programme ID</span><span
+                                        class="column-visibility-btn" data-column-key="programme-id"
+                                        aria-pressed="false" aria-label="Toggle Programme ID column" role="button"
+                                        tabindex="0">&lt;&gt;</span></th>
+                                <th class="column-head col-head-year"><span class="column-header-label">Year</span><span
+                                        class="column-visibility-btn" data-column-key="year" aria-pressed="false"
+                                        aria-label="Toggle Year column" role="button" tabindex="0">&lt;&gt;</span></th>
+                                <th class="column-head col-head-import"><span
+                                        class="column-header-label">Import</span><span class="column-visibility-btn"
+                                        data-column-key="import" aria-pressed="false" aria-label="Toggle Import column"
+                                        role="button" tabindex="0">&lt;&gt;</span></th>
+                                <th class="column-head col-head-status"><span
+                                        class="column-header-label">Status</span><span class="column-visibility-btn"
+                                        data-column-key="status" aria-pressed="false" aria-label="Toggle Status column"
+                                        role="button" tabindex="0">&lt;&gt;</span></th>
+                            </tr>
+                        </thead>
+                        <tbody id="registered-students-body">
+                            <?php
+                            // Determine status from number of assessor roles that have graded each internship.
+                            $query = "SELECT s.*,
                         i.internship_id,
                         i.lecturer_id,
                         i.supervisor_id,
@@ -710,34 +831,34 @@ if (isset($_GET['delete_student'])) {
                             GROUP BY internship_id
                         ) ag ON i.internship_id = ag.internship_id
                         ORDER BY s.student_id ASC";
-                    $result = mysqli_query($conn, $query);
-                        $display_index = 1;
-                    
-                    while ($row = mysqli_fetch_assoc($result)) {
-                        $import_label = 'manual';
-                        if (!empty($row['import_file_name'])) {
-                            $import_label = $row['import_file_name'];
-                        }
+                            $result = mysqli_query($conn, $query);
+                            $display_index = 1;
 
-                        $status_label = $row['student_status'];
-                        
-                        // Set badge class based on status
-                        $badge_class = '';
-                        if ($status_label === 'graded') {
-                            $badge_class = 'badge-graded';
-                            $display_status = 'Graded';
-                        } elseif ($status_label === 'partially_graded') {
-                            $badge_class = 'badge-partially-graded';
-                            $display_status = 'Partially Graded';
-                        } elseif ($status_label === 'assigned') {
-                            $badge_class = 'badge-assigned';
-                            $display_status = 'Assigned';
-                        } else {
-                            $badge_class = 'badge-not-assigned';
-                            $display_status = 'Not Assigned';
-                        }
+                            while ($row = mysqli_fetch_assoc($result)) {
+                                $import_label = 'manual';
+                                if (!empty($row['import_file_name'])) {
+                                    $import_label = $row['import_file_name'];
+                                }
 
-                        echo "<tr data-student-status='{$status_label}' data-import-source='" . htmlspecialchars($import_label, ENT_QUOTES) . "'>
+                                $status_label = $row['student_status'];
+
+                                // Set badge class based on status
+                                $badge_class = '';
+                                if ($status_label === 'graded') {
+                                    $badge_class = 'badge-graded';
+                                    $display_status = 'Graded';
+                                } elseif ($status_label === 'partially_graded') {
+                                    $badge_class = 'badge-partially-graded';
+                                    $display_status = 'Partially Graded';
+                                } elseif ($status_label === 'assigned') {
+                                    $badge_class = 'badge-assigned';
+                                    $display_status = 'Assigned';
+                                } else {
+                                    $badge_class = 'badge-not-assigned';
+                                    $display_status = 'Not Assigned';
+                                }
+
+                                echo "<tr data-student-status='{$status_label}' data-import-source='" . htmlspecialchars($import_label, ENT_QUOTES) . "'>
                             <td class='student-select-cell'><input type='checkbox' class='student-select-checkbox' name='selected_students[]' value='" . htmlspecialchars($row['student_id'], ENT_QUOTES) . "' aria-label='Select student {$row['student_id']}'></td>
                             <td class='student-row-number'><strong>{$display_index}</strong></td>
                             <td class='col-student-id'>{$row['student_id']}</td>
@@ -749,381 +870,382 @@ if (isset($_GET['delete_student'])) {
                             <td class='col-status'><span class='badge-status {$badge_class}'>{$display_status}</span></td>
                         </tr>";
 
-                        $display_index++;
-                    }
-                    ?>
-                    </tbody>
-                </table>
-            </div>
-        </form>
+                                $display_index++;
+                            }
+                            ?>
+                        </tbody>
+                    </table>
+                </div>
+            </form>
+        </div>
     </div>
-</div>
 
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    if (window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
-        window.jQuery('#programme-select').select2({
-            width: '100%',
-            placeholder: '-- Select Programme --'
-        });
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            if (window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
+                window.jQuery('#programme-select').select2({
+                    width: '100%',
+                    placeholder: '-- Select Programme --'
+                });
 
-        window.jQuery('#filter-csv-file-name').select2({
-            width: '100%'
-        });
-    }
+                window.jQuery('#filter-csv-file-name').select2({
+                    width: '100%'
+                });
+            }
 
-    var modalOverlay = document.getElementById('importCsvModal');
-    var importForm = document.getElementById('importCsvForm');
-    var messageContainer = document.getElementById('importMessageContainer');
-    var filterToggleBtn = document.getElementById('student-filter-toggle-btn');
-    var filterPanel = document.getElementById('student-filter-panel');
-    var filterApplyBtn = document.getElementById('student-filter-apply-btn');
-    var filterResetBtn = document.getElementById('student-filter-reset-btn');
-    var csvImportSelect = document.getElementById('filter-student-import');
-    var csvFileSearchField = document.getElementById('csv-file-search-field');
-    var rowsContainer = document.getElementById('registered-students-body');
-    var studentsTable = rowsContainer ? rowsContainer.closest('table') : null;
-    var columnVisibilityButtons = document.querySelectorAll('.column-visibility-btn');
-    var selectedExportBtn = document.getElementById('selected-export-btn');
-    var selectAllStudents = document.getElementById('select-all-students');
-    var selectedDeleteBtn = document.getElementById('selected-delete-btn');
-    var addStudentFoldBtn = document.getElementById('add-student-fold-btn');
-    var addStudentPanel = document.getElementById('add-student-panel');
+            var modalOverlay = document.getElementById('importCsvModal');
+            var importForm = document.getElementById('importCsvForm');
+            var messageContainer = document.getElementById('importMessageContainer');
+            var filterToggleBtn = document.getElementById('student-filter-toggle-btn');
+            var filterPanel = document.getElementById('student-filter-panel');
+            var filterApplyBtn = document.getElementById('student-filter-apply-btn');
+            var filterResetBtn = document.getElementById('student-filter-reset-btn');
+            var csvImportSelect = document.getElementById('filter-student-import');
+            var csvFileSearchField = document.getElementById('csv-file-search-field');
+            var rowsContainer = document.getElementById('registered-students-body');
+            var studentsTable = rowsContainer ? rowsContainer.closest('table') : null;
+            var columnVisibilityButtons = document.querySelectorAll('.column-visibility-btn');
+            var selectedExportBtn = document.getElementById('selected-export-btn');
+            var selectAllStudents = document.getElementById('select-all-students');
+            var selectedDeleteBtn = document.getElementById('selected-delete-btn');
+            var addStudentFoldBtn = document.getElementById('add-student-fold-btn');
+            var addStudentPanel = document.getElementById('add-student-panel');
 
-    if (!modalOverlay) {
-        return;
-    }
-
-    modalOverlay.addEventListener('click', function (event) {
-        if (event.target === modalOverlay) {
-            closeImportModal();
-        }
-    });
-
-    window.openImportModal = function () {
-        modalOverlay.classList.add('open');
-        modalOverlay.setAttribute('aria-hidden', 'false');
-    };
-
-    window.closeImportModal = function () {
-        modalOverlay.classList.remove('open');
-        modalOverlay.setAttribute('aria-hidden', 'true');
-        if (importForm) {
-            importForm.reset();
-        }
-        if (messageContainer) {
-            messageContainer.innerHTML = '';
-        }
-    };
-
-    if (addStudentFoldBtn && addStudentPanel) {
-        addStudentFoldBtn.addEventListener('click', function () {
-            var isExpanded = addStudentFoldBtn.getAttribute('aria-expanded') === 'true';
-            addStudentPanel.hidden = isExpanded;
-            addStudentFoldBtn.setAttribute('aria-expanded', isExpanded ? 'false' : 'true');
-            addStudentFoldBtn.textContent = isExpanded ? 'v' : '^';
-        });
-    }
-
-    if (!filterPanel || !filterApplyBtn || !filterResetBtn || !rowsContainer) {
-        return;
-    }
-
-    function getMatchMode() {
-        var checked = document.querySelector('input[name="student-filter-match-mode"]:checked');
-        return checked ? checked.value : 'startsWith';
-    }
-
-    function normalizeText(value) {
-        return (value || '').toString().trim().toLowerCase();
-    }
-
-    function textMatches(cellValue, filterValue, matchMode) {
-        if (!filterValue) {
-            return true;
-        }
-
-        var source = normalizeText(cellValue);
-        var filter = normalizeText(filterValue);
-
-        if (matchMode === 'includes') {
-            return source.indexOf(filter) !== -1;
-        }
-
-        return source.indexOf(filter) === 0;
-    }
-
-    function toggleCsvSearchField() {
-        if (!csvImportSelect || !csvFileSearchField) {
-            return;
-        }
-
-        var showCsvSearch = csvImportSelect.value === 'csv';
-        csvFileSearchField.hidden = !showCsvSearch;
-    }
-
-    function applyStudentTableFilter() {
-        var matchMode = getMatchMode();
-        var studentIdFilter = document.getElementById('filter-student-id').value;
-        var nameFilter = document.getElementById('filter-student-name').value;
-        var emailFilter = document.getElementById('filter-student-email').value;
-        var programmeFilter = document.getElementById('filter-student-programme').value;
-        var yearFilter = document.getElementById('filter-student-year').value;
-        var importFilter = document.getElementById('filter-student-import').value;
-        var statusFilter = document.getElementById('filter-student-status').value;
-        var csvFileNameFilter = document.getElementById('filter-csv-file-name').value;
-
-        var rows = rowsContainer.querySelectorAll('tr');
-        rows.forEach(function (row) {
-            var cells = row.querySelectorAll('td');
-            if (cells.length < 9) {
+            if (!modalOverlay) {
                 return;
             }
 
-            var studentId = cells[2].textContent;
-            var studentName = cells[3].textContent;
-            var email = cells[4].textContent;
-            var programme = cells[5].textContent;
-            var year = normalizeText(cells[6].textContent);
-            var importValue = normalizeText(cells[7].textContent);
-            var statusValue = row.getAttribute('data-student-status') || normalizeText(cells[8].textContent);
-            var importSourceValue = normalizeText(row.getAttribute('data-import-source'));
-
-            var textPass =
-                textMatches(studentId, studentIdFilter, matchMode) &&
-                textMatches(studentName, nameFilter, matchMode) &&
-                textMatches(email, emailFilter, matchMode) &&
-                textMatches(programme, programmeFilter, matchMode);
-
-            var yearPass = yearFilter === 'all' || year === normalizeText(yearFilter);
-            
-            var statusPass = true;
-            if (statusFilter !== 'all') {
-                statusPass = statusValue === statusFilter;
-            }
-
-            var importPass = true;
-            if (importFilter === 'manual') {
-                importPass = importValue === 'manual';
-            } else if (importFilter === 'csv') {
-                importPass = importValue !== 'manual';
-                if (importPass && csvFileNameFilter !== 'all') {
-                    importPass = importSourceValue === normalizeText(csvFileNameFilter);
+            modalOverlay.addEventListener('click', function (event) {
+                if (event.target === modalOverlay) {
+                    closeImportModal();
                 }
-            }
+            });
 
-            var isVisible = textPass && yearPass && statusPass && importPass;
-            row.style.display = isVisible ? '' : 'none';
+            window.openImportModal = function () {
+                modalOverlay.classList.add('open');
+                modalOverlay.setAttribute('aria-hidden', 'false');
+            };
 
-            if (!isVisible) {
-                var rowCheckbox = row.querySelector('.student-select-checkbox');
-                if (rowCheckbox) {
-                    rowCheckbox.checked = false;
+            window.closeImportModal = function () {
+                modalOverlay.classList.remove('open');
+                modalOverlay.setAttribute('aria-hidden', 'true');
+                if (importForm) {
+                    importForm.reset();
                 }
+                if (messageContainer) {
+                    messageContainer.innerHTML = '';
+                }
+            };
+
+            if (addStudentFoldBtn && addStudentPanel) {
+                addStudentFoldBtn.addEventListener('click', function () {
+                    var isExpanded = addStudentFoldBtn.getAttribute('aria-expanded') === 'true';
+                    addStudentPanel.hidden = isExpanded;
+                    addStudentFoldBtn.setAttribute('aria-expanded', isExpanded ? 'false' : 'true');
+                    addStudentFoldBtn.textContent = isExpanded ? 'v' : '^';
+                });
             }
-        });
 
-        renumberVisibleStudentRows();
-        refreshSelectionState();
-    }
-
-    function renumberVisibleStudentRows() {
-        if (!rowsContainer) {
-            return;
-        }
-
-        var rows = rowsContainer.querySelectorAll('tr');
-        var counter = 1;
-
-        rows.forEach(function (row) {
-            if (row.style.display === 'none') {
+            if (!filterPanel || !filterApplyBtn || !filterResetBtn || !rowsContainer) {
                 return;
             }
 
-            var numberCell = row.querySelector('.student-row-number');
-            if (!numberCell) {
-                return;
+            function getMatchMode() {
+                var checked = document.querySelector('input[name="student-filter-match-mode"]:checked');
+                return checked ? checked.value : 'startsWith';
             }
 
-            numberCell.innerHTML = '<strong>' + counter + '</strong>';
-            counter++;
-        });
-    }
-
-    function getVisibleRowCheckboxes() {
-        var allCheckboxes = rowsContainer.querySelectorAll('.student-select-checkbox');
-        var visibleCheckboxes = [];
-
-        allCheckboxes.forEach(function (checkbox) {
-            var row = checkbox.closest('tr');
-            if (row && row.style.display !== 'none') {
-                visibleCheckboxes.push(checkbox);
+            function normalizeText(value) {
+                return (value || '').toString().trim().toLowerCase();
             }
-        });
 
-        return visibleCheckboxes;
-    }
+            function textMatches(cellValue, filterValue, matchMode) {
+                if (!filterValue) {
+                    return true;
+                }
 
-    function refreshSelectionState() {
-        if (!selectedDeleteBtn && !selectedExportBtn) {
-            return;
-        }
+                var source = normalizeText(cellValue);
+                var filter = normalizeText(filterValue);
 
-        var visibleCheckboxes = getVisibleRowCheckboxes();
-        var checkedCount = 0;
+                if (matchMode === 'includes') {
+                    return source.indexOf(filter) !== -1;
+                }
 
-        visibleCheckboxes.forEach(function (checkbox) {
-            if (checkbox.checked) {
-                checkedCount++;
+                return source.indexOf(filter) === 0;
             }
-        });
 
-        if (selectedDeleteBtn) {
-            selectedDeleteBtn.style.display = checkedCount > 0 ? 'inline-flex' : 'none';
-        }
-
-        if (selectedExportBtn) {
-            selectedExportBtn.style.display = checkedCount > 0 ? 'inline-flex' : 'none';
-        }
-
-        if (selectAllStudents) {
-            if (visibleCheckboxes.length === 0) {
-                selectAllStudents.checked = false;
-                selectAllStudents.indeterminate = false;
-            } else if (checkedCount === 0) {
-                selectAllStudents.checked = false;
-                selectAllStudents.indeterminate = false;
-            } else if (checkedCount === visibleCheckboxes.length) {
-                selectAllStudents.checked = true;
-                selectAllStudents.indeterminate = false;
-            } else {
-                selectAllStudents.checked = false;
-                selectAllStudents.indeterminate = true;
-            }
-        }
-    }
-
-    function resetStudentTableFilter() {
-        document.getElementById('filter-student-id').value = '';
-        document.getElementById('filter-student-name').value = '';
-        document.getElementById('filter-student-email').value = '';
-        document.getElementById('filter-student-programme').value = '';
-        document.getElementById('filter-student-year').value = 'all';
-        document.getElementById('filter-student-import').value = 'all';
-        document.getElementById('filter-csv-file-name').value = 'all';
-        if (window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
-            window.jQuery('#filter-csv-file-name').trigger('change.select2');
-        }
-        document.getElementById('filter-student-status').value = 'all';
-
-        var startsWith = document.querySelector('input[name="student-filter-match-mode"][value="startsWith"]');
-        if (startsWith) {
-            startsWith.checked = true;
-        }
-
-        toggleCsvSearchField();
-        applyStudentTableFilter();
-    }
-
-    function updateColumnButtonState(button, isHidden) {
-        if (!button) {
-            return;
-        }
-
-        button.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
-    }
-
-    if (studentsTable && columnVisibilityButtons.length > 0) {
-        columnVisibilityButtons.forEach(function (button) {
-            function toggleColumn() {
-                var columnKey = button.getAttribute('data-column-key');
-                if (!columnKey) {
+            function toggleCsvSearchField() {
+                if (!csvImportSelect || !csvFileSearchField) {
                     return;
                 }
 
-                var tableClassName = 'col-hidden-' + columnKey;
-                var isHidden = studentsTable.classList.toggle(tableClassName);
-                updateColumnButtonState(button, isHidden);
+                var showCsvSearch = csvImportSelect.value === 'csv';
+                csvFileSearchField.hidden = !showCsvSearch;
             }
 
-            button.addEventListener('click', function () {
-                toggleColumn();
-            });
+            function applyStudentTableFilter() {
+                var matchMode = getMatchMode();
+                var studentIdFilter = document.getElementById('filter-student-id').value;
+                var nameFilter = document.getElementById('filter-student-name').value;
+                var emailFilter = document.getElementById('filter-student-email').value;
+                var programmeFilter = document.getElementById('filter-student-programme').value;
+                var yearFilter = document.getElementById('filter-student-year').value;
+                var importFilter = document.getElementById('filter-student-import').value;
+                var statusFilter = document.getElementById('filter-student-status').value;
+                var csvFileNameFilter = document.getElementById('filter-csv-file-name').value;
 
-            button.addEventListener('keydown', function (event) {
-                if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    toggleColumn();
-                }
-            });
-        });
-    }
+                var rows = rowsContainer.querySelectorAll('tr');
+                rows.forEach(function (row) {
+                    var cells = row.querySelectorAll('td');
+                    if (cells.length < 9) {
+                        return;
+                    }
 
-    if (filterToggleBtn) {
-        filterToggleBtn.addEventListener('click', function () {
-            var isHidden = filterPanel.hidden;
-            filterPanel.hidden = !isHidden;
-            filterToggleBtn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
-        });
-    }
+                    var studentId = cells[2].textContent;
+                    var studentName = cells[3].textContent;
+                    var email = cells[4].textContent;
+                    var programme = cells[5].textContent;
+                    var year = normalizeText(cells[6].textContent);
+                    var importValue = normalizeText(cells[7].textContent);
+                    var statusValue = row.getAttribute('data-student-status') || normalizeText(cells[8].textContent);
+                    var importSourceValue = normalizeText(row.getAttribute('data-import-source'));
 
-    if (csvImportSelect) {
-        csvImportSelect.addEventListener('change', function () {
-            toggleCsvSearchField();
-            applyStudentTableFilter();
-        });
-    }
+                    var textPass =
+                        textMatches(studentId, studentIdFilter, matchMode) &&
+                        textMatches(studentName, nameFilter, matchMode) &&
+                        textMatches(email, emailFilter, matchMode) &&
+                        textMatches(programme, programmeFilter, matchMode);
 
-    if (rowsContainer) {
-        rowsContainer.addEventListener('change', function (event) {
-            if (event.target && event.target.classList.contains('student-select-checkbox')) {
+                    var yearPass = yearFilter === 'all' || year === normalizeText(yearFilter);
+
+                    var statusPass = true;
+                    if (statusFilter !== 'all') {
+                        statusPass = statusValue === statusFilter;
+                    }
+
+                    var importPass = true;
+                    if (importFilter === 'manual') {
+                        importPass = importValue === 'manual';
+                    } else if (importFilter === 'csv') {
+                        importPass = importValue !== 'manual';
+                        if (importPass && csvFileNameFilter !== 'all') {
+                            importPass = importSourceValue === normalizeText(csvFileNameFilter);
+                        }
+                    }
+
+                    var isVisible = textPass && yearPass && statusPass && importPass;
+                    row.style.display = isVisible ? '' : 'none';
+
+                    if (!isVisible) {
+                        var rowCheckbox = row.querySelector('.student-select-checkbox');
+                        if (rowCheckbox) {
+                            rowCheckbox.checked = false;
+                        }
+                    }
+                });
+
+                renumberVisibleStudentRows();
                 refreshSelectionState();
             }
-        });
-    }
 
-    if (selectAllStudents) {
-        selectAllStudents.addEventListener('change', function () {
-            var checked = selectAllStudents.checked;
-            var visibleCheckboxes = getVisibleRowCheckboxes();
+            function renumberVisibleStudentRows() {
+                if (!rowsContainer) {
+                    return;
+                }
 
-            visibleCheckboxes.forEach(function (checkbox) {
-                checkbox.checked = checked;
-            });
+                var rows = rowsContainer.querySelectorAll('tr');
+                var counter = 1;
 
+                rows.forEach(function (row) {
+                    if (row.style.display === 'none') {
+                        return;
+                    }
+
+                    var numberCell = row.querySelector('.student-row-number');
+                    if (!numberCell) {
+                        return;
+                    }
+
+                    numberCell.innerHTML = '<strong>' + counter + '</strong>';
+                    counter++;
+                });
+            }
+
+            function getVisibleRowCheckboxes() {
+                var allCheckboxes = rowsContainer.querySelectorAll('.student-select-checkbox');
+                var visibleCheckboxes = [];
+
+                allCheckboxes.forEach(function (checkbox) {
+                    var row = checkbox.closest('tr');
+                    if (row && row.style.display !== 'none') {
+                        visibleCheckboxes.push(checkbox);
+                    }
+                });
+
+                return visibleCheckboxes;
+            }
+
+            function refreshSelectionState() {
+                if (!selectedDeleteBtn && !selectedExportBtn) {
+                    return;
+                }
+
+                var visibleCheckboxes = getVisibleRowCheckboxes();
+                var checkedCount = 0;
+
+                visibleCheckboxes.forEach(function (checkbox) {
+                    if (checkbox.checked) {
+                        checkedCount++;
+                    }
+                });
+
+                if (selectedDeleteBtn) {
+                    selectedDeleteBtn.style.display = checkedCount > 0 ? 'inline-flex' : 'none';
+                }
+
+                if (selectedExportBtn) {
+                    selectedExportBtn.style.display = checkedCount > 0 ? 'inline-flex' : 'none';
+                }
+
+                if (selectAllStudents) {
+                    if (visibleCheckboxes.length === 0) {
+                        selectAllStudents.checked = false;
+                        selectAllStudents.indeterminate = false;
+                    } else if (checkedCount === 0) {
+                        selectAllStudents.checked = false;
+                        selectAllStudents.indeterminate = false;
+                    } else if (checkedCount === visibleCheckboxes.length) {
+                        selectAllStudents.checked = true;
+                        selectAllStudents.indeterminate = false;
+                    } else {
+                        selectAllStudents.checked = false;
+                        selectAllStudents.indeterminate = true;
+                    }
+                }
+            }
+
+            function resetStudentTableFilter() {
+                document.getElementById('filter-student-id').value = '';
+                document.getElementById('filter-student-name').value = '';
+                document.getElementById('filter-student-email').value = '';
+                document.getElementById('filter-student-programme').value = '';
+                document.getElementById('filter-student-year').value = 'all';
+                document.getElementById('filter-student-import').value = 'all';
+                document.getElementById('filter-csv-file-name').value = 'all';
+                if (window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
+                    window.jQuery('#filter-csv-file-name').trigger('change.select2');
+                }
+                document.getElementById('filter-student-status').value = 'all';
+
+                var startsWith = document.querySelector('input[name="student-filter-match-mode"][value="startsWith"]');
+                if (startsWith) {
+                    startsWith.checked = true;
+                }
+
+                toggleCsvSearchField();
+                applyStudentTableFilter();
+            }
+
+            function updateColumnButtonState(button, isHidden) {
+                if (!button) {
+                    return;
+                }
+
+                button.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
+            }
+
+            if (studentsTable && columnVisibilityButtons.length > 0) {
+                columnVisibilityButtons.forEach(function (button) {
+                    function toggleColumn() {
+                        var columnKey = button.getAttribute('data-column-key');
+                        if (!columnKey) {
+                            return;
+                        }
+
+                        var tableClassName = 'col-hidden-' + columnKey;
+                        var isHidden = studentsTable.classList.toggle(tableClassName);
+                        updateColumnButtonState(button, isHidden);
+                    }
+
+                    button.addEventListener('click', function () {
+                        toggleColumn();
+                    });
+
+                    button.addEventListener('keydown', function (event) {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            toggleColumn();
+                        }
+                    });
+                });
+            }
+
+            if (filterToggleBtn) {
+                filterToggleBtn.addEventListener('click', function () {
+                    var isHidden = filterPanel.hidden;
+                    filterPanel.hidden = !isHidden;
+                    filterToggleBtn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+                });
+            }
+
+            if (csvImportSelect) {
+                csvImportSelect.addEventListener('change', function () {
+                    toggleCsvSearchField();
+                    applyStudentTableFilter();
+                });
+            }
+
+            if (rowsContainer) {
+                rowsContainer.addEventListener('change', function (event) {
+                    if (event.target && event.target.classList.contains('student-select-checkbox')) {
+                        refreshSelectionState();
+                    }
+                });
+            }
+
+            if (selectAllStudents) {
+                selectAllStudents.addEventListener('change', function () {
+                    var checked = selectAllStudents.checked;
+                    var visibleCheckboxes = getVisibleRowCheckboxes();
+
+                    visibleCheckboxes.forEach(function (checkbox) {
+                        checkbox.checked = checked;
+                    });
+
+                    refreshSelectionState();
+                });
+            }
+
+            var csvFileNameSelect = document.getElementById('filter-csv-file-name');
+            if (csvFileNameSelect) {
+                csvFileNameSelect.addEventListener('change', applyStudentTableFilter);
+            }
+
+            if (filterApplyBtn) {
+                filterApplyBtn.addEventListener('click', applyStudentTableFilter);
+            }
+
+            if (filterResetBtn) {
+                filterResetBtn.addEventListener('click', resetStudentTableFilter);
+            }
+
+            toggleCsvSearchField();
+            renumberVisibleStudentRows();
             refreshSelectionState();
         });
-    }
-
-    var csvFileNameSelect = document.getElementById('filter-csv-file-name');
-    if (csvFileNameSelect) {
-        csvFileNameSelect.addEventListener('change', applyStudentTableFilter);
-    }
-    
-    if (filterApplyBtn) {
-        filterApplyBtn.addEventListener('click', applyStudentTableFilter);
-    }
-    
-    if (filterResetBtn) {
-        filterResetBtn.addEventListener('click', resetStudentTableFilter);
-    }
-
-    toggleCsvSearchField();
-    renumberVisibleStudentRows();
-    refreshSelectionState();
-});
-</script>
-<?php if ($open_import_modal): ?>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    if (typeof openImportModal === 'function') {
-        openImportModal();
-    }
-});
-</script>
-<?php endif; ?>
+    </script>
+    <?php if ($open_import_modal): ?>
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                if (typeof openImportModal === 'function') {
+                    openImportModal();
+                }
+            });
+        </script>
+    <?php endif; ?>
 
 </body>
+
 </html>

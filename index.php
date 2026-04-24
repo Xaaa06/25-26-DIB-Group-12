@@ -5,7 +5,7 @@ include 'config.php';
 $message = '';
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $email    = trim($_POST['email']);
+    $email = trim($_POST['email']);
     $password = trim($_POST['password']);
 
     // Select `id` (always set), plus the role-specific ID columns and role
@@ -40,9 +40,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             }
 
             if ($isValid) {
-                $_SESSION['user_id']     = $user['id'];
-                $_SESSION['full_name']   = $user['full_name'];
-                $_SESSION['role']        = $user['role'];
+                $_SESSION['user_id'] = $user['id'];
+                $_SESSION['full_name'] = $user['full_name'];
+                $_SESSION['role'] = $user['role'];
 
                 if ($user['role'] === 'assessor') {
                     $_SESSION['assessor_id'] = $user['assessor_id'];
@@ -69,6 +69,7 @@ $conn->close();
 ?>
 <!DOCTYPE html>
 <html>
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1.0">
@@ -77,31 +78,32 @@ $conn->close();
 </head>
 
 <body>
-<div class="container">
-    <h2>University Internship Result Portal</h2>
-    <?php if ($message): ?>
-        <div class="message <?php echo strpos($message, 'successful') !== false ? 'success' : 'error'; ?>">
-            <?php echo htmlspecialchars($message); ?>
-        </div>
-    <?php endif; ?>
-
-    <div id="loginContainer">
-        <form id="loginForm" method="post" action="">
-            <div class="input-container">
-                <input type="email" id="email" name="email" placeholder="Enter Email Address" required>
-                <input type="password" id="password" name="password" placeholder="Enter Password" required>
+    <div class="container">
+        <h2>University Internship Result Portal</h2>
+        <?php if ($message): ?>
+            <div class="message <?php echo strpos($message, 'successful') !== false ? 'success' : 'error'; ?>">
+                <?php echo htmlspecialchars($message); ?>
             </div>
-            <button type="submit">Log In</button>
-            <button type="button" class="cancel-btn" onclick="cancelLogin()">Cancel</button>
-        </form>
-    </div>
-</div>
+        <?php endif; ?>
 
-<script>
-function cancelLogin() {
-    document.getElementById("loginForm").reset();
-    alert("Login cancelled.");
-}
-</script>
+        <div id="loginContainer">
+            <form id="loginForm" method="post" action="">
+                <div class="input-container">
+                    <input type="email" id="email" name="email" placeholder="Enter Email Address" required>
+                    <input type="password" id="password" name="password" placeholder="Enter Password" required>
+                </div>
+                <button type="submit">Log In</button>
+                <button type="button" class="cancel-btn" onclick="cancelLogin()">Cancel</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function cancelLogin() {
+            document.getElementById("loginForm").reset();
+            alert("Login cancelled.");
+        }
+    </script>
 </body>
+
 </html>
