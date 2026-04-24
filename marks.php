@@ -214,8 +214,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $final_score = 0;
         foreach ($components as $key => $_) {
             $final_score += ($scores[$key] / $max_marks[$key]) * $weights[$key];
-        }
-        $final_score = round($final_score * 100, 2); // as % out of 100
+            }
+            $final_score = $final_score * 100;
 
         // Check if assessment already exists for this internship and role
         $check_stmt = $conn->prepare("SELECT assessment_id FROM assessments WHERE internship_id = ? AND assessor_role = ?");
@@ -487,7 +487,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </table>
         </div>
 
-        <form method="POST" id="assessmentForm" novalidate onsubmit="return validateForm()">
+        <form method="POST" id="assessmentForm" novalidate>
             <input type="hidden" name="internship_id" value="<?php echo htmlspecialchars((string) $selected_internship_id); ?>">
 
             <!-- Assessment Components -->
@@ -513,6 +513,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         value="<?php echo $prev; ?>"
                         required
                     >
+                    <div class="invalid-feedback" id="<?php echo $key; ?>-feedback">
+                        Please enter a value between 0 and <?php echo $max; ?>.
+                    </div>
                 </div>
             <?php endforeach; ?>
 
@@ -521,7 +524,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <textarea name="comments" class="form-control" rows="4" placeholder="Optional comments"><?php echo isset($_POST['comments']) ? htmlspecialchars($_POST['comments']) : ''; ?></textarea>
             </div>
 
-            <button type="submit" class="btn btn-primary save-btn">Save Marks</button>
+            <button type="submit" class="btn btn-primary save-btn" onclick="return validateForm()">Save Marks</button>
         </form>
 
     <?php else: ?>
@@ -560,20 +563,27 @@ function validateForm() {
         const value = input.value.trim();
         const max = maxMarks[fieldName];
         
+        // Reset validation state
+        input.classList.remove('is-invalid', 'is-valid');
+        if (feedbackDiv) feedbackDiv.style.display = 'none';
+        
         if (value === '') {
             input.classList.add('is-invalid');
-            input.classList.remove('is-valid');
-            if (feedbackDiv) feedbackDiv.style.display = 'block';
+            if (feedbackDiv) {
+                feedbackDiv.textContent = 'This field is required.';
+                feedbackDiv.style.display = 'block';
+            }
             isValid = false;
         } else {
             const numValue = parseFloat(value);
             if (isNaN(numValue) || numValue < 0 || numValue > max) {
                 input.classList.add('is-invalid');
-                input.classList.remove('is-valid');
-                if (feedbackDiv) feedbackDiv.style.display = 'block';
+                if (feedbackDiv) {
+                    feedbackDiv.textContent = 'Please enter a value between 0 and ' + max + '.';
+                    feedbackDiv.style.display = 'block';
+                }
                 isValid = false;
             } else {
-                input.classList.remove('is-invalid');
                 input.classList.add('is-valid');
                 if (feedbackDiv) feedbackDiv.style.display = 'none';
             }
@@ -593,29 +603,46 @@ document.addEventListener('DOMContentLoaded', function() {
     const maxMarks = <?php echo json_encode($max_marks); ?>;
     const fields = <?php echo json_encode(array_keys($components)); ?>;
     
+    // Add feedback divs and validation to each input
     fields.forEach(function(fieldName) {
         const input = document.getElementById(fieldName);
-        const feedbackDiv = document.getElementById(fieldName + '-feedback');
+        let feedbackDiv = document.getElementById(fieldName + '-feedback');
+        
+        // Create feedback div if it doesn't exist
+        if (!feedbackDiv && input) {
+            feedbackDiv = document.createElement('div');
+            feedbackDiv.className = 'invalid-feedback';
+            feedbackDiv.id = fieldName + '-feedback';
+            feedbackDiv.textContent = 'Please enter a value between 0 and ' + maxMarks[fieldName] + '.';
+            input.parentNode.appendChild(feedbackDiv);
+        }
         
         if (input) {
             input.addEventListener('input', function() {
                 const value = this.value.trim();
                 const max = maxMarks[fieldName];
+                const fbDiv = document.getElementById(fieldName + '-feedback');
                 
                 if (value === '') {
                     this.classList.add('is-invalid');
                     this.classList.remove('is-valid');
-                    if (feedbackDiv) feedbackDiv.style.display = 'block';
+                    if (fbDiv) {
+                        fbDiv.textContent = 'This field is required.';
+                        fbDiv.style.display = 'block';
+                    }
                 } else {
                     const numValue = parseFloat(value);
                     if (isNaN(numValue) || numValue < 0 || numValue > max) {
                         this.classList.add('is-invalid');
                         this.classList.remove('is-valid');
-                        if (feedbackDiv) feedbackDiv.style.display = 'block';
+                        if (fbDiv) {
+                            fbDiv.textContent = 'Please enter a value between 0 and ' + max + '.';
+                            fbDiv.style.display = 'block';
+                        }
                     } else {
                         this.classList.remove('is-invalid');
                         this.classList.add('is-valid');
-                        if (feedbackDiv) feedbackDiv.style.display = 'none';
+                        if (fbDiv) fbDiv.style.display = 'none';
                     }
                 }
             });
