@@ -140,7 +140,7 @@ $comment_row = $result->fetch_assoc();
             box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
             overflow: hidden;
         }
-        
+
         .comment-header {
             background: linear-gradient(135deg, #004285 0%, #0c5bad 100%);
             color: white;
@@ -202,13 +202,8 @@ $comment_row = $result->fetch_assoc();
 <br>
 <div class="container comment-container">
     <div class="results-header-row">
-        <?php if ($role === 'admin'): ?>
-            <a href="results.php" class="header-action-btn back-link-btn">← Back to Results</a>
-        <?php else: ?>
-            <a href="assessor_dashboard.php" class="header-action-btn back-link-btn">← Back to Dashboard</a>
-        <?php endif; ?>
+        <a href="results.php" class="header-action-btn back-link-btn">← Back to Results</a>
     </div>
-
     <?php if ($comment_row && !empty($comment_row['comments'])): ?>
         <div class="comment-card mt-3">
             <div class="comment-header">
@@ -248,11 +243,7 @@ $comment_row = $result->fetch_assoc();
         <div class="alert alert-warning text-center mt-5">
             <h4>No Comment Found</h4>
             <p>No assessment comment exists for this student.</p>
-            <?php if ($role === 'admin'): ?>
-                <a href="results.php" class="btn btn-primary">Return to Results</a>
-            <?php else: ?>
-                <a href="assessor_dashboard.php" class="btn btn-primary mt-3">Return to Dashboard</a>
-            <?php endif; ?>
+            <a href="results.php" class="btn btn-primary">Return to Results</a>
         </div>
     <?php endif; ?>
 </div>

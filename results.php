@@ -775,6 +775,43 @@ if (isset($_POST['export_selected_results'])) {
 
     <script>
         document.addEventListener('DOMContentLoaded', function () {
+            // ===== SORTING FUNCTIONALITY =====
+const table = document.getElementById("results-table-main");
+const tbody = table.querySelector("tbody");
+
+document.querySelectorAll(".sort-btn").forEach(button => {
+    button.addEventListener("click", function () {
+
+        const th = this.closest("th");
+        const columnIndex = Array.from(th.parentNode.children).indexOf(th);
+
+        const direction = this.getAttribute("data-sort-direction");
+
+        const rows = Array.from(tbody.querySelectorAll("tr"))
+            .filter(row => row.style.display !== "none");
+
+        rows.sort((a, b) => {
+            let aText = a.children[columnIndex].innerText.trim();
+            let bText = b.children[columnIndex].innerText.trim();
+
+            let aNum = parseFloat(aText);
+            let bNum = parseFloat(bText);
+
+            // if numeric sort
+            if (!isNaN(aNum) && !isNaN(bNum)) {
+                return direction === "asc" ? aNum - bNum : bNum - aNum;
+            }
+
+            // string sort fallback
+            return direction === "asc"
+                ? aText.localeCompare(bText)
+                : bText.localeCompare(aText);
+        });
+
+        // reattach sorted rows
+        rows.forEach(row => tbody.appendChild(row));
+    });
+});
             var resultsTable = document.getElementById('results-table-main');
             if (!resultsTable) {
                 return;

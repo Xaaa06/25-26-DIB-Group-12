@@ -479,30 +479,8 @@
     background-color: rgba(37, 99, 235, 0.08);
 }
 
-.modal-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(15, 23, 42, 0.55);
-    display: none;
-    align-items: center;
-    justify-content: center;
-    padding: 1.5rem;
-    z-index: 999;
-}
-
 .modal-overlay.open {
     display: flex;
-}
-
-.modal-dialog {
-    width: min(640px, 100%);
-}
-
-.modal-content {
-    background: #ffffff;
-    border-radius: 18px;
-    padding: 1.25rem;
-    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.16);
 }
 
 .modal-header,

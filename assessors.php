@@ -766,7 +766,7 @@ if ($assessor_csv_result) {
                     aria-controls="add-assessor-panel" title="Fold/Unfold Register New Assessor">
                     ^
                 </button>
-                <button type="button" class="button button-outline-primary ms-auto" onclick="openImportModal()">
+                <button type="button" class="button button-outline-primary ms-auto" data-bs-toggle="modal" data-bs-target="#importCsvModal">
                     Import CSV
                 </button>
             </div>
@@ -829,58 +829,76 @@ if ($assessor_csv_result) {
             </div>
         </div>
 
-        <div class="modal-overlay" id="importCsvModal" aria-hidden="true">
-            <div class="modal-dialog">
-                <div class="modal-content">
+        <!-- Bootstrap 5 Import CSV Modal -->
+        <div class="modal fade" id="importCsvModal" tabindex="-1" aria-labelledby="importCsvModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-lg modal-dialog-centered">
+                <div class="modal-content" style="max-height: 90vh; display: flex; flex-direction: column;">
                     <div class="modal-header">
-                        <h5 class="modal-title">Import Assessors from CSV</h5>
-                        <button type="button" class="modal-close-button" onclick="closeImportModal()"
-                            aria-label="Close">&times;</button>
+                        <h5 class="modal-title" id="importCsvModalLabel">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" class="me-2 mb-1" viewBox="0 0 16 16">
+                                <path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5z"/>
+                                <path d="M7.646 1.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 2.707V11.5a.5.5 0 0 1-1 0V2.707L5.354 4.854a.5.5 0 1 1-.708-.708l3-3z"/>
+                            </svg>
+                            Import Assessors from CSV
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
-                    <form id="importCsvForm" method="POST" action="<?php echo basename(__FILE__); ?>"
-                        enctype="multipart/form-data">
-                        <div class="modal-body">
-                            <div id="importMessageContainer" class="import-message-container">
-                                <?php echo $import_message; ?></div>
+                    <form id="importCsvForm" method="POST" action="<?php echo basename(__FILE__); ?>" enctype="multipart/form-data" style="display: flex; flex-direction: column; flex: 1; overflow: hidden;">
+                        <div class="modal-body" style="flex: 1; overflow-y: auto;">
 
-                            <p>
-                                Upload a CSV file to import multiple assessors at once. The header must
-                                match the assessor table format exactly. Download the example CSV file
-                                below. If you are using an Excel(.xlsx) file, here is a link for you to convert:
-                                <a href="https://cloudconvert.com/xlsx-to-csv" target="_blank">Convert XLSX to CSV</a>
+                            <?php if (!empty($import_message)): ?>
+                                <div id="importMessageContainer"><?php echo $import_message; ?></div>
+                            <?php endif; ?>
+
+                            <p class="text-muted mb-3">
+                                Upload a CSV file to import multiple assessors at once. The header must match the assessor table format exactly.
+                                If you are using an Excel (.xlsx) file, convert it first:
+                                <a href="https://cloudconvert.com/xlsx-to-csv" target="_blank" class="fw-semibold">Convert XLSX to CSV</a>
                             </p>
 
-                            <div class="file-group">
-                                <a href="Resource/Add_Assessor_Example.csv"
-                                    class="button button-outline-secondary button-sm" download>
-                                    Download Example File
+                            <!-- Download example -->
+                            <div class="mb-3">
+                                <a href="Resource/Add_Assessor_Example.csv" class="btn btn-outline-secondary btn-sm" download>
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" class="me-1 mb-1" viewBox="0 0 16 16">
+                                        <path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5z"/>
+                                        <path d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708l3 3z"/>
+                                    </svg>
+                                    Download Example CSV
                                 </a>
                             </div>
 
-                            <div class="file-group mt-3">
-                                <input type="file" id="assessors_csv" name="assessors_csv" class="form-input"
-                                    accept=".csv,text/csv" required>
+                            <!-- Required header info -->
+                            <div class="alert alert-light border mb-3 py-2 px-3">
+                                <div class="small fw-semibold text-muted mb-1">Required CSV Header</div>
+                                <code class="text-dark">assessor_id, full_name, email, password, department, academic_title, specialisation, max_students, assessor_type, available</code>
+                                <div class="small text-muted mt-1">Optional values may be left blank.</div>
                             </div>
 
-                            <div class="checkbox-group">
-                                <label class="checkbox-label" for="skip_existing_assessors">
-                                    <input type="checkbox" id="skip_existing_assessors" name="skip_existing_assessors"
-                                        value="1">
-                                    Skip existing assessors and import the rest (existing assessors will not be
-                                    modified)
+                            <!-- File upload -->
+                            <div class="mb-3">
+                                <label for="assessors_csv" class="form-label fw-semibold">Select CSV File <span class="text-danger">*</span></label>
+                                <input type="file" id="assessors_csv" name="assessors_csv" class="form-control" accept=".csv,text/csv" required>
+                            </div>
+
+                            <!-- Skip existing checkbox -->
+                            <div class="form-check">
+                                <input type="checkbox" class="form-check-input" id="skip_existing_assessors" name="skip_existing_assessors" value="1">
+                                <label class="form-check-label" for="skip_existing_assessors">
+                                    Skip existing assessors and import the rest
+                                    <span class="text-muted small d-block">Existing assessors will not be modified.</span>
                                 </label>
                             </div>
 
-                            <div class="csv-sample">
-                                <div class="csv-sample-title">Required Header (OPTIONAL VALUE CAN BE BLANK)</div>
-                                <code>assessor_id,full_name,email,password,department,academic_title,specialisation,max_students,assessor_type,available</code>
-                            </div>
                         </div>
-                        <div class="modal-footer">
-                            <button type="button" class="button button-secondary"
-                                onclick="closeImportModal()">Cancel</button>
-                            <button type="submit" name="import_assessors_csv" class="button button-primary">Upload &
-                                Import</button>
+                        <div class="modal-footer" style="flex-shrink: 0;">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" name="import_assessors_csv" class="btn btn-primary">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" class="me-1 mb-1" viewBox="0 0 16 16">
+                                    <path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5z"/>
+                                    <path d="M7.646 1.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 2.707V11.5a.5.5 0 0 1-1 0V2.707L5.354 4.854a.5.5 0 1 1-.708-.708l3-3z"/>
+                                </svg>
+                                Upload &amp; Import
+                            </button>
                         </div>
                     </form>
                 </div>
@@ -1098,12 +1116,10 @@ if ($assessor_csv_result) {
     </div>
 
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            var modalOverlay = document.getElementById('importCsvModal');
-            var importForm = document.getElementById('importCsvForm');
-            var messageContainer = document.getElementById('importMessageContainer');
             var addAssessorFoldBtn = document.getElementById('add-assessor-fold-btn');
             var addAssessorPanel = document.getElementById('add-assessor-panel');
             var assessorFilterToggleBtn = document.getElementById('assessor-filter-toggle-btn');
@@ -1127,33 +1143,12 @@ if ($assessor_csv_result) {
                 });
             }
 
-            window.openImportModal = function () {
-                if (!modalOverlay) {
-                    return;
-                }
-                modalOverlay.classList.add('open');
-                modalOverlay.setAttribute('aria-hidden', 'false');
-            };
-
-            window.closeImportModal = function () {
-                if (!modalOverlay) {
-                    return;
-                }
-                modalOverlay.classList.remove('open');
-                modalOverlay.setAttribute('aria-hidden', 'true');
-                if (importForm) {
-                    importForm.reset();
-                }
-                if (messageContainer) {
-                    messageContainer.innerHTML = '';
-                }
-            };
-
-            if (modalOverlay) {
-                modalOverlay.addEventListener('click', function (event) {
-                    if (event.target === modalOverlay) {
-                        closeImportModal();
-                    }
+            // Reset form when modal is closed
+            var importModalEl = document.getElementById('importCsvModal');
+            if (importModalEl) {
+                importModalEl.addEventListener('hidden.bs.modal', function () {
+                    var importForm = document.getElementById('importCsvForm');
+                    if (importForm) importForm.reset();
                 });
             }
 
@@ -1470,8 +1465,10 @@ if ($assessor_csv_result) {
     <?php if ($open_import_modal): ?>
         <script>
             document.addEventListener('DOMContentLoaded', function () {
-                if (typeof openImportModal === 'function') {
-                    openImportModal();
+                var modalEl = document.getElementById('importCsvModal');
+                if (modalEl && window.bootstrap) {
+                    var modal = new bootstrap.Modal(modalEl);
+                    modal.show();
                 }
             });
         </script>

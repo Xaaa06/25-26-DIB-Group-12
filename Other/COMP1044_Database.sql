@@ -592,29 +592,6 @@ UPDATE internships SET supervisor_id = 'A006' WHERE internship_id BETWEEN 21 AND
 UPDATE internships SET supervisor_id = 'A004' WHERE internship_id BETWEEN 31 AND 40;
 UPDATE internships SET supervisor_id = 'A005' WHERE internship_id BETWEEN 41 AND 50;
 
-UPDATE assessments SET 
-    undertaking_tasks = undertaking_tasks / 10,
-    health_safety = health_safety / 10,
-    theory_use = theory_use / 10,
-    report_presentation = report_presentation / 10,
-    language_clarity = language_clarity / 10,
-    lifelong_learning = lifelong_learning / 10,
-    project_management = project_management / 10,
-    time_management = time_management / 10
-WHERE undertaking_tasks > 10 OR health_safety > 10 OR theory_use > 10 
-   OR report_presentation > 15 OR language_clarity > 10 
-   OR lifelong_learning > 15 OR project_management > 15 OR time_management > 15;
-
-UPDATE assessments SET final_score = (
-    (undertaking_tasks / 10 * 0.10) +
-    (health_safety / 10 * 0.10) +
-    (theory_use / 10 * 0.10) +
-    (report_presentation / 15 * 0.15) +
-    (language_clarity / 10 * 0.10) +
-    (lifelong_learning / 15 * 0.15) +
-    (project_management / 15 * 0.15) +
-    (time_management / 15 * 0.15)
-) * 100;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
 /*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;

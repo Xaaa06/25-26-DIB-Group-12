@@ -510,8 +510,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <span class="text-muted">(<?php echo $pct; ?>%)</span>
                             <span style="color:red">*</span>
                         </label>
-                        <input type="number" step="any" name="<?php echo $key; ?>" id="<?php echo $key; ?>" min="0"
-                            max="<?php echo $max; ?>" class="form-control" value="<?php echo $prev; ?>" required>
+                        <input type="number" step="any" name="<?php echo $key; ?>" id="<?php echo $key; ?>"
+                            class="form-control" value="<?php echo $prev; ?>" required>
                         <div class="invalid-feedback" id="<?php echo $key; ?>-feedback">
                             Please enter a value between 0 and <?php echo $max; ?>.
                         </div>
@@ -619,6 +619,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 if (input) {
+                    // Prevent scroll wheel from changing the value
+                    input.addEventListener('wheel', function (e) {
+                        e.preventDefault();
+                    }, { passive: false });
+
                     input.addEventListener('input', function () {
                         const value = this.value.trim();
                         const max = maxMarks[fieldName];

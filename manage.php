@@ -572,7 +572,7 @@ if (isset($_GET['delete_student'])) {
                     aria-controls="add-student-panel" title="Fold/Unfold Add New Student">
                     ^
                 </button>
-                <button type="button" class="button button-outline-primary ms-auto" onclick="openImportModal()">
+                <button type="button" class="button button-outline-primary ms-auto" data-bs-toggle="modal" data-bs-target="#importCsvModal">
                     Import CSV
                 </button>
             </div>
@@ -615,61 +615,81 @@ if (isset($_GET['delete_student'])) {
             </div>
         </div>
 
-        <div class="modal-overlay" id="importCsvModal" aria-hidden="true">
-            <div class="modal-dialog">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title">Import Students from CSV</h5>
-                        <button type="button" class="modal-close-button" onclick="closeImportModal()"
-                            aria-label="Close">&times;</button>
-                    </div>
-                    <form id="importCsvForm" method="POST" action="manage.php" enctype="multipart/form-data">
-                        <div class="modal-body">
-                            <div id="importMessageContainer" class="import-message-container">
-                                <?php echo $import_message; ?></div>
-
-                            <p>
-                                Upload a CSV file to import multiple students at once. The header must
-                                match the students table format exactly. Download the example CSV file
-                                below. If you are using an Excel(.xlsx) file, here is a link for you to convert:
-                                <a href="https://cloudconvert.com/xlsx-to-csv" target="_blank">Convert XLSX to CSV</a>
-                            </p>
-
-                            <div class="file-group">
-                                <a href="Resource/Add_Student_Example.csv"
-                                    class="button button-outline-secondary button-sm" download>
-                                    Download Example File
-                                </a>
-                            </div>
-
-                            <div class="file-group">
-                                <input type="file" id="students_csv" name="students_csv" class="form-input"
-                                    accept=".csv,text/csv" required>
-                            </div>
-
-                            <div class="checkbox-group">
-                                <label class="checkbox-label" for="skip_existing_students">
-                                    <input type="checkbox" id="skip_existing_students" name="skip_existing_students"
-                                        value="1">
-                                    Skip existing students and import the rest (existing students will not be modified)
-                                </label>
-                            </div>
-
-                            <div class="csv-sample">
-                                <div class="csv-sample-title">Required Header (OPTIONAL VALUE CAN BE BLANK)</div>
-                                <code>student_id,email,student_name,programme_id,current_year</code>
-                            </div>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="button button-secondary"
-                                onclick="closeImportModal()">Cancel</button>
-                            <button type="submit" name="import_students_csv" class="button button-primary">Upload &
-                                Import</button>
-                        </div>
-                    </form>
-                </div>
+        <!-- Bootstrap 5 Import CSV Modal -->
+<div class="modal fade" id="importCsvModal" tabindex="-1" aria-labelledby="importCsvModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content" style="max-height: 90vh; display: flex; flex-direction: column;">
+            <div class="modal-header">
+                <h5 class="modal-title" id="importCsvModalLabel">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" class="me-2 mb-1" viewBox="0 0 16 16">
+                        <path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5z"/>
+                        <path d="M7.646 1.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 2.707V11.5a.5.5 0 0 1-1 0V2.707L5.354 4.854a.5.5 0 1 1-.708-.708l3-3z"/>
+                    </svg>
+                    Import Students from CSV
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
+            <form id="importCsvForm" method="POST" action="manage.php" enctype="multipart/form-data" style="display: flex; flex-direction: column; flex: 1; overflow: hidden;">
+                <div class="modal-body" style="flex: 1; overflow-y: auto;">
+                    
+                    <?php if (!empty($import_message)): ?>
+                        <div id="importMessageContainer"><?php echo $import_message; ?></div>
+                    <?php endif; ?>
+                    
+                    <p class="text-muted mb-3">
+                        Upload a CSV file to import multiple students at once. The header must match the students table format exactly.
+                        If you are using an Excel (.xlsx) file, convert it first:
+                        <a href="https://cloudconvert.com/xlsx-to-csv" target="_blank" class="fw-semibold">Convert XLSX to CSV</a>
+                    </p>
+                    
+                    <!-- Download example -->
+                    <div class="mb-3">
+                        <a href="Resource/Add_Student_Example.csv" class="btn btn-outline-secondary btn-sm" download>
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" class="me-1 mb-1" viewBox="0 0 16 16">
+                                <path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5z"/>
+                                <path d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708l3 3z"/>
+                            </svg>
+                            Download Example CSV
+                        </a>
+                    </div>
+                    
+                    <!-- Required header info -->
+                    <div class="alert alert-light border mb-3 py-2 px-3">
+                        <div class="small fw-semibold text-muted mb-1">Required CSV Header</div>
+                        <code class="text-dark">student_id, email, student_name, programme_id, current_year</code>
+                        <div class="small text-muted mt-1">Optional values may be left blank.</div>
+                    </div>
+                    
+                    <!-- File upload -->
+                    <div class="mb-3">
+                        <label for="students_csv" class="form-label fw-semibold">Select CSV File <span class="text-danger">*</span></label>
+                        <input type="file" id="students_csv" name="students_csv" class="form-control" accept=".csv,text/csv" required>
+                    </div>
+                    
+                    <!-- Skip existing checkbox -->
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="skip_existing_students" name="skip_existing_students" value="1">
+                        <label class="form-check-label" for="skip_existing_students">
+                            Skip existing students and import the rest
+                            <span class="text-muted small d-block">Existing students will not be modified.</span>
+                        </label>
+                    </div>
+                    
+                </div>
+                <div class="modal-footer" style="flex-shrink: 0;">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" name="import_students_csv" class="btn btn-primary">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" class="me-1 mb-1" viewBox="0 0 16 16">
+                            <path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5z"/>
+                            <path d="M7.646 1.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 2.707V11.5a.5.5 0 0 1-1 0V2.707L5.354 4.854a.5.5 0 1 1-.708-.708l3-3z"/>
+                        </svg>
+                        Upload &amp; Import
+                    </button>
+                </div>
+            </form>
         </div>
+    </div>
+</div>
 
         <div class="content-card">
             <div class="card-header">
@@ -881,6 +901,7 @@ if (isset($_GET['delete_student'])) {
     </div>
 
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
@@ -895,9 +916,6 @@ if (isset($_GET['delete_student'])) {
                 });
             }
 
-            var modalOverlay = document.getElementById('importCsvModal');
-            var importForm = document.getElementById('importCsvForm');
-            var messageContainer = document.getElementById('importMessageContainer');
             var filterToggleBtn = document.getElementById('student-filter-toggle-btn');
             var filterPanel = document.getElementById('student-filter-panel');
             var filterApplyBtn = document.getElementById('student-filter-apply-btn');
@@ -913,31 +931,14 @@ if (isset($_GET['delete_student'])) {
             var addStudentFoldBtn = document.getElementById('add-student-fold-btn');
             var addStudentPanel = document.getElementById('add-student-panel');
 
-            if (!modalOverlay) {
-                return;
+            // Reset the import form when modal is closed
+            var importModalEl = document.getElementById('importCsvModal');
+            if (importModalEl) {
+                importModalEl.addEventListener('hidden.bs.modal', function () {
+                    var importForm = document.getElementById('importCsvForm');
+                    if (importForm) importForm.reset();
+                });
             }
-
-            modalOverlay.addEventListener('click', function (event) {
-                if (event.target === modalOverlay) {
-                    closeImportModal();
-                }
-            });
-
-            window.openImportModal = function () {
-                modalOverlay.classList.add('open');
-                modalOverlay.setAttribute('aria-hidden', 'false');
-            };
-
-            window.closeImportModal = function () {
-                modalOverlay.classList.remove('open');
-                modalOverlay.setAttribute('aria-hidden', 'true');
-                if (importForm) {
-                    importForm.reset();
-                }
-                if (messageContainer) {
-                    messageContainer.innerHTML = '';
-                }
-            };
 
             if (addStudentFoldBtn && addStudentPanel) {
                 addStudentFoldBtn.addEventListener('click', function () {
@@ -1239,8 +1240,10 @@ if (isset($_GET['delete_student'])) {
     <?php if ($open_import_modal): ?>
         <script>
             document.addEventListener('DOMContentLoaded', function () {
-                if (typeof openImportModal === 'function') {
-                    openImportModal();
+                var modalEl = document.getElementById('importCsvModal');
+                if (modalEl && window.bootstrap) {
+                    var modal = new bootstrap.Modal(modalEl);
+                    modal.show();
                 }
             });
         </script>

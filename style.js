@@ -417,3 +417,7 @@ function initDashboardChart(labels, data) {
         }
     });
 }
+
+if (document.getElementById('results-table-main')) {
+    initResultsPageFilter();
+}
