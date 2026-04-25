@@ -60,6 +60,13 @@ if ($role === 'admin') {
                      internships.lecturer_id, internships.supervisor_id
             ORDER BY
                 CASE
+                    WHEN MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.final_score END) IS NOT NULL
+                         AND MAX(CASE WHEN a.assessor_role = 'Supervisor' THEN a.final_score END) IS NOT NULL THEN 0
+                    WHEN MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.final_score END) IS NOT NULL
+                         OR MAX(CASE WHEN a.assessor_role = 'Supervisor' THEN a.final_score END) IS NOT NULL THEN 1
+                    ELSE 2
+                END,
+                CASE
                     WHEN internships.company_name IS NULL OR internships.company_name = '' THEN 1
                     ELSE 0
                 END,
@@ -109,6 +116,10 @@ if ($role === 'admin') {
                 WHERE internships.lecturer_id = ?
                 ORDER BY
                     CASE
+                        WHEN a.final_score IS NULL THEN 1
+                        ELSE 0
+                    END,
+                    CASE
                         WHEN internships.company_name IS NULL OR internships.company_name = '' THEN 1
                         ELSE 0
                     END,
@@ -140,6 +151,10 @@ if ($role === 'admin') {
                     ON internships.internship_id = a.internship_id AND a.assessor_role = 'Supervisor'
                 WHERE internships.supervisor_id = ?
                 ORDER BY
+                    CASE
+                        WHEN a.final_score IS NULL THEN 1
+                        ELSE 0
+                    END,
                     CASE
                         WHEN internships.company_name IS NULL OR internships.company_name = '' THEN 1
                         ELSE 0
@@ -203,6 +218,8 @@ if (isset($_POST['export_selected_results'])) {
                                 students.student_name,
                                 internships.internship_id,
                                 internships.company_name,
+                                internships.lecturer_id,
+                                internships.supervisor_id,
 
                                 MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.undertaking_tasks END) AS lecturer_undertaking_tasks,
                                 MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.health_safety END) AS lecturer_health_safety,
@@ -230,7 +247,8 @@ if (isset($_POST['export_selected_results'])) {
                             LEFT JOIN internships ON students.student_id = internships.student_id
                             LEFT JOIN assessments a ON internships.internship_id = a.internship_id
                             WHERE students.student_id IN ({$placeholders})
-                            GROUP BY students.student_id, students.student_name, internships.internship_id, internships.company_name
+                            GROUP BY students.student_id, students.student_name, internships.internship_id, internships.company_name,
+                                     internships.lecturer_id, internships.supervisor_id
                             ORDER BY students.student_id ASC";
 
                 $export_stmt = $conn->prepare($export_sql);
@@ -276,8 +294,12 @@ if (isset($_POST['export_selected_results'])) {
                     while ($row = $export_result->fetch_assoc()) {
                         $lecturer_graded = !is_null($row['lecturer_final_score']);
                         $supervisor_graded = !is_null($row['supervisor_final_score']);
+                        $lecturer_assigned = trim((string) ($row['lecturer_id'] ?? '')) !== '';
+                        $supervisor_assigned = trim((string) ($row['supervisor_id'] ?? '')) !== '';
+                        $both_assessors_assigned = $lecturer_assigned && $supervisor_assigned;
+                        $assigned_assessor_graded = ($lecturer_assigned && $lecturer_graded) || ($supervisor_assigned && $supervisor_graded);
                         $both_graded = $lecturer_graded && $supervisor_graded;
-                        $partial_graded = ($lecturer_graded || $supervisor_graded) && !$both_graded;
+                        $partial_graded = ($lecturer_graded || $supervisor_graded) && !$both_graded && $both_assessors_assigned;
 
                         $avg_scores = [];
                         foreach ($components as $comp) {
@@ -295,9 +317,12 @@ if (isset($_POST['export_selected_results'])) {
                             }
                         }
 
-                        if ($both_graded) {
+                        if ($both_assessors_assigned && $both_graded) {
                             $avg_final_score = (floatval($row['lecturer_final_score']) + floatval($row['supervisor_final_score'])) / 2;
                             $status = 'Both Graded';
+                        } elseif (!$both_assessors_assigned && $assigned_assessor_graded) {
+                            $avg_final_score = $lecturer_graded ? floatval($row['lecturer_final_score']) : floatval($row['supervisor_final_score']);
+                            $status = 'Graded';
                         } elseif ($partial_graded) {
                             $avg_final_score = $lecturer_graded ? floatval($row['lecturer_final_score']) : floatval($row['supervisor_final_score']);
                             $status = 'Partially Graded';
@@ -629,8 +654,12 @@ if (isset($_POST['export_selected_results'])) {
                         if ($role === 'admin') {
                             $lecturer_graded = !is_null($row['lecturer_final_score']);
                             $supervisor_graded = !is_null($row['supervisor_final_score']);
+                            $lecturer_assigned = trim((string) ($row['lecturer_id'] ?? '')) !== '';
+                            $supervisor_assigned = trim((string) ($row['supervisor_id'] ?? '')) !== '';
+                            $both_assessors_assigned = $lecturer_assigned && $supervisor_assigned;
+                            $assigned_assessor_graded = ($lecturer_assigned && $lecturer_graded) || ($supervisor_assigned && $supervisor_graded);
                             $both_graded = $lecturer_graded && $supervisor_graded;
-                            $partial_graded = ($lecturer_graded || $supervisor_graded) && !$both_graded;
+                            $partial_graded = ($lecturer_graded || $supervisor_graded) && !$both_graded && $both_assessors_assigned;
 
                             // Calculate average for each component
                             $avg_scores = [];
@@ -650,9 +679,13 @@ if (isset($_POST['export_selected_results'])) {
                             }
 
                             // Calculate average final score
-                            if ($lecturer_graded && $supervisor_graded) {
+                            if ($both_assessors_assigned && $lecturer_graded && $supervisor_graded) {
                                 $avg_final_score = (floatval($row['lecturer_final_score']) + floatval($row['supervisor_final_score'])) / 2;
                                 $status = 'Both Graded';
+                                $status_class = 'graded';
+                            } elseif (!$both_assessors_assigned && $assigned_assessor_graded) {
+                                $avg_final_score = $lecturer_graded ? floatval($row['lecturer_final_score']) : floatval($row['supervisor_final_score']);
+                                $status = 'Graded';
                                 $status_class = 'graded';
                             } elseif ($partial_graded) {
                                 $avg_final_score = $lecturer_graded ? floatval($row['lecturer_final_score']) : floatval($row['supervisor_final_score']);

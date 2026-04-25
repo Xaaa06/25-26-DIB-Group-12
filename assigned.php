@@ -35,22 +35,36 @@ $role_stmt->close();
 if ($assessor_role === 'Lecturer') {
     $stmt = $conn->prepare("
         SELECT s.student_id, s.student_name, p.programme_id, p.programme_name, i.company_name,
-               i.start_date, i.end_date
+               i.start_date, i.end_date,
+               a.final_score
         FROM students s
         JOIN internships i ON s.student_id = i.student_id
         JOIN programmes p ON s.programme_id = p.programme_id
+        LEFT JOIN assessments a ON i.internship_id = a.internship_id AND a.assessor_role = 'Lecturer'
         WHERE i.lecturer_id = ?
-        ORDER BY s.student_name ASC
+        ORDER BY
+            CASE
+                WHEN a.final_score IS NULL THEN 1
+                ELSE 0
+            END,
+            s.student_name ASC
     ");
 } else {
     $stmt = $conn->prepare("
         SELECT s.student_id, s.student_name, p.programme_id, p.programme_name, i.company_name,
-               i.start_date, i.end_date
+               i.start_date, i.end_date,
+               a.final_score
         FROM students s
         JOIN internships i ON s.student_id = i.student_id
         JOIN programmes p ON s.programme_id = p.programme_id
+        LEFT JOIN assessments a ON i.internship_id = a.internship_id AND a.assessor_role = 'Supervisor'
         WHERE i.supervisor_id = ?
-        ORDER BY s.student_name ASC
+        ORDER BY
+            CASE
+                WHEN a.final_score IS NULL THEN 1
+                ELSE 0
+            END,
+            s.student_name ASC
     ");
 }
 
@@ -150,17 +164,23 @@ while ($row = $result->fetch_assoc()) {
                         <th>Programme Name</th>
                         <th>Company</th>
                         <th>Duration</th>
+                        <th>Status</th>
                     </tr>
                 </thead>
                 <tbody id="assigned-table-body">
                     <?php if (empty($assigned_rows)): ?>
                         <tr id="no-data-row">
-                            <td colspan="6" class="text-center text-muted">
+                            <td colspan="7" class="text-center text-muted">
                                 No students assigned to you as <?php echo htmlspecialchars($assessor_role); ?>.
                             </td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($assigned_rows as $row): ?>
+                            <?php
+                            $is_graded = !is_null($row['final_score']);
+                            $status = $is_graded ? 'Graded' : 'Not Graded';
+                            $status_badge_class = $is_graded ? 'bg-success' : 'bg-secondary';
+                            ?>
                             <tr>
                                 <td class="id-col"><?php echo htmlspecialchars($row['student_id']); ?></td>
                                 <td class="name-col"><?php echo htmlspecialchars($row['student_name']); ?></td>
@@ -175,6 +195,11 @@ while ($row = $result->fetch_assoc()) {
                                         echo '—';
                                     }
                                     ?>
+                                </td>
+                                <td class="status-col">
+                                    <span class="badge <?php echo $status_badge_class; ?>">
+                                        <?php echo htmlspecialchars($status); ?>
+                                    </span>
                                 </td>
                             </tr>
                         <?php endforeach; ?>

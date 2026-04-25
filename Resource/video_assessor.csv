@@ -1,4 +1,4 @@
 assessor_id,full_name,email,password,department,academic_title,specialisation,max_students,assessor_type,available
 C011,Dr Sarah Lee Mei Xin,sarah.lee@nottingham.edu.my,sarah.lee@nottingham.edu.my,School of Computer Science,Dr,"Machine Learning, Computer Vision",8,Lecturer,1
-C012,Dr Ravi Kumar Menon,ravi.kumar@nottingham.edu.my,ravi.kumar@nottingham.edu.my,School of Computer Science,Dr,"Cybersecurity, Network Systems",9,Lecturer,1
+C012,Dr Jonathan,Crazyjonathan@nottingham.edu.my,jonathan@nottingham.edu.my,School of Computer Science,Dr,"Cybersecurity, Network Systems",9,Lecturer,1
 C013,Ms Chloe Tan Yi Wen,chloe.tan@nottingham.edu.my,chloe.tan@nottingham.edu.my,School of Computer Science,Ms,"Web Technologies, User Experience Design",10,Lecturer,1

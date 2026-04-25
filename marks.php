@@ -653,7 +653,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             const fields = <?php echo json_encode(array_keys($components)); ?>;
 
             // Add feedback divs and validation to each input
-            fields.forEach(function (fieldName) {
+            fields.forEach(function (fieldName, index) {
                 const input = document.getElementById(fieldName);
                 let feedbackDiv = document.getElementById(fieldName + '-feedback');
 
@@ -671,6 +671,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     input.addEventListener('wheel', function (e) {
                         e.preventDefault();
                     }, { passive: false });
+
+                    input.addEventListener('keydown', function (e) {
+                        if (e.key !== 'Enter') {
+                            return;
+                        }
+
+                        e.preventDefault();
+                        const nextFieldName = fields[index + 1];
+                        const nextInput = nextFieldName
+                            ? document.getElementById(nextFieldName)
+                            : document.querySelector('#assessmentForm textarea[name="comments"]');
+
+                        if (nextInput) {
+                            nextInput.focus();
+                            if (typeof nextInput.select === 'function') {
+                                nextInput.select();
+                            }
+                        }
+                    });
 
                     input.addEventListener('input', function () {
                         const value = this.value.trim();

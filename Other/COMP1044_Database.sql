@@ -3,9 +3,12 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: localhost
--- Generation Time: Apr 24, 2026 at 10:59 AM
+-- Generation Time: Apr 25, 2026 at 08:21 PM
 -- Server version: 5.7.24
 -- PHP Version: 8.3.1
+
+CREATE DATABASE IF NOT EXISTS `comp1044_database`;
+USE `comp1044_database`;
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
@@ -38,36 +41,6 @@ CREATE TABLE `activity_logs` (
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
---
--- Dumping data for table `activity_logs`
---
-
-INSERT INTO `activity_logs` (`log_id`, `user_id`, `actor_assessor_id`, `action`, `entity_type`, `entity_id`, `description`, `created_at`) VALUES
-(1, 3, NULL, 'Added student', 'student', '49838232', 'Added student 49838232 - ok', '2026-04-24 09:45:17'),
-(2, 3, NULL, 'Assigned student', 'student', '49838232', 'Assigned student 49838232 - ok to supervisors Mr Lim Wei Jian and Pravin Kumar', '2026-04-24 09:57:10'),
-(3, 3, NULL, 'Imported assessors CSV', 'assessor', NULL, 'Imported 3 assessors from Assessor_Test_2.csv, 0 rows skipped', '2026-04-24 10:01:16'),
-(4, 3, NULL, 'Imported students CSV', 'student', NULL, 'Imported 10 students from Student_Test_2.csv, 0 rows skipped', '2026-04-24 10:01:36'),
-(5, 3, NULL, 'Assigned student', 'student', '2080AF07', 'Assigned student 2080AF07 - Amanda Ng to supervisors Dr Ahmad Faiz bin Rahman and Ahmad Zaki Bin Idris', '2026-04-24 10:03:28'),
-(6, 3, NULL, 'Assigned student', 'student', '2080AF08', 'Assigned student 2080AF08 - Danish Ismail to supervisors Dr Ahmad Faiz bin Rahman and Ahmad Zaki Bin Idris', '2026-04-24 10:04:16'),
-(7, 3, NULL, 'Assigned student', 'student', '2080AF09', 'Assigned student 2080AF09 - Elaine Wong to supervisors Dr Ahmad Faiz bin Rahman and Ahmad Zaki Bin Idris', '2026-04-24 10:04:16'),
-(8, 3, NULL, 'Assigned student', 'student', '2080AF02', 'Assigned student 2080AF02 - Jonathan Lim to supervisors Dr Ahmad Faiz bin Rahman and Ahmad Zaki Bin Idris', '2026-04-24 10:04:16'),
-(9, 3, NULL, 'Deleted assessor', 'assessor', 'C011', 'Deleted assessor C011 - Dr Sarah Lee Mei Xin', '2026-04-24 10:05:00'),
-(10, 3, NULL, 'Deleted assessor', 'assessor', 'C012', 'Deleted assessor C012 - Dr Ravi Kumar Menon', '2026-04-24 10:05:00'),
-(11, 3, NULL, 'Deleted assessor', 'assessor', 'C013', 'Deleted assessor C013 - Ms Chloe Tan Yi Wen', '2026-04-24 10:05:00'),
-(12, 3, NULL, 'Deleted student', 'student', '2080AF01', 'Deleted student 2080AF01 - Melissa Koh', '2026-04-24 10:05:29'),
-(13, 3, NULL, 'Deleted student', 'student', '2080AF02', 'Deleted student 2080AF02 - Jonathan Lim', '2026-04-24 10:05:29'),
-(14, 3, NULL, 'Deleted student', 'student', '2080AF03', 'Deleted student 2080AF03 - Nadia Aziz', '2026-04-24 10:05:29'),
-(15, 3, NULL, 'Deleted student', 'student', '2080AF04', 'Deleted student 2080AF04 - Kevin Chew', '2026-04-24 10:05:29'),
-(16, 3, NULL, 'Deleted student', 'student', '2080AF05', 'Deleted student 2080AF05 - Sofia Rahim', '2026-04-24 10:05:29'),
-(17, 3, NULL, 'Deleted student', 'student', '2080AF06', 'Deleted student 2080AF06 - Ryan Tan', '2026-04-24 10:05:29'),
-(18, 3, NULL, 'Deleted student', 'student', '2080AF07', 'Deleted student 2080AF07 - Amanda Ng', '2026-04-24 10:05:29'),
-(19, 3, NULL, 'Deleted student', 'student', '2080AF08', 'Deleted student 2080AF08 - Danish Ismail', '2026-04-24 10:05:29'),
-(20, 3, NULL, 'Deleted student', 'student', '2080AF09', 'Deleted student 2080AF09 - Elaine Wong', '2026-04-24 10:05:29'),
-(21, 3, NULL, 'Deleted student', 'student', '2080AF10', 'Deleted student 2080AF10 - Marcus Ong', '2026-04-24 10:05:29'),
-(25, NULL, 'A001', 'Submitted assessment marks', 'assessment', '20715271', 'Submitted marks for student 20715271 - Xen Xuen Tiew with total score 100', '2026-04-24 10:32:41'),
-(26, NULL, 'A002', 'Submitted assessment marks', 'assessment', '20791953', 'Submitted marks for student 20791953 - Tianli Chen with total score 95', '2026-04-24 10:36:48'),
-(27, NULL, 'A002', 'Changed own password', 'user', '5', 'Changed own password', '2026-04-24 10:42:31');
-
 -- --------------------------------------------------------
 
 --
@@ -96,29 +69,21 @@ CREATE TABLE `assessments` (
 --
 
 INSERT INTO `assessments` (`assessment_id`, `internship_id`, `assessor_role`, `assessor_id`, `undertaking_tasks`, `health_safety`, `theory_use`, `report_presentation`, `language_clarity`, `lifelong_learning`, `project_management`, `time_management`, `final_score`, `comments`) VALUES
-(6, 1, 'Lecturer', 'A001', 5.00, 5.00, 5.00, 5.00, 5.00, 5.00, 5.00, 5.00, 40.00, '55'),
-(7, 2, 'Lecturer', 'A001', 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 8.00, '1'),
-(8, 3, 'Lecturer', 'A001', 90.00, 92.50, 88.75, 91.00, 89.50, 93.00, 87.50, 90.25, 90.81, 'An excellent performance was observed throughout the internship duration. The student consistently applied theoretical knowledge effectively in practical situations and maintained high standards in communication and reporting. Strong analytical skills, leadership potential, and efficient time management were evident. The student contributed meaningfully to projects and exceeded expectations in professional conduct.'),
-(9, 4, 'Lecturer', 'A001', 74.50, 76.00, 72.25, 78.00, 75.00, 79.50, 73.75, 77.00, 75.00, 'The student showed satisfactory competency in fulfilling assigned responsibilities and maintained appropriate workplace behavior. Tasks were completed with reasonable understanding and attention to detail. Communication skills were clear, and collaboration with colleagues was positive. Continued development in analytical depth and independent problem solving is encouraged for future professional growth.'),
-(10, 5, 'Lecturer', 'A001', 88.00, 85.75, 84.50, 89.25, 87.00, 90.00, 86.25, 88.50, 87.91, 'The student demonstrated high commitment and strong capability in executing internship responsibilities. Work quality was consistent, with effective application of theoretical knowledge to real-world scenarios. Communication, presentation, and organizational skills were well developed. The student exhibited professionalism, initiative, and a proactive approach toward learning and continuous improvement.'),
-(11, 19, 'Lecturer', 'A001', 2.00, 2.00, 2.00, 2.00, 2.00, 2.00, 2.00, 2.00, 16.00, '2'),
-(12, 6, 'Lecturer', 'A001', 8.00, 8.00, 8.00, 13.00, 8.00, 13.00, 13.00, 13.00, 84.00, 'try'),
+(7, 2, 'Lecturer', 'A001', 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 8.00, 'Happiness depends upon ourselves.'),
+(11, 19, 'Lecturer', 'A001', 2.00, 2.00, 2.00, 2.00, 2.00, 2.00, 2.00, 2.00, 16.00, 'Freedom is what you do with what has been done to you.'),
 (13, 7, 'Lecturer', 'A001', 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 'Barely come to class, 0 effort for school, not good at clash'),
-(14, 8, 'Lecturer', 'A001', 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 8.00, '1\r\n'),
-(15, 9, 'Lecturer', 'A001', 3.00, 3.00, 3.00, 3.00, 3.00, 3.00, 3.00, 3.00, 24.00, '3'),
-(16, 10, 'Lecturer', 'A001', 4.00, 4.00, 4.00, 4.00, 4.00, 4.00, 4.00, 4.00, 32.00, '4\r\n'),
-(17, 11, 'Lecturer', 'A001', 6.00, 6.00, 6.00, 6.00, 6.00, 6.00, 6.00, 6.00, 48.00, '6\r\n'),
-(18, 12, 'Lecturer', 'A001', 7.00, 7.00, 7.00, 7.00, 7.00, 7.00, 7.00, 7.00, 56.00, '7\r\n'),
-(19, 13, 'Lecturer', 'A001', 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 72.00, '9'),
-(20, 14, 'Lecturer', 'A001', 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 72.00, '9\r\n9\r\n9\r\n9\r\n9\r\n9'),
-(21, 54, 'Supervisor', 'A005', 10.00, 10.00, 10.00, 10.00, 10.00, 15.00, 15.00, 15.00, 95.00, 'test1'),
-(22, 54, 'Lecturer', 'A001', 10.00, 10.00, 10.00, 15.00, 10.00, 0.00, 0.00, 0.00, 55.00, 'test2'),
-(23, 15, 'Lecturer', 'A001', 10.00, 10.00, 10.00, 15.00, 10.00, 15.00, 15.00, 15.00, 100.00, 'history'),
-(24, 16, 'Lecturer', 'A001', 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 8.00, 'history2'),
-(25, 17, 'Lecturer', 'A001', 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 8.00, 'history2'),
-(26, 18, 'Lecturer', 'A001', 0.01, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 7.01, 'history3'),
-(27, 20, 'Lecturer', 'A001', 10.00, 10.00, 10.00, 15.00, 10.00, 15.00, 15.00, 15.00, 100.00, 'Bro is chill'),
-(28, 26, 'Lecturer', 'A002', 10.00, 10.00, 10.00, 15.00, 10.00, 10.00, 15.00, 15.00, 95.00, 'My SE groupmate, very chill also, pass');
+(14, 8, 'Lecturer', 'A001', 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 8.00, 'He who opens a school door, closes a prison.\r\n'),
+(17, 11, 'Lecturer', 'A001', 6.00, 6.00, 6.00, 6.00, 6.00, 6.00, 6.00, 6.00, 48.00, 'The greater the difficulty, the more glory in surmounting it.'),
+(20, 14, 'Lecturer', 'A001', 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 9.00, 72.00, 'The unexamined life is not worth living.'),
+(23, 15, 'Lecturer', 'A001', 10.00, 10.00, 10.00, 15.00, 10.00, 15.00, 15.00, 15.00, 100.00, 'He who conquers himself is the mightiest warrior.'),
+(24, 16, 'Lecturer', 'A001', 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 8.00, 'Waste no more time arguing what a good man should be. Be one.'),
+(27, 20, 'Lecturer', 'A001', 10.00, 10.00, 10.00, 0.00, 10.00, 7.00, 10.00, 10.00, 67.00, 'No man ever steps in the same river twice.'),
+(28, 26, 'Lecturer', 'A002', 10.00, 10.00, 10.00, 15.00, 10.00, 10.00, 15.00, 15.00, 95.00, 'My SE groupmate, very chill also, pass'),
+(29, 2, 'Supervisor', 'A005', 10.00, 10.00, 10.00, 10.00, 10.00, 10.00, 10.00, 10.00, 80.00, '“He who has a why to live can bear almost any how.” — Friedrich Nietzsche'),
+(30, 7, 'Supervisor', 'A005', 10.00, 10.00, 10.00, 15.00, 10.00, 15.00, 15.00, 15.00, 100.00, '“Man is condemned to be free; because once thrown into the world, he is responsible for everything he does.” — Jean-Paul Sartre'),
+(31, 11, 'Supervisor', 'A005', 10.00, 10.00, 10.00, 10.00, 10.00, 10.00, 0.00, 0.00, 60.00, '“Knowing yourself is the beginning of all wisdom.” — Aristotle'),
+(32, 15, 'Supervisor', 'A005', 6.00, 7.00, 7.00, 6.00, 6.00, 7.00, 6.00, 7.00, 52.00, '\"67, 67, six seven\" - Benjamin Le Compte the great Six Seven'),
+(33, 16, 'Supervisor', 'A005', 7.00, 7.00, 7.00, 7.00, 7.00, 7.00, 7.00, 7.00, 56.00, '“The impediment to action advances action. What stands in the way becomes the way.” — Marcus');
 
 -- --------------------------------------------------------
 
@@ -143,18 +108,12 @@ CREATE TABLE `assessor_profiles` (
 --
 
 INSERT INTO `assessor_profiles` (`assessor_id`, `department`, `academic_title`, `specialisation`, `max_students`, `available`, `import_from_csv`, `import_file_name`, `assessor_type`) VALUES
-('A001', 'School of Computer Science', 'Dr', 'Data Science, Machine Learning', 10, 1, 0, NULL, 'Lecturer'),
-('A002', 'School of Computer Science', 'Ms', 'Software Engineering, Web Development', 10, 1, 0, NULL, 'Lecturer'),
+('A001', 'School of Computer Science', 'Dr', 'Data Science, Machine Learning', 25, 1, 0, NULL, 'Lecturer'),
+('A002', 'School of Computer Science', 'Ms', 'Software Engineering, Web Development', 10, 0, 0, NULL, 'Lecturer'),
 ('A003', 'School of Mathematical Sciences', 'Ms', 'Applied Mathematics, Statistics', 10, 1, 0, NULL, 'Lecturer'),
-('A004', 'iOS Engineering Unit', 'Ms', 'Swift & Mobile Ecosystems', 10, 1, 0, NULL, 'Industry Supervisor'),
-('A005', 'Cloud Solutions Architecture', 'Mr', 'Azure Cloud & Data Security', 10, 1, 0, NULL, 'Industry Supervisor'),
-('A006', 'Search Quality & Operations', 'Mr', 'Machine Learning & Local Search', 10, 1, 0, NULL, 'Industry Supervisor'),
-('B001', 'School of Computer Science', 'Dr', 'Data Science, Machine Learning', 10, 1, 1, 'try1_assessor', 'Lecturer'),
-('B002', 'School of Computer Science', 'Ms', 'Software Engineering, Web Development', 10, 1, 1, 'try1_assessor', 'Lecturer'),
-('B003', 'School of Mathematical Sciences', 'Prof', 'Applied Mathematics, Statistics', 8, 0, 1, 'try1_assessor', 'Lecturer'),
-('C001', 'School of Computer Science', 'Dr', 'Artificial Intelligence, Data Mining', 10, 1, 1, 'Assessor', 'Lecturer'),
-('C002', 'School of Computer Science', 'Dr', 'Software Engineering, Human Computer Interaction', 10, 1, 1, 'Assessor', 'Lecturer'),
-('C003', 'School of Computer Science', 'Mr', 'Database Systems, Web Development', 10, 1, 1, 'Assessor', 'Lecturer');
+('A005', 'Cloud Solutions Architecture', 'Mr', 'Azure Cloud & Data Security', 30, 1, 0, NULL, 'Industry Supervisor'),
+('A006', 'Search Quality & Operations', 'Mr', 'Machine Learning & Local Search', 30, 1, 0, NULL, 'Industry Supervisor'),
+('C003', 'School of Computer Science', 'Mr', 'Database Systems, Web Development', 10, 1, 1, 'default_Assessor', 'Lecturer');
 
 -- --------------------------------------------------------
 
@@ -177,59 +136,31 @@ CREATE TABLE `internships` (
 --
 
 INSERT INTO `internships` (`internship_id`, `student_id`, `lecturer_id`, `supervisor_id`, `company_name`, `start_date`, `end_date`) VALUES
-(1, '20676720', 'A001', NULL, 'Apple', '2026-01-01', '2026-04-01'),
-(2, '20679455', 'A001', NULL, 'Microsoft', '2026-01-15', '2026-03-15'),
-(3, '20690412', 'A001', NULL, 'Google', '2026-02-01', '2026-06-01'),
-(4, '20690663', 'A001', NULL, 'Amazon', '2026-02-15', '2026-05-15'),
-(5, '20701943', 'A001', NULL, 'Coca-Cola', '2026-03-01', '2026-07-01'),
-(6, '20703441', 'A001', NULL, 'Nike', '2026-03-10', '2026-06-10'),
-(7, '20705227', 'A001', NULL, 'Samsung', '2026-04-01', '2026-07-01'),
-(8, '20705238', 'A001', NULL, 'Toyota', '2026-04-15', '2026-08-15'),
-(9, '20705302', 'A001', NULL, 'McDonald\'s', '2026-05-01', '2026-08-01'),
-(10, '20705375', 'A001', NULL, 'Tesla', '2026-05-10', '2026-09-10'),
-(11, '20708827', 'A001', NULL, 'Apple', '2026-06-01', '2026-09-01'),
-(12, '20710895', 'A001', NULL, 'Microsoft', '2026-06-15', '2026-10-15'),
-(13, '20711344', 'A001', NULL, 'Google', '2026-07-01', '2026-10-01'),
-(14, '20711677', 'A001', NULL, 'Amazon', '2026-07-10', '2026-09-10'),
-(15, '20712542', 'A001', NULL, 'Coca-Cola', '2026-08-01', '2026-11-01'),
-(16, '20713963', 'A001', NULL, 'Nike', '2026-08-15', '2026-12-15'),
-(17, '20714943', 'A001', NULL, 'Samsung', '2026-09-01', '2026-12-01'),
-(18, '20715075', 'A001', NULL, 'Toyota', '2026-09-10', '2026-12-10'),
-(19, '20715200', 'A001', NULL, 'Tesla', '2026-10-01', '2026-12-31'),
-(20, '20715271', 'A001', NULL, 'Apple', '2026-01-05', '2026-04-05'),
-(21, '20716103', 'A002', NULL, 'Microsoft', '2026-01-10', '2026-05-10'),
-(22, '20717402', 'A002', NULL, 'Google', '2026-02-01', '2026-06-01'),
-(23, '20749006', 'A002', NULL, 'Amazon', '2026-02-15', '2026-05-15'),
-(24, '20780335', 'A002', NULL, 'Coca-Cola', '2026-03-01', '2026-07-01'),
-(25, '20782788', 'A002', NULL, 'Nike', '2026-03-15', '2026-06-15'),
-(26, '20791953', 'A002', NULL, 'Samsung', '2026-04-01', '2026-08-01'),
-(27, '20792131', 'A002', NULL, 'Toyota', '2026-04-15', '2026-07-15'),
-(28, '20792685', 'A002', NULL, 'Tesla', '2026-05-01', '2026-09-01'),
-(29, '20793088', 'A002', NULL, 'Apple', '2026-05-10', '2026-08-10'),
-(30, '20795326', 'A002', NULL, 'Microsoft', '2026-06-01', '2026-09-01'),
-(31, '20796507', 'A002', NULL, 'Google', '2026-06-15', '2026-10-15'),
-(32, '20797433', 'A002', NULL, 'Amazon', '2026-07-01', '2026-11-01'),
-(33, '20797574', 'A002', NULL, 'Coca-Cola', '2026-07-10', '2026-10-10'),
-(34, '20799618', 'A002', NULL, 'Nike', '2026-08-01', '2026-12-01'),
-(35, '20800646', 'A002', NULL, 'Samsung', '2026-08-15', '2026-11-15'),
-(36, '20801522', 'A002', NULL, 'Toyota', '2026-09-01', '2026-12-01'),
-(37, '20803979', 'A002', NULL, 'Tesla', '2026-09-10', '2026-12-10'),
-(38, '20806299', 'A002', NULL, 'Apple', '2026-10-01', '2026-12-31'),
-(39, '20806313', 'A002', NULL, 'Microsoft', '2026-01-20', '2026-04-20'),
-(40, '20806377', 'A002', NULL, 'Google', '2026-02-10', '2026-06-10'),
-(41, '20806629', 'A003', NULL, 'Amazon', '2026-03-01', '2026-06-01'),
-(42, '20806655', 'A003', NULL, 'Coca-Cola', '2026-03-15', '2026-07-15'),
-(43, '20807491', 'A003', NULL, 'Nike', '2026-04-01', '2026-08-01'),
-(44, '20809697', 'A003', NULL, 'Samsung', '2026-04-15', '2026-07-15'),
-(45, '20809748', 'A003', NULL, 'Toyota', '2026-05-01', '2026-09-01'),
-(46, '20809859', 'A003', NULL, 'Tesla', '2026-05-15', '2026-08-15'),
-(47, '20811743', 'A003', NULL, 'Apple', '2026-06-01', '2026-10-01'),
-(48, '20811803', 'A003', NULL, 'Microsoft', '2026-06-15', '2026-09-15'),
-(49, '20812516', 'A003', NULL, 'Google', '2026-07-01', '2026-11-01'),
-(50, '20814150', 'A003', NULL, 'Amazon', '2026-07-10', '2026-10-10'),
-(54, '20805040', 'A001', 'A005', 'test1', '2026-04-22', '2026-05-01'),
-(55, '20794457', 'C003', 'A006', 'zzzz', '2026-04-08', '2026-04-25'),
-(56, '49838232', 'C003', 'A006', 'notOK', '2026-04-24', '2026-04-30');
+(2, '20679455', 'A001', 'A005', 'Microsoft', '2026-01-15', '2026-03-15'),
+(7, '20705227', 'A001', 'A005', 'Samsung', '2026-04-01', '2026-07-01'),
+(8, '20705238', 'A001', 'A005', 'Toyota', '2026-04-15', '2026-08-15'),
+(11, '20708827', 'A001', 'A005', 'Apple', '2026-06-01', '2026-09-01'),
+(14, '20711677', 'A001', 'A005', 'Amazon', '2026-07-10', '2026-09-10'),
+(15, '20712542', 'A001', 'A005', 'Coca-Cola', '2026-08-01', '2026-11-01'),
+(16, '20713963', 'A001', 'A005', 'Nike', '2026-08-15', '2026-12-15'),
+(19, '20715200', 'A001', 'A005', 'Tesla', '2026-10-01', '2026-12-31'),
+(20, '20715271', 'A001', 'A005', 'Apple', '2026-01-05', '2026-04-05'),
+(21, '20716103', 'A002', 'A005', 'Microsoft', '2026-01-10', '2026-05-10'),
+(25, '20782788', 'A002', 'A005', 'Nike', '2026-03-15', '2026-06-15'),
+(26, '20791953', 'A002', 'A005', 'Samsung', '2026-04-01', '2026-08-01'),
+(28, '20792685', 'A002', 'A005', 'Tesla', '2026-05-01', '2026-09-01'),
+(31, '20796507', 'A002', 'A005', 'Google', '2026-06-15', '2026-10-15'),
+(33, '20797574', 'A002', 'A005', 'Coca-Cola', '2026-07-10', '2026-10-10'),
+(34, '20799618', 'A002', 'A005', 'Nike', '2026-08-01', '2026-12-01'),
+(35, '20800646', 'A002', 'A005', 'Samsung', '2026-08-15', '2026-11-15'),
+(37, '20803979', 'A002', 'A005', 'Tesla', '2026-09-10', '2026-12-10'),
+(39, '20806313', 'A002', 'A005', 'Microsoft', '2026-01-20', '2026-04-20'),
+(41, '20806629', 'A003', 'A005', 'Amazon', '2026-03-01', '2026-06-01'),
+(44, '20809697', 'A003', 'A005', 'Samsung', '2026-04-15', '2026-07-15'),
+(48, '20811803', 'A003', 'A005', 'Microsoft', '2026-06-15', '2026-09-15'),
+(50, '20814150', 'A003', 'A005', 'Amazon', '2026-07-10', '2026-10-10'),
+(62, '20703442', 'A003', 'A005', '777 company', '2026-04-26', '2026-05-06'),
+(63, '20711344', 'A001', 'A005', 'Google', '2026-04-26', '2026-05-08');
 
 -- --------------------------------------------------------
 
@@ -305,111 +236,36 @@ CREATE TABLE `students` (
 --
 
 INSERT INTO `students` (`student_id`, `email`, `student_name`, `programme_id`, `current_year`, `import_from_csv`, `import_file_name`) VALUES
-('10101010', 'aaa111@nottingham.edu.my', 'Darren Koh', 'BSc1011', 1, 1, 'try1_import'),
-('10101011', 'aaa222@nottingham.edu.my', 'Willis Tan', 'BSc1012', 2, 1, 'try1_import'),
-('10101100', 'aaa333@nottingham.edu.my', 'Bhub Bouldering', 'BSc1013', 3, 1, 'try1_import'),
-('10101110', 'aaa555@nottingham.edu.my', 'Donald Trump', 'BSc1015', 5, 1, 'try1_import'),
-('20609637', 'hfysg5@nottingham.edu.my', 'Siyu', 'BSc1011', 3, 0, NULL),
-('20675394', 'hfykm5@nottingham.edu.my', 'Kamila', 'BSc1011', 2, 0, NULL),
-('20676720', 'hfyjl36@nottingham.edu.my', 'Jialue Liao', 'BSc1012', 2, 0, NULL),
 ('20679455', 'hfyma18@nottingham.edu.my', 'Mohamed Hany Mohamed Abdelaziz Abdelmaksoud', 'BSc1014', 3, 0, NULL),
-('20683692', 'hfyym6@nottingham.edu.my', 'Youssef Walid Eid Abdelrahim', 'BSc1011', 3, 0, NULL),
-('20690412', 'efyma48@nottingham.edu.my', 'Mariah Azmir Faizal', 'BSc1008', 2, 0, NULL),
-('20690663', 'hfyec6@nottingham.edu.my', 'Cheong Ethan', 'BSc1007', 2, 0, NULL),
-('20700617', 'hfyzg1@nottingham.edu.my', 'Zhe', 'BSc1011', 3, 0, NULL),
-('20701943', 'hfyjy12@nottingham.edu.my', 'Jun Zhe Yeong', 'BSc1012', 2, 0, NULL),
-('20703441', 'hfyjs12@nottingham.edu.my', 'Jia En Sai', 'BSc1017', 3, 0, NULL),
+('20703441', 'hfyjs12@nottingham.edu.my', 'Jia En Sai', 'BSc1017', 3, 1, 'default_import'),
+('20703442', 'hfyrz8@nottingham.edu.my', 'Darren Koh', 'BSc1001', 1, 0, NULL),
 ('20705227', 'hfyrg3@nottingham.edu.my', 'Ryan Mustapha Ghulam Mustapha', 'BSc1012', 1, 0, NULL),
 ('20705238', 'hfyvt2@nottingham.edu.my', 'Valiant Zi Pin Tai', 'BSc1013', 2, 0, NULL),
-('20705302', 'hfyhs5@nottingham.edu.my', 'Hin Joong Soo', 'BSc1015', 1, 0, NULL),
-('20705375', 'efyhh14@nottingham.edu.my', 'Husam Feras Hosam Boshnaq', 'BSc1014', 1, 0, NULL),
-('20706107', 'hfysy8@nottingham.edu.my', 'Shunxi', 'BSc1011', 3, 0, NULL),
-('20708501', 'hfyyo2@nottingham.edu.my', 'You Sheng, Ciaran', 'BSc1011', 3, 0, NULL),
 ('20708827', 'hfyrl4@nottingham.edu.my', 'Rachel Huey Yen Lee', 'BSc1010', 3, 0, NULL),
-('20709091', 'efyyn8@nottingham.edu.my', 'Yun Xin', 'BSc1011', 1, 0, NULL),
-('20709815', 'efylq1@nottingham.edu.my', 'Lang', 'BSc1011', 2, 0, NULL),
-('20709820', 'hfyjs13@nottingham.edu.my', 'Junta', 'BSc1011', 4, 0, NULL),
-('20710895', 'hfyjt17@nottingham.edu.my', 'Jian Yun Tan', 'BSc1016', 2, 0, NULL),
+('20709091', 'efyyn8@nottingham.edu.my', 'Yun Xin', 'BSc1011', 1, 1, 'default_import'),
 ('20711344', 'hfyaw3@nottingham.edu.my', 'Aiko Yi Rou Wong', 'BSc1015', 1, 0, NULL),
 ('20711677', 'hfywh4@nottingham.edu.my', 'Wei Feng Hue', 'BSc1011', 2, 0, NULL),
-('20712533', 'hfyyl16@nottingham.edu.my', 'Yoonjae', 'BSc1011', 4, 0, NULL),
 ('20712542', 'efysf1@nottingham.edu.my', 'Samia Farzana', 'BSc1013', 3, 0, NULL),
-('20713102', 'hfyjj4@nottingham.edu.my', 'Jun Jiet', 'BSc1011', 2, 0, NULL),
-('20713226', 'hfyll10@nottingham.edu.my', 'Li You', 'BSc1011', 3, 0, NULL),
-('20713495', 'hfyls4@nottingham.edu.my', 'Lei', 'BSc1011', 3, 0, NULL),
-('20713862', 'hfyzw6@nottingham.edu.my', 'Zikai', 'BSc1011', 3, 0, NULL),
-('20713959', 'hfymm21@nottingham.edu.my', 'Meenakshi', 'BSc1011', 1, 0, NULL),
 ('20713963', 'hfysk9@nottingham.edu.my', 'Seann Ryu Hearn Kwan', 'BSc1016', 1, 0, NULL),
-('20714943', 'hfylf1@nottingham.edu.my', 'Linjie Fu', 'BSc1011', 1, 0, NULL),
-('20715075', 'efyjt32@nottingham.edu.my', 'Jiexun Tang', 'BSc1009', 3, 0, NULL),
-('20715078', 'hfymm22@nottingham.edu.my', 'Muhammad Faysal', 'BSc1011', 1, 0, NULL),
 ('20715200', 'hfyvl4@nottingham.edu.my', 'Venessa Li Ting Looi', 'BSc1007', 3, 0, NULL),
 ('20715271', 'hfytx1@nottingham.edu.my', 'Xen Xuen Tiew', 'BSc1011', 2, 0, NULL),
-('20715364', 'hfywl12@nottingham.edu.my', 'Wing Yan', 'BSc1011', 4, 0, NULL),
 ('20716103', 'hfyzl16@nottingham.edu.my', 'Zirui Liu', 'BSc1017', 1, 0, NULL),
-('20716333', 'hfygy1@nottingham.edu.my', 'Grace Shuang', 'BSc1011', 2, 0, NULL),
-('20717402', 'hfyhr3@nottingham.edu.my', 'Harshicka Rajalingam', 'BSc1010', 1, 0, NULL),
-('20717493', 'hfykc15@nottingham.edu.my', 'Kang Wei', 'BSc1011', 3, 0, NULL),
-('20718823', 'hcymw2@nottingham.edu.my', 'Menghuan', 'BSc1011', 4, 0, NULL),
-('20722321', 'hfyck5@nottingham.edu.my', 'Clarissa Jia Yi Kiew', 'BSc1011', 3, 0, NULL),
-('20723833', 'hfyiy1@nottingham.edu.my', 'Ian Yu Sheng', 'BSc1011', 4, 0, NULL),
-('20723858', 'hfykk7@nottingham.edu.my', 'Kiara Leshan', 'BSc1011', 4, 0, NULL),
-('20749006', 'hcycz1@nottingham.edu.my', 'Chenhaoxi Zhou', 'MEng1005', 2, 0, NULL),
-('20780335', 'hcyfd1@nottingham.edu.my', 'Fathima Sakinah Dil Fairaz', 'BSc1017', 2, 0, NULL),
+('20722321', 'hfyck5@nottingham.edu.my', 'Clarissa Jia Yi Kiew', 'BSc1011', 3, 1, 'default_import'),
 ('20782788', 'hcyrd2@nottingham.edu.my', 'Ruining Ding', 'BSc1009', 3, 0, NULL),
 ('20791953', 'hcytc2@nottingham.edu.my', 'Tianli Chen', 'BSc1007', 2, 0, NULL),
-('20791965', 'hcycz2@nottingham.edu.my', 'Chaoyuan', 'BSc1011', 2, 0, NULL),
-('20792131', 'hcyhz1@nottingham.edu.my', 'Hengyi Zhao', 'BSc1016', 1, 0, NULL),
 ('20792685', 'hcyml3@nottingham.edu.my', 'Mingcai Ling', 'BSc1009', 2, 0, NULL),
-('20793088', 'hcycd1@nottingham.edu.my', 'Changhui Deng', 'BSc1007', 1, 0, NULL),
-('20793790', 'hcywh5@nottingham.edu.my', 'Wu Han', 'BSc1011', 4, 0, NULL),
-('20793978', 'hcytl3@nottingham.edu.my', 'Terence Kian Seng', 'BSc1011', 2, 0, NULL),
-('20794457', 'hcyai1@nottingham.edu.my', 'Ali Ibrahim Ibrahim Mohamed', 'BSc1011', 2, 0, NULL),
-('20795326', 'hcyjw3@nottingham.edu.my', 'Jinbo Wang', 'MEng1002', 3, 0, NULL),
-('20796056', 'hcyml4@nottingham.edu.my', 'Mingxu', 'BSc1011', 3, 0, NULL),
+('20796056', 'hcyml4@nottingham.edu.my', 'Mingxu', 'BSc1011', 3, 1, 'default_import'),
 ('20796507', 'hcyyx2@nottingham.edu.my', 'Yifei Xie', 'MEng1004', 1, 0, NULL),
-('20797433', 'hcykz2@nottingham.edu.my', 'Kaining Zuo', 'BSc1014', 1, 0, NULL),
-('20797468', 'hcygl2@nottingham.edu.my', 'Guangbing', 'BSc1011', 4, 0, NULL),
-('20797569', 'hcylc3@nottingham.edu.my', 'Lang', 'BSc1011', 2, 0, NULL),
 ('20797574', 'hcyxz2@nottingham.edu.my', 'Xinyi Zhong', 'BSc1015', 1, 0, NULL),
-('20799262', 'hcynz1@nottingham.edu.my', 'Nanxi', 'BSc1011', 3, 0, NULL),
 ('20799618', 'hcymq1@nottingham.edu.my', 'Muhammad Hamdaan Qureshi', 'BSc1008', 3, 0, NULL),
-('20800273', 'hcyjw4@nottingham.edu.my', 'Jun Bin', 'BSc1011', 3, 0, NULL),
 ('20800646', 'hcysc4@nottingham.edu.my', 'Shiyu Cao', 'BSc1013', 3, 0, NULL),
-('20801522', 'edyhn2@nottingham.edu.my', 'Hao Yin Ng', 'BSc1007', 1, 0, NULL),
-('20801771', 'hcyha1@nottingham.edu.my', 'Huda', 'BSc1011', 3, 0, NULL),
-('20802060', 'hcyat2@nottingham.edu.my', 'Atsuhiro', 'BSc1011', 3, 0, NULL),
-('20803923', 'hcycl7@nottingham.edu.my', 'Chenyu', 'BSc1011', 1, 0, NULL),
 ('20803979', 'hcyzt5@nottingham.edu.my', 'Zhiling Tang', 'BSc1008', 2, 0, NULL),
-('20804611', 'hcysw2@nottingham.edu.my', 'Sixuan', 'BSc1011', 1, 0, NULL),
-('20804966', 'hcysr4@nottingham.edu.my', 'Samay', 'BSc1011', 2, 0, NULL),
-('20805040', 'hcyaa11@nottingham.edu.my', 'Aazzu', 'BSc1011', 2, 0, NULL),
-('20805230', 'hcyyt3@nottingham.edu.my', 'Ying Qi', 'BSc1011', 2, 0, NULL),
-('20805281', 'hcycl8@nottingham.edu.my', 'Chen Yi', 'BSc1011', 2, 0, NULL),
-('20806299', 'hcydk2@nottingham.edu.my', 'Daniyal Khan', 'MEng1003', 3, 0, NULL),
-('20806311', 'hcyyz2@nottingham.edu.my', 'Yangting', 'BSc1011', 1, 0, NULL),
+('20805230', 'hcyyt3@nottingham.edu.my', 'Ying Qi', 'BSc1011', 2, 1, 'default_import'),
 ('20806313', 'hcyyg3@nottingham.edu.my', 'Yutao Gao', 'BSc1008', 2, 0, NULL),
-('20806316', 'hcyhz3@nottingham.edu.my', 'Hanrui', 'BSc1011', 4, 0, NULL),
-('20806377', 'hcykm1@nottingham.edu.my', 'Khalid Yousef Mohamad Shaker', 'BSc1008', 2, 0, NULL),
-('20806478', 'hcyjy6@nottingham.edu.my', 'Jiachang', 'BSc1011', 1, 0, NULL),
 ('20806629', 'hcyqy1@nottingham.edu.my', 'Qianqian Yang', 'MEng1001', 1, 0, NULL),
-('20806655', 'hcyjl11@nottingham.edu.my', 'Junhao Li', 'BSc1012', 2, 0, NULL),
-('20807243', 'hcyjm2@nottingham.edu.my', 'Jacques', 'BSc1011', 1, 0, NULL),
-('20807491', 'hcyhs4@nottingham.edu.my', 'Hong Bin Soon', 'BSc1016', 1, 0, NULL),
-('20807535', 'hcyre1@nottingham.edu.my', 'Richard', 'BSc1011', 2, 0, NULL),
-('20807958', 'hcyxl7@nottingham.edu.my', 'Xitai', 'BSc1011', 2, 0, NULL),
-('20808475', 'hcycy1@nottingham.edu.my', 'Canshuo', 'BSc1011', 2, 0, NULL),
-('20808713', 'hcylz1@nottingham.edu.my', 'Lei', 'BSc1011', 3, 0, NULL),
-('20808856', 'hcyms6@nottingham.edu.my', 'Muhammad Rafay', 'BSc1011', 4, 0, NULL),
 ('20809697', 'hcyzz4@nottingham.edu.my', 'Zexi Zhang', 'MEng1006', 3, 0, NULL),
-('20809748', 'hcyzh1@nottingham.edu.my', 'Zhuohang He', 'BSc1010', 3, 0, NULL),
-('20809859', 'hcyka4@nottingham.edu.my', 'Khizer Asim', 'BSc1010', 2, 0, NULL),
-('20810450', 'hcyyh3@nottingham.edu.my', 'Yuqing', 'BSc1011', 1, 0, NULL),
-('20811743', 'hcyjc13@nottingham.edu.my', 'Jie Hui Chan', 'BSc1009', 2, 0, NULL),
 ('20811803', 'hcysk3@nottingham.edu.my', 'Shi Qi Koh', 'BSc1016', 1, 0, NULL),
-('20812516', 'hcylp2@nottingham.edu.my', 'Lakshme Poo Balan', 'BSc1014', 3, 0, NULL),
-('20814150', 'hcyqm1@nottingham.edu.my', 'Qoid Rafif Mohd Fadly', 'BSc1015', 3, 0, NULL),
-('49838232', 'wongjb66@gmail.com', 'ok', 'MPharm1001', 1, 0, NULL);
+('20814150', 'hcyqm1@nottingham.edu.my', 'Qoid Rafif Mohd Fadly', 'BSc1015', 3, 0, NULL);
 
 -- --------------------------------------------------------
 
@@ -433,19 +289,13 @@ CREATE TABLE `users` (
 
 INSERT INTO `users` (`id`, `user_id`, `assessor_id`, `email`, `password`, `full_name`, `role`) VALUES
 (1, 1, NULL, 'hfywl11@nottingham.edu.my', '$2y$10$MIAQaDxzwEZHM6s62dOOAO6LqJIOfRqNjiJgDaTlAe1fsHK5qtFrO', 'Loo Weiqi', 'admin'),
-(2, 2, NULL, 'hfywl12@nottingham.edu.my', 'hfywl12@nottingham.edu.my', 'Lai Wing Yan', 'admin'),
+(2, 2, NULL, 'hfywl12@nottingham.edu.my', '$2y$10$IauEUxdQxut3TyUxfYyWX.Yh4z74Jn1Wb60Y.P9FnpvfpwKHEceCi', 'Lai Wing Yan', 'admin'),
 (3, 3, NULL, 'hcyjw4@nottingham.edu.my', '$2y$10$tDa7vLFv7Fp7Q9vGotkwIOibjDbl97r7/tEbj5w9FjEaFI2DXm9tW', 'Wong Jun Bin', 'admin'),
 (4, NULL, 'A001', 'ChyeCheah.Tan@nottingham.edu.my', '$2y$10$b50CAwOWO.J8EBn7Vv4SreO2p2fBATKdO04jybXz2UwABfRHZ/7.O', 'Dr Tan Chye Cheah', 'assessor'),
 (5, NULL, 'A002', 'hcxwm1@nottingham.edu.my', '$2y$10$qeDrbaXxM5bnC6Vqddpz7.JKoiKsdH2X90xGXuYlV1FwQF2MOay4W', 'Ms Kelly Tan Kai Ling', 'assessor'),
-(6, NULL, 'A003', 'hcymt2@nottingham.edu.my', 'hcymt2@nottingham.edu.my', 'Ms Chinthanika Nelummali Jayani Iddamaloda', 'assessor'),
-(7, NULL, 'A004', 'meiqi.lee@apple.com', 'meiqi.lee@apple.com', 'Lee Mei Qi', 'assessor'),
+(6, NULL, 'A003', 'hcymt2@nottingham.edu.my', '$2y$10$fw//t2/Xox0wtzijCRe7AeyEqhWkDJ5GQ66ny.DiGckt2uogUCGf.', 'Ms Chinthanika Nelummali Jayani Iddamaloda', 'assessor'),
 (8, NULL, 'A005', 'ahmad.zaki@microsoft.com', '$2y$10$yiiWDGg1U6Zdbwh6UrYXauFW9LQkvVPbREBY90apgWp5z8QRjEYtG', 'Ahmad Zaki Bin Idris', 'assessor'),
-(9, NULL, 'A006', 'pravin.kumar@google.com', 'pravin.kumar@google.com', 'Pravin Kumar', 'assessor'),
-(11, NULL, 'B001', 'john.tan@example.com', '$2y$10$I4o4ZsET2rl7C/8tEnKBQOb2fkgNF5EsRe3oJtYdUSv3hFWVFfR0m', 'Dr John Tan', 'assessor'),
-(12, NULL, 'B002', 'alicia.wong@example.com', '$2y$10$95qWlmZSfB5L4QH7UbrIJe.jX2n/nMhIXXbIXzwJk9KFgIfNjagQ2', 'Ms Alicia Wong', 'assessor'),
-(13, NULL, 'B003', 'lim.weijian@example.com', '$2y$10$wDuyXzQrLPMySQVtYyg9xeBhvRjv7OPfB0a5tIqhumUXSZhOrehkW', 'Prof Lim Wei Jian', 'assessor'),
-(16, NULL, 'C001', 'ahmad.faiz@nottingham.edu.my', '$2y$10$Tmjn33v0uYS3f9e/iOaQFuZaCoTzOybzubhLNwKp3MurrxFv4soyS', 'Dr Ahmad Faiz bin Rahman', 'assessor'),
-(17, NULL, 'C002', 'nur.aina@nottingham.edu.my', '$2y$10$TLsEP53Ps1Hbb0g1e/Zb5uvUJjASAGyKThxTP7gbSwPvmzVLOG3QO', 'Dr Nur Aina Binti Salleh', 'assessor'),
+(9, NULL, 'A006', 'pravin.kumar@google.com', '$2y$10$crxuJ1zD7KjMrZXRGui8/OfJ05dw.lFanpjRVwH0hdzTIHhG3GciC', 'Pravin Kumar', 'assessor'),
 (18, NULL, 'C003', 'wei.jian@nottingham.edu.my', '$2y$10$qHy5zoPsMw5rGxudxvzlMe/r06/aTKJAFWvQPVsL.14SoEBxh3ndC', 'Mr Lim Wei Jian', 'assessor');
 
 --
@@ -514,25 +364,25 @@ ALTER TABLE `users`
 -- AUTO_INCREMENT for table `activity_logs`
 --
 ALTER TABLE `activity_logs`
-  MODIFY `log_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=28;
+  MODIFY `log_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=189;
 
 --
 -- AUTO_INCREMENT for table `assessments`
 --
 ALTER TABLE `assessments`
-  MODIFY `assessment_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=29;
+  MODIFY `assessment_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=34;
 
 --
 -- AUTO_INCREMENT for table `internships`
 --
 ALTER TABLE `internships`
-  MODIFY `internship_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=61;
+  MODIFY `internship_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=65;
 
 --
 -- AUTO_INCREMENT for table `users`
 --
 ALTER TABLE `users`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=22;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=25;
 
 --
 -- Constraints for dumped tables
@@ -571,26 +421,6 @@ ALTER TABLE `internships`
 ALTER TABLE `students`
   ADD CONSTRAINT `students_ibfk_1` FOREIGN KEY (`programme_id`) REFERENCES `programmes` (`programme_id`);
 COMMIT;
-
-ALTER TABLE `assessments` MODIFY COLUMN `assessor_id` VARCHAR(20) NULL;
-
-ALTER TABLE `assessments` DROP FOREIGN KEY `fk_assessments_assessor`;
-ALTER TABLE `assessments` ADD CONSTRAINT `fk_assessments_assessor` 
-FOREIGN KEY (`assessor_id`) REFERENCES `assessor_profiles` (`assessor_id`) 
-ON DELETE SET NULL;
-
-ALTER TABLE `internships` DROP FOREIGN KEY `internships_ibfk_2`;
-ALTER TABLE `internships` DROP COLUMN `assessor_id`;
-
-COMMIT;
-
--- Update supervisor assignments for existing internships
-UPDATE internships SET supervisor_id = 'A004' WHERE internship_id BETWEEN 1 AND 10;
-UPDATE internships SET supervisor_id = 'A005' WHERE internship_id BETWEEN 11 AND 20;
-UPDATE internships SET supervisor_id = 'A006' WHERE internship_id BETWEEN 21 AND 30;
-UPDATE internships SET supervisor_id = 'A004' WHERE internship_id BETWEEN 31 AND 40;
-UPDATE internships SET supervisor_id = 'A005' WHERE internship_id BETWEEN 41 AND 50;
-
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
 /*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;

@@ -702,7 +702,7 @@ if (isset($_GET['delete_student'])) {
                     </button>
                     <button type="submit" form="registered-students-form" name="delete_selected_students"
                         id="selected-delete-btn" class="manage-bulk-delete-btn"
-                        onclick="return confirm('Delete selected student(s)? This will also remove their internship assignments and assessments.');">
+                        onclick="return confirm('Delete selected student(s)? Students with existing internship records, cannot be deleted. Please remove their internship records if tend to delete them.');">
                         Delete Selected
                     </button>
                     <button type="button" id="student-filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false"
@@ -756,8 +756,8 @@ if (isset($_GET['delete_student'])) {
                             <label for="filter-student-import">Import</label>
                             <select id="filter-student-import">
                                 <option value="all">All</option>
-                                <option value="manual">manual</option>
-                                <option value="csv">csv</option>
+                                <option value="manual">Manual</option>
+                                <option value="csv">CSV</option>
                             </select>
                         </div>
                         <div class="manage-filter-field" id="csv-file-search-field" hidden>
@@ -848,9 +848,17 @@ if (isset($_GET['delete_student'])) {
                         LEFT JOIN (
                             SELECT internship_id, COUNT(DISTINCT assessor_role) AS graded_role_count
                             FROM assessments
+                            WHERE final_score IS NOT NULL
                             GROUP BY internship_id
                         ) ag ON i.internship_id = ag.internship_id
-                        ORDER BY s.student_id ASC";
+                        ORDER BY
+                            CASE student_status
+                                WHEN 'graded' THEN 0
+                                WHEN 'partially_graded' THEN 1
+                                WHEN 'assigned' THEN 2
+                                ELSE 3
+                            END,
+                            s.student_id ASC";
                             $result = mysqli_query($conn, $query);
                             $display_index = 1;
 

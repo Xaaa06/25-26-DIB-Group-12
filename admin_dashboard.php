@@ -20,7 +20,7 @@ $stats_query = "
     SELECT 
         COUNT(DISTINCT i.internship_id) as total_internships,
         COUNT(DISTINCT CASE 
-            WHEN a_l.assessment_id IS NOT NULL OR a_s.assessment_id IS NOT NULL 
+            WHEN a_l.final_score IS NOT NULL AND a_s.final_score IS NOT NULL
             THEN i.internship_id 
         END) as total_assessed,
         AVG(
@@ -36,20 +36,12 @@ $stats_query = "
             WHEN a_l.final_score IS NOT NULL AND a_s.final_score IS NOT NULL 
                  AND ((a_l.final_score + a_s.final_score) / 2) >= 50 
             THEN 1
-            WHEN a_l.final_score IS NOT NULL AND a_s.final_score IS NULL 
-                 AND a_l.final_score >= 50 THEN 1
-            WHEN a_l.final_score IS NULL AND a_s.final_score IS NOT NULL 
-                 AND a_s.final_score >= 50 THEN 1
             ELSE 0
         END) as passed_count,
         SUM(CASE 
             WHEN a_l.final_score IS NOT NULL AND a_s.final_score IS NOT NULL 
                  AND ((a_l.final_score + a_s.final_score) / 2) < 50 
             THEN 1
-            WHEN a_l.final_score IS NOT NULL AND a_s.final_score IS NULL 
-                 AND a_l.final_score < 50 THEN 1
-            WHEN a_l.final_score IS NULL AND a_s.final_score IS NOT NULL 
-                 AND a_s.final_score < 50 THEN 1
             ELSE 0
         END) as failed_count
     FROM internships i
@@ -149,6 +141,19 @@ $assessors_count_query = "SELECT COUNT(*) as total FROM users WHERE role = 'asse
 $assessors_result = $conn->query($assessors_count_query);
 $total_assessors = $assessors_result->fetch_assoc()['total'] ?? 0;
 
+$assign_assessors_count_query = "
+    SELECT COUNT(*) as total
+    FROM students s
+    LEFT JOIN internships i ON s.student_id = i.student_id
+    WHERE i.student_id IS NULL
+       OR i.lecturer_id IS NULL
+       OR i.lecturer_id = ''
+       OR i.supervisor_id IS NULL
+       OR i.supervisor_id = ''
+";
+$assign_assessors_result = $conn->query($assign_assessors_count_query);
+$assign_assessors_count = $assign_assessors_result ? ($assign_assessors_result->fetch_assoc()['total'] ?? 0) : 0;
+
 $conn->close();
 ?>
 
@@ -209,8 +214,8 @@ $conn->close();
         <tr>
             <td class="dashboard-td">
                 <a href="internships.php" class="no-decoration">
-                    <div class="dashboard-box">📋 Manage Internships <small>(<?php echo $total_internships; ?>
-                            internships)</small></div>
+                    <div class="dashboard-box">📋 Manage Internships <small>(<?php echo $assign_assessors_count; ?>
+                            to assign)</small></div>
                 </a>
             </td>
             <td class="dashboard-td">

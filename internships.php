@@ -33,23 +33,27 @@ function getAssessorNameById($conn, $assessor_id)
     return $name;
 }
 
+function normalizeNullableId($value)
+{
+    $value = trim((string) $value);
+    return $value === '' ? null : $value;
+}
+
 // Logic to Assign selected internships
 if (isset($_POST['assign_selected_internships'])) {
-    $lecturer_id = trim((string) ($_POST['lecturer_id'] ?? ''));
-    $supervisor_id = trim((string) ($_POST['supervisor_id'] ?? ''));
+    $lecturer_id = normalizeNullableId($_POST['lecturer_id'] ?? '');
+    $supervisor_id = normalizeNullableId($_POST['supervisor_id'] ?? '');
     $selected_students = $_POST['selected_students'] ?? [];
     $company_rows = $_POST['company_name'] ?? [];
     $start_rows = $_POST['start_date'] ?? [];
     $end_rows = $_POST['end_date'] ?? [];
 
-    if ($lecturer_id === '') {
-        $message = "<div class='alert alert-danger'>Please select a Lecturer.</div>";
-    } elseif ($supervisor_id === '') {
-        $message = "<div class='alert alert-danger'>Please select a Supervisor.</div>";
+    if ($lecturer_id === null && $supervisor_id === null) {
+        $message = "<div class='alert alert-danger'>Please select at least one assessor.</div>";
     } elseif (!is_array($selected_students) || empty($selected_students)) {
         $message = "<div class='alert alert-danger'>Please select at least one student to assign.</div>";
     } else {
-        $check_stmt = $conn->prepare("SELECT internship_id, lecturer_id, supervisor_id FROM internships WHERE student_id = ? LIMIT 1");
+        $check_stmt = $conn->prepare("SELECT internship_id, lecturer_id, supervisor_id, company_name, start_date, end_date FROM internships WHERE student_id = ? LIMIT 1");
         $student_stmt = $conn->prepare("SELECT student_name FROM students WHERE student_id = ? LIMIT 1");
         $insert_stmt = $conn->prepare("INSERT INTO internships (student_id, lecturer_id, supervisor_id, company_name, start_date, end_date) VALUES (?, ?, ?, ?, ?, ?)");
         $update_stmt = $conn->prepare("UPDATE internships SET lecturer_id = ?, supervisor_id = ?, company_name = ?, start_date = ?, end_date = ? WHERE internship_id = ?");
@@ -76,14 +80,6 @@ if (isset($_POST['assign_selected_internships'])) {
                     $start_date = trim((string) ($start_rows[$student_id] ?? ''));
                     $end_date = trim((string) ($end_rows[$student_id] ?? ''));
 
-                    if ($company === '' || $start_date === '' || $end_date === '') {
-                        throw new Exception("Please complete company, start date and end date for student {$student_id}.");
-                    }
-
-                    if ($start_date > $end_date) {
-                        throw new Exception("End date must be on or after start date for student {$student_id}.");
-                    }
-
                     $student_name = '';
                     $student_stmt->bind_param('s', $student_id);
                     $student_stmt->execute();
@@ -99,11 +95,32 @@ if (isset($_POST['assign_selected_internships'])) {
                     $existing_assignment = $existing_result ? $existing_result->fetch_assoc() : null;
 
                     if ($existing_assignment) {
-                        $existing_lecturer_id = trim((string) ($existing_assignment['lecturer_id'] ?? ''));
-                        $existing_supervisor_id = trim((string) ($existing_assignment['supervisor_id'] ?? ''));
+                        $existing_lecturer_id = normalizeNullableId($existing_assignment['lecturer_id'] ?? '');
+                        $existing_supervisor_id = normalizeNullableId($existing_assignment['supervisor_id'] ?? '');
                         $internship_id = (int) $existing_assignment['internship_id'];
+                        $existing_company = trim((string) ($existing_assignment['company_name'] ?? ''));
+                        $existing_start_date = trim((string) ($existing_assignment['start_date'] ?? ''));
+                        $existing_end_date = trim((string) ($existing_assignment['end_date'] ?? ''));
 
-                        $has_changed = ($existing_lecturer_id !== $lecturer_id) || ($existing_supervisor_id !== $supervisor_id);
+                        $new_lecturer_id = $lecturer_id ?? $existing_lecturer_id;
+                        $new_supervisor_id = $supervisor_id ?? $existing_supervisor_id;
+                        $new_company = $company !== '' ? $company : $existing_company;
+                        $new_start_date = $start_date !== '' ? $start_date : $existing_start_date;
+                        $new_end_date = $end_date !== '' ? $end_date : $existing_end_date;
+
+                        if ($new_company === '' || $new_start_date === '' || $new_end_date === '') {
+                            throw new Exception("Please complete company, start date and end date for student {$student_id}.");
+                        }
+
+                        if ($new_start_date > $new_end_date) {
+                            throw new Exception("End date must be on or after start date for student {$student_id}.");
+                        }
+
+                        $has_changed = ($existing_lecturer_id !== $new_lecturer_id)
+                            || ($existing_supervisor_id !== $new_supervisor_id)
+                            || ($existing_company !== $new_company)
+                            || ($existing_start_date !== $new_start_date)
+                            || ($existing_end_date !== $new_end_date);
                         if (!$has_changed) {
                             $skipped_count++;
                             continue;
@@ -111,8 +128,10 @@ if (isset($_POST['assign_selected_internships'])) {
 
                         $existing_lecturer_name = getAssessorNameById($conn, $existing_lecturer_id);
                         $existing_supervisor_name = getAssessorNameById($conn, $existing_supervisor_id);
+                        $new_lecturer_name = getAssessorNameById($conn, $new_lecturer_id);
+                        $new_supervisor_name = getAssessorNameById($conn, $new_supervisor_id);
 
-                        $update_stmt->bind_param('sssssi', $lecturer_id, $supervisor_id, $company, $start_date, $end_date, $internship_id);
+                        $update_stmt->bind_param('sssssi', $new_lecturer_id, $new_supervisor_id, $new_company, $new_start_date, $new_end_date, $internship_id);
                         if (!$update_stmt->execute()) {
                             throw new Exception($update_stmt->error);
                         }
@@ -120,10 +139,10 @@ if (isset($_POST['assign_selected_internships'])) {
                         if ($update_stmt->affected_rows > 0) {
                             $updated_count++;
 
-                            $old_left = $existing_lecturer_name !== '' ? $existing_lecturer_name : $existing_lecturer_id;
-                            $old_right = $existing_supervisor_name !== '' ? $existing_supervisor_name : $existing_supervisor_id;
-                            $new_left = $lecturer_name !== '' ? $lecturer_name : $lecturer_id;
-                            $new_right = $supervisor_name !== '' ? $supervisor_name : $supervisor_id;
+                            $old_left = $existing_lecturer_name !== '' ? $existing_lecturer_name : ($existing_lecturer_id ?? 'not assigned');
+                            $old_right = $existing_supervisor_name !== '' ? $existing_supervisor_name : ($existing_supervisor_id ?? 'not assigned');
+                            $new_left = $new_lecturer_name !== '' ? $new_lecturer_name : ($new_lecturer_id ?? 'not assigned');
+                            $new_right = $new_supervisor_name !== '' ? $new_supervisor_name : ($new_supervisor_id ?? 'not assigned');
 
                             $description = "Changed supervisors for student {$student_id}";
                             if ($student_name !== '') {
@@ -137,6 +156,14 @@ if (isset($_POST['assign_selected_internships'])) {
                         continue;
                     }
 
+                    if ($company === '' || $start_date === '' || $end_date === '') {
+                        throw new Exception("Please complete company, start date and end date for student {$student_id}.");
+                    }
+
+                    if ($start_date > $end_date) {
+                        throw new Exception("End date must be on or after start date for student {$student_id}.");
+                    }
+
                     $insert_stmt->bind_param('ssssss', $student_id, $lecturer_id, $supervisor_id, $company, $start_date, $end_date);
                     if (!$insert_stmt->execute()) {
                         throw new Exception($insert_stmt->error);
@@ -144,8 +171,8 @@ if (isset($_POST['assign_selected_internships'])) {
 
                     $inserted_count++;
 
-                    $left_name = $lecturer_name !== '' ? $lecturer_name : $lecturer_id;
-                    $right_name = $supervisor_name !== '' ? $supervisor_name : $supervisor_id;
+                    $left_name = $lecturer_name !== '' ? $lecturer_name : ($lecturer_id ?? 'not assigned');
+                    $right_name = $supervisor_name !== '' ? $supervisor_name : ($supervisor_id ?? 'not assigned');
 
                     $description = "Assigned student {$student_id}";
                     if ($student_name !== '') {
@@ -220,10 +247,20 @@ syncAssessorAvailability($conn);
 $unassigned_students = [];
 $unassigned_csv_sources_map = [];
 
-$unassigned_query = "SELECT s.student_id, s.student_name, s.import_from_csv, s.import_file_name
+$unassigned_query = "SELECT s.student_id, s.student_name, s.import_from_csv, s.import_file_name,
+                            i.internship_id, i.lecturer_id, i.supervisor_id,
+                            l.full_name AS lecturer_name,
+                            sup.full_name AS supervisor_name,
+                            i.company_name, i.start_date, i.end_date
                      FROM students s
                      LEFT JOIN internships i ON s.student_id = i.student_id
+                     LEFT JOIN users l ON i.lecturer_id = l.assessor_id
+                     LEFT JOIN users sup ON i.supervisor_id = sup.assessor_id
                      WHERE i.student_id IS NULL
+                        OR i.lecturer_id IS NULL
+                        OR i.lecturer_id = ''
+                        OR i.supervisor_id IS NULL
+                        OR i.supervisor_id = ''
                      ORDER BY s.student_name ASC";
 $unassigned_result = mysqli_query($conn, $unassigned_query);
 
@@ -261,9 +298,21 @@ $assigned_query = "SELECT i.internship_id, s.student_name, s.import_from_csv, s.
                    LEFT JOIN users l ON i.lecturer_id = l.assessor_id
                    LEFT JOIN users sup ON i.supervisor_id = sup.assessor_id
                    LEFT JOIN assessments a ON i.internship_id = a.internship_id
+                   WHERE i.lecturer_id IS NOT NULL
+                     AND i.lecturer_id <> ''
+                     AND i.supervisor_id IS NOT NULL
+                     AND i.supervisor_id <> ''
                    GROUP BY i.internship_id, s.student_name, s.import_from_csv, s.import_file_name,
                             l.full_name, sup.full_name, i.company_name, i.start_date, i.end_date
-                   ORDER BY s.student_name ASC";
+                   ORDER BY
+                       CASE
+                           WHEN MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.final_score END) IS NOT NULL
+                                AND MAX(CASE WHEN a.assessor_role = 'Supervisor' THEN a.final_score END) IS NOT NULL THEN 0
+                           WHEN MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.final_score END) IS NOT NULL
+                                OR MAX(CASE WHEN a.assessor_role = 'Supervisor' THEN a.final_score END) IS NOT NULL THEN 1
+                           ELSE 2
+                       END,
+                       s.student_name ASC";
 $assigned_result = mysqli_query($conn, $assigned_query);
 
 if ($assigned_result) {
@@ -350,8 +399,8 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                     <!-- TWO DROPDOWNS: Lecturer and Supervisor -->
                     <div class="assessor-dropdowns-container">
                         <div class="assessor-dropdown-group">
-                            <label for="lecturer-select">Select Lecturer <span class="text-danger">*</span></label>
-                            <select name="lecturer_id" id="lecturer-select" class="form-select" required>
+                            <label for="lecturer-select">Select Lecturer</label>
+                            <select name="lecturer_id" id="lecturer-select" class="form-select">
                                 <option value="">-- Select Lecturer --</option>
                                 <?php
                                 $lecturer_query = "
@@ -375,8 +424,8 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                         </div>
 
                         <div class="assessor-dropdown-group">
-                            <label for="supervisor-select">Select Supervisor <span class="text-danger">*</span></label>
-                            <select name="supervisor_id" id="supervisor-select" class="form-select" required>
+                            <label for="supervisor-select">Select Supervisor</label>
+                            <select name="supervisor_id" id="supervisor-select" class="form-select">
                                 <option value="">-- Select Supervisor --</option>
                                 <?php
                                 $supervisor_query = "
@@ -428,6 +477,15 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                                         <option value="all">All</option>
                                         <option value="manual">manual</option>
                                         <option value="csv">csv</option>
+                                    </select>
+                                </div>
+                                <div class="manage-filter-field">
+                                    <label for="assign-filter-assignment-status">Assignment Status</label>
+                                    <select id="assign-filter-assignment-status">
+                                        <option value="all">All</option>
+                                        <option value="unassigned">Unassigned</option>
+                                        <option value="lecturer_only">Lecturer Only</option>
+                                        <option value="supervisor_only">Supervisor Only</option>
                                     </select>
                                 </div>
                                 <div class="manage-filter-field" id="assign-csv-source-field" hidden>
@@ -500,21 +558,52 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                                             $student_name_escaped = htmlspecialchars($student['student_name']);
                                             $import_type_escaped = htmlspecialchars($student['import_type']);
                                             $import_source_escaped = htmlspecialchars($student['import_source']);
+                                            $company_value = htmlspecialchars((string) ($student['company_name'] ?? ''), ENT_QUOTES);
+                                            $start_date_value = htmlspecialchars((string) ($student['start_date'] ?? ''), ENT_QUOTES);
+                                            $end_date_value = htmlspecialchars((string) ($student['end_date'] ?? ''), ENT_QUOTES);
+                                            $lecturer_id_value = trim((string) ($student['lecturer_id'] ?? ''));
+                                            $supervisor_id_value = trim((string) ($student['supervisor_id'] ?? ''));
+                                            $has_lecturer = $lecturer_id_value !== '';
+                                            $has_supervisor = $supervisor_id_value !== '';
+                                            $assignment_status = 'unassigned';
+                                            if ($has_lecturer && !$has_supervisor) {
+                                                $assignment_status = 'lecturer_only';
+                                            } elseif (!$has_lecturer && $has_supervisor) {
+                                                $assignment_status = 'supervisor_only';
+                                            }
+                                            $warning_html = '';
 
-                                            echo "<tr data-import-type='{$import_type_escaped}' data-import-source='{$import_source_escaped}'>";
+                                            if ($has_lecturer xor $has_supervisor) {
+                                                if ($has_lecturer) {
+                                                    $assigned_name = trim((string) ($student['lecturer_name'] ?? ''));
+                                                    $assigned_text = 'Lecturer: ' . ($assigned_name !== '' ? $assigned_name : $lecturer_id_value);
+                                                } else {
+                                                    $assigned_name = trim((string) ($student['supervisor_name'] ?? ''));
+                                                    $assigned_text = 'Supervisor: ' . ($assigned_name !== '' ? $assigned_name : $supervisor_id_value);
+                                                }
+
+                                                $warning_title = htmlspecialchars($assigned_text, ENT_QUOTES);
+                                                $warning_html = " <span class='tooltip-icon partial-assignment-warning' title='{$warning_title}' aria-label='{$warning_title}'>&#9888;&#65039;</span>";
+                                            }
+
+                                            $assignment_status_escaped = htmlspecialchars($assignment_status, ENT_QUOTES);
+                                            $lecturer_id_escaped = htmlspecialchars($lecturer_id_value, ENT_QUOTES);
+                                            $supervisor_id_escaped = htmlspecialchars($supervisor_id_value, ENT_QUOTES);
+
+                                            echo "<tr data-import-type='{$import_type_escaped}' data-import-source='{$import_source_escaped}' data-assignment-status='{$assignment_status_escaped}' data-lecturer-id='{$lecturer_id_escaped}' data-supervisor-id='{$supervisor_id_escaped}'>";
                                             echo "<td class='selection-cell'><input type='checkbox' class='selection-checkbox select-unassigned-student' name='selected_students[]' value='{$student_id_escaped}' aria-label='Select student {$student_id_escaped}'></td>";
                                             echo "<td class='assign-row-number col-assign-no'><strong>{$no}</strong></td>";
                                             echo "<td class='assign-student-id col-assign-student-id'>{$student_id_escaped}</td>";
-                                            echo "<td class='assign-student-name col-assign-student-name'>{$student_name_escaped}</td>";
-                                            echo "<td class='col-assign-company'><input type='text' name='company_name[{$student_id_escaped}]' class='form-control form-control-sm' placeholder='Company name'></td>";
-                                            echo "<td class='col-assign-start-date'><input type='date' name='start_date[{$student_id_escaped}]' class='form-control form-control-sm'></td>";
-                                            echo "<td class='col-assign-end-date'><input type='date' name='end_date[{$student_id_escaped}]' class='form-control form-control-sm'></td>";
+                                            echo "<td class='assign-student-name col-assign-student-name'>{$student_name_escaped}{$warning_html}</td>";
+                                            echo "<td class='col-assign-company'><input type='text' name='company_name[{$student_id_escaped}]' class='form-control form-control-sm' placeholder='Company name' value='{$company_value}'></td>";
+                                            echo "<td class='col-assign-start-date'><input type='date' name='start_date[{$student_id_escaped}]' class='form-control form-control-sm' value='{$start_date_value}'></td>";
+                                            echo "<td class='col-assign-end-date'><input type='date' name='end_date[{$student_id_escaped}]' class='form-control form-control-sm' value='{$end_date_value}'></td>";
                                             echo "</tr>";
 
                                             $no++;
                                         }
                                     } else {
-                                        echo "<tr><td colspan='7' class='text-center text-muted'>All students are already assigned.</td></tr>";
+                                        echo "<tr><td colspan='7' class='text-center text-muted'>All students have fully assigned assessors.</td></tr>";
                                     }
                                     ?>
                                 </tbody>
@@ -742,6 +831,7 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
             var assignFilterStudentIdInput = document.getElementById('assign-filter-student-id');
             var assignFilterStudentNameInput = document.getElementById('assign-filter-student-name');
             var assignFilterImportFrom = document.getElementById('assign-filter-import-from');
+            var assignFilterAssignmentStatus = document.getElementById('assign-filter-assignment-status');
             var assignCsvSourceField = document.getElementById('assign-csv-source-field');
             var assignFilterCsvSource = document.getElementById('assign-filter-csv-source');
             var assignFilterApplyBtn = document.getElementById('assign-filter-apply-btn');
@@ -1076,6 +1166,7 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                 var idQuery = (assignFilterStudentIdInput ? assignFilterStudentIdInput.value : '').trim().toLowerCase();
                 var nameQuery = (assignFilterStudentNameInput ? assignFilterStudentNameInput.value : '').trim().toLowerCase();
                 var importFromValue = assignFilterImportFrom ? assignFilterImportFrom.value : 'all';
+                var assignmentStatusValue = assignFilterAssignmentStatus ? assignFilterAssignmentStatus.value : 'all';
                 var csvSourceValue = assignFilterCsvSource ? assignFilterCsvSource.value : 'all';
 
                 function textMatches(textValue, queryValue) {
@@ -1096,6 +1187,7 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                     var nameText = (row.querySelector('.assign-student-name') ? row.querySelector('.assign-student-name').textContent : '').trim().toLowerCase();
                     var importType = (row.dataset.importType || '').toLowerCase();
                     var importSource = (row.dataset.importSource || '').toLowerCase();
+                    var assignmentStatus = (row.dataset.assignmentStatus || '').toLowerCase();
 
                     var idMatch = textMatches(idText, idQuery);
                     var nameMatch = textMatches(nameText, nameQuery);
@@ -1110,7 +1202,8 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                         }
                     }
 
-                    var isVisible = idMatch && nameMatch && importMatch;
+                    var assignmentStatusMatch = assignmentStatusValue === 'all' || assignmentStatus === assignmentStatusValue;
+                    var isVisible = idMatch && nameMatch && importMatch && assignmentStatusMatch;
 
                     row.style.display = isVisible ? '' : 'none';
                     if (!isVisible) {
@@ -1146,6 +1239,9 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                 }
                 if (assignFilterImportFrom) {
                     assignFilterImportFrom.value = 'all';
+                }
+                if (assignFilterAssignmentStatus) {
+                    assignFilterAssignmentStatus.value = 'all';
                 }
                 if (assignFilterCsvSource) {
                     assignFilterCsvSource.value = 'all';
@@ -1187,6 +1283,10 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                     toggleAssignCsvSourceField();
                     applyAssignTableFilter();
                 });
+            }
+
+            if (assignFilterAssignmentStatus) {
+                assignFilterAssignmentStatus.addEventListener('change', applyAssignTableFilter);
             }
 
             if (assignFilterCsvSource) {
