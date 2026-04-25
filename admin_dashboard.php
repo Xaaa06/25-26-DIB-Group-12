@@ -113,12 +113,12 @@ $distribution_query = "
 $distribution_result = $conn->query($distribution_query);
 
 $distribution_data = [
-    '90-100' => 0,
-    '80-89' => 0,
-    '70-79' => 0,
-    '60-69' => 0,
+    'Below 50' => 0,
     '50-59' => 0,
-    'Below 50' => 0
+    '60-69' => 0,
+    '70-79' => 0,
+    '80-89' => 0,
+    '90-100' => 0
 ];
 
 while ($row = $distribution_result->fetch_assoc()) {
@@ -209,7 +209,7 @@ $conn->close();
         <tr>
             <td class="dashboard-td">
                 <a href="internships.php" class="no-decoration">
-                    <div class="dashboard-box">📋 Manage Internships<br><small>(<?php echo $total_internships; ?>
+                    <div class="dashboard-box">📋 Manage Internships <small>(<?php echo $total_internships; ?>
                             internships)</small></div>
                 </a>
             </td>
@@ -262,7 +262,7 @@ $conn->close();
             <div class="col-12">
                 <div class="info-card p-3">
                     <small class="text-muted">
-                        ! Scores shown are the <strong>average of Lecturer and Supervisor assessments</strong> when both
+                        * Scores shown are the <strong>average of Lecturer and Supervisor assessments</strong> when both
                         are available.
                         If only one assessor has submitted, that score is used.
                     </small>

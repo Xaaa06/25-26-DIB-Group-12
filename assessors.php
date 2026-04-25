@@ -2,6 +2,7 @@
 session_start();
 include 'config.php';
 include_once 'includes/activity_log.php';
+include_once 'includes/assessor_availability.php';
 
 $message = "";
 $import_message = "";
@@ -69,7 +70,7 @@ if (isset($_POST['add_assessor'])) {
             // Insert into assessor_profiles
             $import_from_csv = 0;
             $import_file_name = null;
-            $prof = $conn->prepare("INSERT INTO assessor_profiles (assessor_id, department, academic_title, specialisation, max_students, assessor_type, current_students, available) VALUES (?, ?, ?, ?, ?, ?, 0, 1)");
+            $prof = $conn->prepare("INSERT INTO assessor_profiles (assessor_id, department, academic_title, specialisation, max_students, assessor_type, available) VALUES (?, ?, ?, ?, ?, ?, 1)");
             $prof->bind_param("ssssis", $new_assessor_id, $department, $title, $specialisation, $max_students, $assessor_type);
             $prof->execute();
 
@@ -364,7 +365,7 @@ if (isset($_POST['import_assessors_csv'])) {
                     );
                 } else {
                     $user_stmt = $conn->prepare("INSERT INTO users (user_id, assessor_id, email, password, full_name, role) VALUES (NULL, ?, ?, ?, ?, 'assessor')");
-                    $profile_stmt = $conn->prepare("INSERT INTO assessor_profiles (assessor_id, department, academic_title, specialisation, max_students, assessor_type, current_students, available, import_from_csv, import_file_name) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?)");
+                    $profile_stmt = $conn->prepare("INSERT INTO assessor_profiles (assessor_id, department, academic_title, specialisation, max_students, assessor_type, available, import_from_csv, import_file_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
 
                     if (!$user_stmt || !$profile_stmt) {
                         $import_message = "<div class='alert alert-danger mb-3'>Database Error: Unable to prepare import statements.</div>";
@@ -430,6 +431,8 @@ if (isset($_POST['import_assessors_csv'])) {
         }
     }
 }
+
+syncAssessorAvailability($conn);
 
 // --------------------------------------------------------
 // EXPORT selected assessors (CSV)
@@ -1040,6 +1043,11 @@ if ($assessor_csv_result) {
                                         class="column-header-label">Title</span><span class="column-visibility-btn"
                                         data-column-key="assessor-title" aria-pressed="false"
                                         aria-label="Toggle Title column" role="button" tabindex="0">&lt;&gt;</span></th>
+                                <th class="column-head col-head-assessor-assigned-students"><span
+                                        class="column-header-label">Assigned</span><span
+                                        class="column-visibility-btn" data-column-key="assessor-assigned-students"
+                                        aria-pressed="false" aria-label="Toggle Assigned Students column" role="button"
+                                        tabindex="0">&lt;&gt;</span></th>
                                 <th class="column-head col-head-assessor-max-students"><span
                                         class="column-header-label">Max Students</span><span
                                         class="column-visibility-btn" data-column-key="assessor-max-students"
@@ -1064,11 +1072,28 @@ if ($assessor_csv_result) {
                         <tbody id="current-assessors-body">
                             <?php
                             $display_index = 1;
-                            $result = $conn->query("SELECT u.assessor_id, u.full_name, u.email, ap.department, ap.academic_title, ap.max_students, ap.available, ap.assessor_type, ap.import_from_csv, ap.import_file_name
+                            $result = $conn->query("SELECT u.assessor_id, u.full_name, u.email, ap.department, ap.academic_title, ap.max_students, ap.available, ap.assessor_type, ap.import_from_csv, ap.import_file_name,
+                            CASE
+                                WHEN ap.assessor_type = 'Lecturer' THEN COALESCE(lecturer_assignments.assigned_students, 0)
+                                WHEN ap.assessor_type = 'Industry Supervisor' THEN COALESCE(supervisor_assignments.assigned_students, 0)
+                                ELSE 0
+                            END AS assigned_students
                         FROM users u
                         LEFT JOIN assessor_profiles ap ON u.assessor_id = ap.assessor_id
+                        LEFT JOIN (
+                            SELECT lecturer_id AS assessor_id, COUNT(DISTINCT student_id) AS assigned_students
+                            FROM internships
+                            WHERE lecturer_id IS NOT NULL AND lecturer_id <> ''
+                            GROUP BY lecturer_id
+                        ) lecturer_assignments ON lecturer_assignments.assessor_id = u.assessor_id
+                        LEFT JOIN (
+                            SELECT supervisor_id AS assessor_id, COUNT(DISTINCT student_id) AS assigned_students
+                            FROM internships
+                            WHERE supervisor_id IS NOT NULL AND supervisor_id <> ''
+                            GROUP BY supervisor_id
+                        ) supervisor_assignments ON supervisor_assignments.assessor_id = u.assessor_id
                         WHERE u.role = 'assessor'
-                        ORDER BY u.assessor_id ASC");
+                        ORDER BY COALESCE(ap.available, 0) DESC, u.assessor_id ASC");
 
                             while ($row = $result->fetch_assoc()):
                                 ?>
@@ -1087,6 +1112,8 @@ if ($assessor_csv_result) {
                                         <?php echo htmlspecialchars($row['department'] ?? '—'); ?></td>
                                     <td class="col-assessor-title">
                                         <?php echo htmlspecialchars($row['academic_title'] ?? '—'); ?></td>
+                                    <td class="col-assessor-assigned-students">
+                                        <?php echo htmlspecialchars($row['assigned_students'] ?? 0); ?></td>
                                     <td class="col-assessor-max-students">
                                         <?php echo htmlspecialchars($row['max_students'] ?? '—'); ?></td>
                                     <td class="col-assessor-type">
@@ -1212,7 +1239,7 @@ if ($assessor_csv_result) {
                 var rows = assessorsTableBody.querySelectorAll('tr');
                 rows.forEach(function (row) {
                     var cells = row.querySelectorAll('td');
-                    if (cells.length < 11) {
+                    if (cells.length < 12) {
                         return;
                     }
 
@@ -1221,9 +1248,9 @@ if ($assessor_csv_result) {
                     var emailValue = cells[4].textContent;
                     var departmentValue = cells[5].textContent;
                     var titleValue = cells[6].textContent;
-                    var typeValue = normalizeText(cells[8].textContent);
-                    var importValue = normalizeText(cells[9].textContent);
-                    var availableValue = normalizeText(cells[10].textContent);
+                    var typeValue = normalizeText(cells[9].textContent);
+                    var importValue = normalizeText(cells[10].textContent);
+                    var availableValue = normalizeText(cells[11].textContent);
                     var importSourceValue = normalizeText(row.getAttribute('data-import-source'));
 
                     var textPass =

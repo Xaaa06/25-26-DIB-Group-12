@@ -2,6 +2,7 @@
 session_start();
 include 'config.php';
 include_once 'includes/activity_log.php';
+include_once 'includes/assessor_availability.php';
 
 $message = "";
 $actor_user_id = $_SESSION['user_id'] ?? null;
@@ -214,6 +215,8 @@ if (isset($_POST['delete_selected_placements'])) {
     }
 }
 
+syncAssessorAvailability($conn);
+
 $unassigned_students = [];
 $unassigned_csv_sources_map = [];
 
@@ -250,11 +253,16 @@ $assigned_csv_sources_map = [];
 $assigned_query = "SELECT i.internship_id, s.student_name, s.import_from_csv, s.import_file_name,
                           l.full_name AS lecturer_name, 
                           sup.full_name AS supervisor_name,
-                          i.company_name, i.start_date, i.end_date
+                          i.company_name, i.start_date, i.end_date,
+                          MAX(CASE WHEN a.assessor_role = 'Lecturer' THEN a.final_score END) AS lecturer_final_score,
+                          MAX(CASE WHEN a.assessor_role = 'Supervisor' THEN a.final_score END) AS supervisor_final_score
                    FROM internships i
                    JOIN students s ON i.student_id = s.student_id
                    LEFT JOIN users l ON i.lecturer_id = l.assessor_id
                    LEFT JOIN users sup ON i.supervisor_id = sup.assessor_id
+                   LEFT JOIN assessments a ON i.internship_id = a.internship_id
+                   GROUP BY i.internship_id, s.student_name, s.import_from_csv, s.import_file_name,
+                            l.full_name, sup.full_name, i.company_name, i.start_date, i.end_date
                    ORDER BY s.student_name ASC";
 $assigned_result = mysqli_query($conn, $assigned_query);
 
@@ -346,10 +354,21 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                             <select name="lecturer_id" id="lecturer-select" class="form-select" required>
                                 <option value="">-- Select Lecturer --</option>
                                 <?php
-                                $lecturer_query = "SELECT assessor_id, full_name FROM users WHERE role='assessor' AND assessor_id IN (SELECT assessor_id FROM assessor_profiles WHERE assessor_type = 'Lecturer') ORDER BY full_name ASC";
+                                $lecturer_query = "
+                                    SELECT u.assessor_id, u.full_name,
+                                           GREATEST(ap.max_students - COUNT(DISTINCT i.student_id), 0) AS remaining_slots
+                                    FROM users u
+                                    JOIN assessor_profiles ap ON u.assessor_id = ap.assessor_id
+                                    LEFT JOIN internships i ON i.lecturer_id = u.assessor_id
+                                    WHERE u.role = 'assessor'
+                                      AND ap.assessor_type = 'Lecturer'
+                                    GROUP BY u.assessor_id, u.full_name, ap.max_students
+                                    HAVING remaining_slots > 0
+                                    ORDER BY u.full_name ASC
+                                ";
                                 $lecturer_res = mysqli_query($conn, $lecturer_query);
                                 while ($row = mysqli_fetch_assoc($lecturer_res)) {
-                                    echo "<option value='" . htmlspecialchars($row['assessor_id'], ENT_QUOTES) . "'>" . htmlspecialchars($row['full_name']) . " (" . htmlspecialchars($row['assessor_id']) . ")</option>";
+                                    echo "<option value='" . htmlspecialchars($row['assessor_id'], ENT_QUOTES) . "'>" . htmlspecialchars($row['full_name']) . " (" . htmlspecialchars($row['assessor_id']) . ") - " . htmlspecialchars($row['remaining_slots']) . " student slots remaining</option>";
                                 }
                                 ?>
                             </select>
@@ -360,10 +379,21 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                             <select name="supervisor_id" id="supervisor-select" class="form-select" required>
                                 <option value="">-- Select Supervisor --</option>
                                 <?php
-                                $supervisor_query = "SELECT assessor_id, full_name FROM users WHERE role='assessor' AND assessor_id IN (SELECT assessor_id FROM assessor_profiles WHERE assessor_type = 'Industry Supervisor') ORDER BY full_name ASC";
+                                $supervisor_query = "
+                                    SELECT u.assessor_id, u.full_name,
+                                           GREATEST(ap.max_students - COUNT(DISTINCT i.student_id), 0) AS remaining_slots
+                                    FROM users u
+                                    JOIN assessor_profiles ap ON u.assessor_id = ap.assessor_id
+                                    LEFT JOIN internships i ON i.supervisor_id = u.assessor_id
+                                    WHERE u.role = 'assessor'
+                                      AND ap.assessor_type = 'Industry Supervisor'
+                                    GROUP BY u.assessor_id, u.full_name, ap.max_students
+                                    HAVING remaining_slots > 0
+                                    ORDER BY u.full_name ASC
+                                ";
                                 $supervisor_res = mysqli_query($conn, $supervisor_query);
                                 while ($row = mysqli_fetch_assoc($supervisor_res)) {
-                                    echo "<option value='" . htmlspecialchars($row['assessor_id'], ENT_QUOTES) . "'>" . htmlspecialchars($row['full_name']) . " (" . htmlspecialchars($row['assessor_id']) . ")</option>";
+                                    echo "<option value='" . htmlspecialchars($row['assessor_id'], ENT_QUOTES) . "'>" . htmlspecialchars($row['full_name']) . " (" . htmlspecialchars($row['assessor_id']) . ") - " . htmlspecialchars($row['remaining_slots']) . " student slots remaining</option>";
                                 }
                                 ?>
                             </select>
@@ -548,6 +578,15 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                                 <input type="text" id="assigned-filter-company" placeholder="Search Company">
                             </div>
                             <div class="manage-filter-field">
+                                <label for="assigned-filter-status">Status</label>
+                                <select id="assigned-filter-status">
+                                    <option value="all">All</option>
+                                    <option value="graded">Graded (Both Assessors)</option>
+                                    <option value="partial">Partially Graded</option>
+                                    <option value="ungraded">Ungraded</option>
+                                </select>
+                            </div>
+                            <div class="manage-filter-field">
                                 <label for="assigned-filter-import-from">Import From</label>
                                 <select id="assigned-filter-import-from">
                                     <option value="all">All</option>
@@ -615,6 +654,8 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                                                 data-column-key="placement-duration" aria-pressed="false"
                                                 aria-label="Toggle Duration column" role="button"
                                                 tabindex="0">&lt;&gt;</span></th>
+                                        <th class="column-head col-head-placement-status text-center"><span
+                                                class="column-header-label">Status</span></th>
                                     </tr>
                                 </thead>
                                 <tbody id="assigned-placements-body">
@@ -629,7 +670,23 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                                             $company_name = htmlspecialchars($row['company_name']);
                                             $import_type = htmlspecialchars($row['import_type']);
                                             $import_source = htmlspecialchars($row['import_source']);
-                                            echo "<tr>
+                                            $lecturer_graded = !is_null($row['lecturer_final_score']);
+                                            $supervisor_graded = !is_null($row['supervisor_final_score']);
+                                            $both_graded = $lecturer_graded && $supervisor_graded;
+                                            $partial_graded = ($lecturer_graded || $supervisor_graded) && !$both_graded;
+
+                                            if ($both_graded) {
+                                                $status = 'Both Graded';
+                                                $status_class = 'graded';
+                                            } elseif ($partial_graded) {
+                                                $status = 'Partially Graded';
+                                                $status_class = 'partial-graded';
+                                            } else {
+                                                $status = 'Not Graded';
+                                                $status_class = 'not-graded';
+                                            }
+
+                                            echo "<tr data-lecturer-graded='" . ($lecturer_graded ? '1' : '0') . "' data-supervisor-graded='" . ($supervisor_graded ? '1' : '0') . "'>
                                             <td class='selection-cell'><input type='checkbox' class='selection-checkbox select-placement' name='selected_internships[]' value='{$placement_id}' aria-label='Select placement {$placement_id}'></td>
                                             <td class='assigned-row-number col-placement-no'><strong>{$no}</strong></td>
                                             <td class='assigned-student col-placement-student' data-import-type='{$import_type}' data-import-source='{$import_source}'>{$student_name}</td>
@@ -637,11 +694,12 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                                             <td class='assigned-supervisor col-placement-supervisor'>{$supervisor_name}</td>
                                             <td class='assigned-company col-placement-company'>{$company_name}</td>
                                             <td class='col-placement-duration'>" . date('d M Y', strtotime($row['start_date'])) . " to " . date('d M Y', strtotime($row['end_date'])) . "</td>
+                                            <td class='assigned-status col-placement-status status-col {$status_class}'>{$status}</td>
                                           </tr>";
                                             $no++;
                                         }
                                     } else {
-                                        echo "<tr><td colspan='7' class='text-center text-muted'>No active placements found.</td></tr>";
+                                        echo "<tr><td colspan='8' class='text-center text-muted'>No active placements found.</td></tr>";
                                     }
                                     ?>
                                 </tbody>
@@ -707,6 +765,7 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
             var assignedFilterLecturerInput = document.getElementById('assigned-filter-lecturer');
             var assignedFilterSupervisorInput = document.getElementById('assigned-filter-supervisor');
             var assignedFilterCompanyInput = document.getElementById('assigned-filter-company');
+            var assignedFilterStatus = document.getElementById('assigned-filter-status');
             var assignedFilterImportFrom = document.getElementById('assigned-filter-import-from');
             var assignedCsvSourceField = document.getElementById('assigned-csv-source-field');
             var assignedFilterCsvSource = document.getElementById('assigned-filter-csv-source');
@@ -871,6 +930,7 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                 var lecturerQuery = (assignedFilterLecturerInput ? assignedFilterLecturerInput.value : '').trim().toLowerCase();
                 var supervisorQuery = (assignedFilterSupervisorInput ? assignedFilterSupervisorInput.value : '').trim().toLowerCase();
                 var companyQuery = (assignedFilterCompanyInput ? assignedFilterCompanyInput.value : '').trim().toLowerCase();
+                var statusFilter = assignedFilterStatus ? assignedFilterStatus.value : 'all';
                 var importFromValue = assignedFilterImportFrom ? assignedFilterImportFrom.value : 'all';
                 var csvSourceValue = assignedFilterCsvSource ? assignedFilterCsvSource.value : 'all';
 
@@ -905,6 +965,17 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                     var supervisorMatch = textMatches(supervisorText, supervisorQuery);
                     var companyMatch = textMatches(companyText, companyQuery);
 
+                    var lecturerGraded = row.getAttribute('data-lecturer-graded') === '1';
+                    var supervisorGraded = row.getAttribute('data-supervisor-graded') === '1';
+                    var statusMatch = true;
+                    if (statusFilter === 'graded') {
+                        statusMatch = lecturerGraded && supervisorGraded;
+                    } else if (statusFilter === 'partial') {
+                        statusMatch = (lecturerGraded || supervisorGraded) && !(lecturerGraded && supervisorGraded);
+                    } else if (statusFilter === 'ungraded') {
+                        statusMatch = !lecturerGraded && !supervisorGraded;
+                    }
+
                     var importMatch = true;
                     if (importFromValue === 'manual') {
                         importMatch = importType === 'manual';
@@ -915,7 +986,7 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                         }
                     }
 
-                    var isVisible = studentMatch && lecturerMatch && supervisorMatch && companyMatch && importMatch;
+                    var isVisible = studentMatch && lecturerMatch && supervisorMatch && companyMatch && statusMatch && importMatch;
                     row.style.display = isVisible ? '' : 'none';
 
                     if (!isVisible) {
@@ -942,6 +1013,9 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
                 }
                 if (assignedFilterCompanyInput) {
                     assignedFilterCompanyInput.value = '';
+                }
+                if (assignedFilterStatus) {
+                    assignedFilterStatus.value = 'all';
                 }
                 if (assignedFilterImportFrom) {
                     assignedFilterImportFrom.value = 'all';
@@ -1179,6 +1253,10 @@ sort($assigned_csv_sources, SORT_NATURAL | SORT_FLAG_CASE);
 
             if (assignedFilterCsvSource) {
                 assignedFilterCsvSource.addEventListener('change', applyAssignedTableFilter);
+            }
+
+            if (assignedFilterStatus) {
+                assignedFilterStatus.addEventListener('change', applyAssignedTableFilter);
             }
 
             var assignedMatchModeRadios = document.querySelectorAll('input[name="assigned-filter-match-mode"]');

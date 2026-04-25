@@ -876,7 +876,8 @@
 
 .results-table th.num-col,
 .results-table th.status-col,
-.results-table th.comment-col {
+.results-table th.comment-col,
+.results-table th.edit-col {
     text-align: center;
 }
 
@@ -903,18 +904,30 @@
     font-weight: 600;
 }
 
+#assigned-placements-table .col-head-placement-status,
+#assigned-placements-table .col-placement-status {
+    text-align: center;
+}
+
 .comment-col {
     text-align: center;
     width: 60px;
 }
 
-.comment-col a {
+.edit-col {
+    text-align: center;
+    width: 60px;
+}
+
+.comment-col a,
+.edit-col a {
     color: #2d8cff;
     text-decoration: underline;
     font-weight: 500;
 }
 
-.comment-col a:hover {
+.comment-col a:hover,
+.edit-col a:hover {
     color: #63a8ff;
 }
 
@@ -972,6 +985,11 @@
     font-weight: 600;
 }
 
+.partial-graded {
+    color: #9ee7ff;
+    font-weight: 600;
+}
+
 /* Light-theme table styling using site theme hooks (not browser media query). */
 body.background:not(.dark-mode):not([data-theme="dark"]) .results-table,
 body.light-mode .results-table,
@@ -1026,29 +1044,41 @@ html[data-theme="light"] body .results-table tbody tr:hover {
 body.background:not(.dark-mode):not([data-theme="dark"]) .comment-empty-row,
 body.background:not(.dark-mode):not([data-theme="dark"]) .not-graded,
 body.background:not(.dark-mode):not([data-theme="dark"]) .graded,
+body.background:not(.dark-mode):not([data-theme="dark"]) .partial-graded,
 body.light-mode .comment-empty-row,
 body.light-mode .not-graded,
 body.light-mode .graded,
+body.light-mode .partial-graded,
 body[data-theme="light"] .comment-empty-row,
 body[data-theme="light"] .not-graded,
 body[data-theme="light"] .graded,
+body[data-theme="light"] .partial-graded,
 html[data-theme="light"] body .comment-empty-row,
 html[data-theme="light"] body .not-graded,
-html[data-theme="light"] body .graded {
+html[data-theme="light"] body .graded,
+html[data-theme="light"] body .partial-graded {
     color: #374151;
 }
 
 body.background:not(.dark-mode):not([data-theme="dark"]) .comment-col a,
+body.background:not(.dark-mode):not([data-theme="dark"]) .edit-col a,
 body.light-mode .comment-col a,
+body.light-mode .edit-col a,
 body[data-theme="light"] .comment-col a,
-html[data-theme="light"] body .comment-col a {
+body[data-theme="light"] .edit-col a,
+html[data-theme="light"] body .comment-col a,
+html[data-theme="light"] body .edit-col a {
     color: #1d4ed8;
 }
 
 body.background:not(.dark-mode):not([data-theme="dark"]) .comment-col a:hover,
+body.background:not(.dark-mode):not([data-theme="dark"]) .edit-col a:hover,
 body.light-mode .comment-col a:hover,
+body.light-mode .edit-col a:hover,
 body[data-theme="light"] .comment-col a:hover,
-html[data-theme="light"] body .comment-col a:hover {
+body[data-theme="light"] .edit-col a:hover,
+html[data-theme="light"] body .comment-col a:hover,
+html[data-theme="light"] body .edit-col a:hover {
     color: #1e40af;
 }
 
@@ -2190,6 +2220,7 @@ html[data-theme="light"] body .comment-col a:hover {
         .data-table.col-hidden-assessor-email th.col-head-assessor-email,
         .data-table.col-hidden-assessor-department th.col-head-assessor-department,
         .data-table.col-hidden-assessor-title th.col-head-assessor-title,
+        .data-table.col-hidden-assessor-assigned-students th.col-head-assessor-assigned-students,
         .data-table.col-hidden-assessor-max-students th.col-head-assessor-max-students,
         .data-table.col-hidden-assessor-type th.col-head-assessor-type,
         .data-table.col-hidden-assessor-import th.col-head-assessor-import,
@@ -2207,6 +2238,7 @@ html[data-theme="light"] body .comment-col a:hover {
         .data-table.col-hidden-assessor-email th.col-head-assessor-email .column-header-label,
         .data-table.col-hidden-assessor-department th.col-head-assessor-department .column-header-label,
         .data-table.col-hidden-assessor-title th.col-head-assessor-title .column-header-label,
+        .data-table.col-hidden-assessor-assigned-students th.col-head-assessor-assigned-students .column-header-label,
         .data-table.col-hidden-assessor-max-students th.col-head-assessor-max-students .column-header-label,
         .data-table.col-hidden-assessor-type th.col-head-assessor-type .column-header-label,
         .data-table.col-hidden-assessor-import th.col-head-assessor-import .column-header-label,
@@ -2219,6 +2251,7 @@ html[data-theme="light"] body .comment-col a:hover {
         .data-table.col-hidden-assessor-email td.col-assessor-email,
         .data-table.col-hidden-assessor-department td.col-assessor-department,
         .data-table.col-hidden-assessor-title td.col-assessor-title,
+        .data-table.col-hidden-assessor-assigned-students td.col-assessor-assigned-students,
         .data-table.col-hidden-assessor-max-students td.col-assessor-max-students,
         .data-table.col-hidden-assessor-type td.col-assessor-type,
         .data-table.col-hidden-assessor-import td.col-assessor-import,
@@ -2239,6 +2272,7 @@ html[data-theme="light"] body .comment-col a:hover {
         .data-table.col-hidden-assessor-email td.col-assessor-email *,
         .data-table.col-hidden-assessor-department td.col-assessor-department *,
         .data-table.col-hidden-assessor-title td.col-assessor-title *,
+        .data-table.col-hidden-assessor-assigned-students td.col-assessor-assigned-students *,
         .data-table.col-hidden-assessor-max-students td.col-assessor-max-students *,
         .data-table.col-hidden-assessor-type td.col-assessor-type *,
         .data-table.col-hidden-assessor-import td.col-assessor-import *,
@@ -2383,44 +2417,82 @@ html[data-theme="light"] body .comment-col a:hover {
             font-size: 14px;
             cursor: pointer;
         }
-        
+
+        .assigned-table-wrapper {
+            margin-top: 0;
+        }
+
+        .filter-grid.filter-grid-three {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
         @media (max-width: 768px) {
+            .assigned-header-row {
+                grid-template-columns: 1fr 1fr;
+                row-gap: 10px;
+            }
+
+            .assigned-header-row .page-title {
+                grid-column: 1 / -1;
+                grid-row: 1;
+            }
+
+            .assigned-header-row .back-link-btn {
+                grid-column: 1;
+                grid-row: 2;
+            }
+
+            .assigned-header-row .results-header-actions {
+                grid-column: 2;
+                grid-row: 2;
+                justify-self: end;
+            }
+
             .filter-grid {
                 grid-template-columns: 1fr;
             }
         }
 /*Index Page*/
-        body {
+        body.login-page {
             background: url("static/homepageBackground.jpg");
             background-size: cover;
-            background-position: center;
+            background-position: center center;
             background-repeat: no-repeat;
+            background-attachment: fixed;
             font-family: 'Playfair Display', serif;
             margin: 0;
-            padding: 0;
+            padding: 100px 24px 24px;
             color: #333;
             min-height: 100vh;
+            min-height: 100dvh;
+            box-sizing: border-box;
+            display: grid;
+            align-items: start;
+            justify-items: center;
+            overflow-x: hidden;
+            color-scheme: light;
         }
 
-        .container {
-            margin-top: 100px;
-            width: 80%;
+        body.login-page .container {
+            width: min(80%, 450px);
             max-width: 450px;
-            margin: 100px auto;
+            margin: 0;
             background-color: #fff;
             padding: 40px;
             border-radius: 15px;
             box-shadow: 0 12px 24px rgba(0, 0, 0, 0.1);
+            box-sizing: border-box;
         }
 
-        h2 {
+        body.login-page h2 {
             text-align: center;
             color: #00265b;
             font-size: 32px;
             margin-bottom: 30px;
         }
 
-        input, button {
+        body.login-page input,
+        body.login-page button {
             width: 100%;
             padding: 12px;
             margin: 10px 0;
@@ -2429,43 +2501,43 @@ html[data-theme="light"] body .comment-col a:hover {
             box-sizing: border-box;
         }
 
-        button {
+        body.login-page button {
             background-color: #00274e;
             color: white;
             cursor: pointer;
             border: none;
         }
 
-        button:hover {
+        body.login-page button:hover {
             background-color: #08009a;
         }
 
-        .cancel-btn {
+        body.login-page .cancel-btn {
             background-color: #bbb;
             margin-top: 10px;
         }
 
-        .cancel-btn:hover {
+        body.login-page .cancel-btn:hover {
             background-color: #999;
         }
 
-        .input-container {
+        body.login-page .input-container {
             margin-top: 30px;
         }
 
-        .message {
+        body.login-page .message {
             text-align: center;
             margin-bottom: 20px;
             padding: 10px;
             border-radius: 5px;
         }
 
-        .success {
+        body.login-page .success {
             background-color: #d4edda;
             color: #155724;
         }
 
-        .error {
+        body.login-page .error {
             background-color: #f8d7da;
             color: #721c24;
         }
@@ -2650,8 +2722,11 @@ html[data-theme="light"] body .comment-col a:hover {
         #assign-unassigned-table.col-hidden-assign-end-date th.col-head-assign-end-date,
         #assigned-placements-table.col-hidden-placement-student th.col-head-placement-student,
         #assigned-placements-table.col-hidden-placement-assessor th.col-head-placement-assessor,
+        #assigned-placements-table.col-hidden-placement-lecturer th.col-head-placement-lecturer,
+        #assigned-placements-table.col-hidden-placement-supervisor th.col-head-placement-supervisor,
         #assigned-placements-table.col-hidden-placement-company th.col-head-placement-company,
-        #assigned-placements-table.col-hidden-placement-duration th.col-head-placement-duration {
+        #assigned-placements-table.col-hidden-placement-duration th.col-head-placement-duration,
+        #assigned-placements-table.col-hidden-placement-status th.col-head-placement-status {
             width: 34px;
             min-width: 34px;
             max-width: 34px;
@@ -2667,8 +2742,11 @@ html[data-theme="light"] body .comment-col a:hover {
         #assign-unassigned-table.col-hidden-assign-end-date th.col-head-assign-end-date .column-header-label,
         #assigned-placements-table.col-hidden-placement-student th.col-head-placement-student .column-header-label,
         #assigned-placements-table.col-hidden-placement-assessor th.col-head-placement-assessor .column-header-label,
+        #assigned-placements-table.col-hidden-placement-lecturer th.col-head-placement-lecturer .column-header-label,
+        #assigned-placements-table.col-hidden-placement-supervisor th.col-head-placement-supervisor .column-header-label,
         #assigned-placements-table.col-hidden-placement-company th.col-head-placement-company .column-header-label,
-        #assigned-placements-table.col-hidden-placement-duration th.col-head-placement-duration .column-header-label {
+        #assigned-placements-table.col-hidden-placement-duration th.col-head-placement-duration .column-header-label,
+        #assigned-placements-table.col-hidden-placement-status th.col-head-placement-status .column-header-label {
             display: none;
         }
 
@@ -2679,8 +2757,11 @@ html[data-theme="light"] body .comment-col a:hover {
         #assign-unassigned-table.col-hidden-assign-end-date td.col-assign-end-date,
         #assigned-placements-table.col-hidden-placement-student td.col-placement-student,
         #assigned-placements-table.col-hidden-placement-assessor td.col-placement-assessor,
+        #assigned-placements-table.col-hidden-placement-lecturer td.col-placement-lecturer,
+        #assigned-placements-table.col-hidden-placement-supervisor td.col-placement-supervisor,
         #assigned-placements-table.col-hidden-placement-company td.col-placement-company,
-        #assigned-placements-table.col-hidden-placement-duration td.col-placement-duration {
+        #assigned-placements-table.col-hidden-placement-duration td.col-placement-duration,
+        #assigned-placements-table.col-hidden-placement-status td.col-placement-status {
             font-size: 0;
             color: transparent;
             min-width: 0;
@@ -2699,8 +2780,11 @@ html[data-theme="light"] body .comment-col a:hover {
         #assign-unassigned-table.col-hidden-assign-end-date td.col-assign-end-date *,
         #assigned-placements-table.col-hidden-placement-student td.col-placement-student *,
         #assigned-placements-table.col-hidden-placement-assessor td.col-placement-assessor *,
+        #assigned-placements-table.col-hidden-placement-lecturer td.col-placement-lecturer *,
+        #assigned-placements-table.col-hidden-placement-supervisor td.col-placement-supervisor *,
         #assigned-placements-table.col-hidden-placement-company td.col-placement-company *,
-        #assigned-placements-table.col-hidden-placement-duration td.col-placement-duration * {
+        #assigned-placements-table.col-hidden-placement-duration td.col-placement-duration *,
+        #assigned-placements-table.col-hidden-placement-status td.col-placement-status * {
             visibility: hidden;
         }
 
@@ -3362,13 +3446,14 @@ html[data-theme="light"] body .comment-col a:hover {
             border-color: #28a745;
         }
         .invalid-feedback {
-            display: block;
+            display: none;
             color: #dc3545;
             font-size: 12px;
             margin-top: 5px;
         }
 /*Results page styles*/
     .results-table .column-visibility-btn {
+        display: inline-block;
         margin-left: 6px;
         color: #6d87aa;
         background: transparent;
@@ -3379,6 +3464,8 @@ html[data-theme="light"] body .comment-col a:hover {
         cursor: pointer;
         line-height: 1.1;
         user-select: none;
+        white-space: nowrap;
+        word-break: keep-all;
     }
 
     .results-table .column-visibility-btn:hover {
@@ -3391,11 +3478,20 @@ html[data-theme="light"] body .comment-col a:hover {
     }
 
     .results-table .column-header-label {
+        display: inline-block;
         vertical-align: middle;
     }
 
+    .results-table th.col-head-student-id,
+    .results-table th.col-head-student-name,
+    .results-table th.col-head-company {
+        white-space: nowrap;
+        word-break: keep-all;
+    }
+
     .results-table.col-hidden-student-id th.col-head-student-id,
-    .results-table.col-hidden-student-name th.col-head-student-name {
+    .results-table.col-hidden-student-name th.col-head-student-name,
+    .results-table.col-hidden-company th.col-head-company {
         width: 34px;
         min-width: 34px;
         max-width: 34px;
@@ -3405,12 +3501,14 @@ html[data-theme="light"] body .comment-col a:hover {
     }
 
     .results-table.col-hidden-student-id th.col-head-student-id .column-header-label,
-    .results-table.col-hidden-student-name th.col-head-student-name .column-header-label {
+    .results-table.col-hidden-student-name th.col-head-student-name .column-header-label,
+    .results-table.col-hidden-company th.col-head-company .column-header-label {
         display: none;
     }
 
     .results-table.col-hidden-student-id td.id-col,
-    .results-table.col-hidden-student-name td.name-col {
+    .results-table.col-hidden-student-name td.name-col,
+    .results-table.col-hidden-company td.company-col {
         font-size: 0;
         color: transparent;
         min-width: 0;
@@ -3423,7 +3521,8 @@ html[data-theme="light"] body .comment-col a:hover {
     }
 
     .results-table.col-hidden-student-id td.id-col *,
-    .results-table.col-hidden-student-name td.name-col * {
+    .results-table.col-hidden-student-name td.name-col *,
+    .results-table.col-hidden-company td.company-col * {
         visibility: hidden;
     }
     
@@ -3466,6 +3565,11 @@ html[data-theme="light"] body .comment-col a:hover {
         white-space: nowrap;
         text-align: center;
     }
+
+    .results-table .edit-col {
+        white-space: nowrap;
+        text-align: center;
+    }
     
     .results-table .status-col {
         white-space: nowrap;
@@ -3496,8 +3600,8 @@ html[data-theme="light"] body .comment-col a:hover {
     }
 
     .results-no-col {
-        width: 64px;
-        min-width: 64px;
+        width: 92px;
+        min-width: 92px;
         text-align: center;
         font-weight: 700;
     }

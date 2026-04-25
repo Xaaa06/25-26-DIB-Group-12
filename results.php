@@ -516,8 +516,12 @@ if (isset($_POST['export_selected_results'])) {
                     <label class="filter-label" for="filter-status">Status</label>
                     <select id="filter-status" class="filter-select">
                         <option value="all">All</option>
-                        <option value="graded">Graded (Both Assessors)</option>
-                        <option value="partial">Partially Graded</option>
+                        <?php if ($role === 'admin'): ?>
+                            <option value="graded">Graded (Both Assessors)</option>
+                            <option value="partial">Partially Graded</option>
+                        <?php else: ?>
+                            <option value="graded">Graded</option>
+                        <?php endif; ?>
                         <option value="ungraded">Ungraded</option>
                     </select>
                 </div>
@@ -545,11 +549,9 @@ if (isset($_POST['export_selected_results'])) {
                                 Name</span><span class="column-visibility-btn" data-column-key="student-name"
                                 aria-pressed="false" aria-label="Toggle Student Name column" role="button"
                                 tabindex="0">&lt;&gt;</span></th>
-                        <th class="company-col">
-                            <span class="sort-label">Company</span>
-                            <button type="button" id="company-sequence-toggle" class="sort-btn"
-                                data-unassigned-first="false" aria-label="Toggle company sequence">⇅</button>
-                        </th>
+                        <th class="company-col col-head-company"><span class="column-header-label">Company</span><span
+                                class="column-visibility-btn" data-column-key="company" aria-pressed="false"
+                                aria-label="Toggle Company column" role="button" tabindex="0">&lt;&gt;</span></th>
                         <th class="num-col sortable-mark-header" data-sort-col="5">
                             <span class="sort-label">Undertaking (10%)</span>
                             <button type="button" class="sort-btn sort-up" data-sort-direction="desc"
@@ -615,6 +617,9 @@ if (isset($_POST['export_selected_results'])) {
                         </th>
                         <th class="status-col">Status</th>
                         <th class="comment-col">Comments</th>
+                        <?php if ($role === 'assessor'): ?>
+                            <th class="edit-col">Edit</th>
+                        <?php endif; ?>
                     </tr>
                 </thead>
                 <tbody>
@@ -698,7 +703,7 @@ if (isset($_POST['export_selected_results'])) {
                                             if ($lecturer_graded && $supervisor_graded) {
                                                 $lect_val = number_format(floatval($row['lecturer_' . $comp]), 2);
                                                 $sup_val = number_format(floatval($row['supervisor_' . $comp]), 2);
-                                                echo '<span class="score-detail" title="Lecturer: ' . $lect_val . ' | Supervisor: ' . $sup_val . '">ⓘ</span>';
+                                                echo '<span class="score-detail" title="Lecturer: ' . $lect_val . ' | Supervisor: ' . $sup_val . '"> ⓘ</span>';
                                             }
                                         } else {
                                             echo '-';
@@ -765,6 +770,15 @@ if (isset($_POST['export_selected_results'])) {
                                     <?php endif; ?>
                                 <?php endif; ?>
                             </td>
+                            <?php if ($role === 'assessor'): ?>
+                                <td class="edit-col">
+                                    <?php if ($isGraded && !empty($row['internship_id'])): ?>
+                                        <a href="marks.php?internship_id=<?php echo urlencode($row['internship_id']); ?>&edit=1">Edit</a>
+                                    <?php else: ?>
+                                        -
+                                    <?php endif; ?>
+                                </td>
+                            <?php endif; ?>
                         </tr>
                         <?php $row_no++; ?>
                     <?php endwhile; ?>
@@ -775,47 +789,36 @@ if (isset($_POST['export_selected_results'])) {
 
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            // ===== SORTING FUNCTIONALITY =====
-const table = document.getElementById("results-table-main");
-const tbody = table.querySelector("tbody");
-
-document.querySelectorAll(".sort-btn").forEach(button => {
-    button.addEventListener("click", function () {
-
-        const th = this.closest("th");
-        const columnIndex = Array.from(th.parentNode.children).indexOf(th);
-
-        const direction = this.getAttribute("data-sort-direction");
-
-        const rows = Array.from(tbody.querySelectorAll("tr"))
-            .filter(row => row.style.display !== "none");
-
-        rows.sort((a, b) => {
-            let aText = a.children[columnIndex].innerText.trim();
-            let bText = b.children[columnIndex].innerText.trim();
-
-            let aNum = parseFloat(aText);
-            let bNum = parseFloat(bText);
-
-            // if numeric sort
-            if (!isNaN(aNum) && !isNaN(bNum)) {
-                return direction === "asc" ? aNum - bNum : bNum - aNum;
-            }
-
-            // string sort fallback
-            return direction === "asc"
-                ? aText.localeCompare(bText)
-                : bText.localeCompare(aText);
-        });
-
-        // reattach sorted rows
-        rows.forEach(row => tbody.appendChild(row));
-    });
-});
             var resultsTable = document.getElementById('results-table-main');
             if (!resultsTable) {
                 return;
             }
+
+            resultsTable.querySelectorAll('.sortable-mark-header .sort-btn').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    var th = this.closest('th');
+                    var columnIndex = Array.from(th.parentNode.children).indexOf(th);
+                    var direction = this.getAttribute('data-sort-direction');
+                    var tbody = resultsTable.querySelector('tbody');
+                    var rows = Array.from(tbody.querySelectorAll('tr')).filter(function (row) {
+                        return row.style.display !== 'none';
+                    });
+
+                    rows.sort(function (a, b) {
+                        var aNum = parseFloat(a.children[columnIndex].innerText.trim());
+                        var bNum = parseFloat(b.children[columnIndex].innerText.trim());
+
+                        if (isNaN(aNum)) aNum = direction === 'asc' ? Infinity : -Infinity;
+                        if (isNaN(bNum)) bNum = direction === 'asc' ? Infinity : -Infinity;
+
+                        return direction === 'asc' ? aNum - bNum : bNum - aNum;
+                    });
+
+                    rows.forEach(function (row) {
+                        tbody.appendChild(row);
+                    });
+                });
+            });
 
             var columnVisibilityButtons = resultsTable.querySelectorAll('.column-visibility-btn');
             if (!columnVisibilityButtons.length) {

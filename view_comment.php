@@ -106,6 +106,7 @@ if ($role === 'admin') {
 $stmt->execute();
 $result = $stmt->get_result();
 $comment_row = $result->fetch_assoc();
+$comment_text = trim((string)($comment_row['comments'] ?? ''));
 ?>
 
 <!DOCTYPE html>
@@ -204,7 +205,7 @@ $comment_row = $result->fetch_assoc();
     <div class="results-header-row">
         <a href="results.php" class="header-action-btn back-link-btn">← Back to Results</a>
     </div>
-    <?php if ($comment_row && !empty($comment_row['comments'])): ?>
+    <?php if ($comment_row && $comment_text !== ''): ?>
         <div class="comment-card mt-3">
             <div class="comment-header">
                 <h3 class="mb-2">Assessment Comment</h3>
@@ -234,9 +235,7 @@ $comment_row = $result->fetch_assoc();
                     </div>
                 </div>
                 <div class="comment-label">Comment</div>
-                <div class="comment-text">
-                    <?php echo nl2br(htmlspecialchars($comment_row['comments'])); ?>
-                </div>
+                <div class="comment-text"><?php echo nl2br(htmlspecialchars($comment_text)); ?></div>
             </div>
         </div>
     <?php else: ?>

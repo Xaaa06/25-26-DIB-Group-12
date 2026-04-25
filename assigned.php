@@ -34,8 +34,7 @@ $role_stmt->close();
 // Query based on assessor role
 if ($assessor_role === 'Lecturer') {
     $stmt = $conn->prepare("
-        SELECT s.student_id, s.student_name, s.import_from_csv, s.import_file_name,
-               p.programme_id, p.programme_name, i.company_name,
+        SELECT s.student_id, s.student_name, p.programme_id, p.programme_name, i.company_name,
                i.start_date, i.end_date
         FROM students s
         JOIN internships i ON s.student_id = i.student_id
@@ -45,8 +44,7 @@ if ($assessor_role === 'Lecturer') {
     ");
 } else {
     $stmt = $conn->prepare("
-        SELECT s.student_id, s.student_name, s.import_from_csv, s.import_file_name,
-               p.programme_id, p.programme_name, i.company_name,
+        SELECT s.student_id, s.student_name, p.programme_id, p.programme_name, i.company_name,
                i.start_date, i.end_date
         FROM students s
         JOIN internships i ON s.student_id = i.student_id
@@ -61,23 +59,9 @@ $stmt->execute();
 $result = $stmt->get_result();
 
 $assigned_rows = [];
-$csv_sources = [];
 while ($row = $result->fetch_assoc()) {
-    $is_csv = isset($row['import_from_csv']) && (int) $row['import_from_csv'] === 1;
-    $source_name = trim((string) ($row['import_file_name'] ?? ''));
-
-    $row['import_type'] = $is_csv ? 'csv' : 'manual';
-    $row['import_source'] = $is_csv ? ($source_name !== '' ? $source_name : 'csv_import') : 'manual';
-
-    if ($is_csv) {
-        $csv_sources[$row['import_source']] = true;
-    }
-
     $assigned_rows[] = $row;
 }
-
-$csv_source_list = array_keys($csv_sources);
-sort($csv_source_list, SORT_NATURAL | SORT_FLAG_CASE);
 ?>
 
 <html>
@@ -107,13 +91,18 @@ sort($csv_source_list, SORT_NATURAL | SORT_FLAG_CASE);
     </nav>
 
     <br>
-    <div class="results-header-row">
+    <div class="results-header-row assigned-header-row">
         <a href="assessor_dashboard.php" class="header-action-btn back-link-btn">Back</a>
         <h2 class="page-title">
             My Assigned Students
             <span class="role-badge"><?php echo htmlspecialchars($assessor_role); ?></span>
         </h2>
-        <div class="header-action-spacer" aria-hidden="true"></div>
+        <div class="results-header-actions">
+            <button type="button" id="filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false"
+                aria-controls="filter-panel">
+                Filter
+            </button>
+        </div>
     </div>
 
     <!-- Filter Panel -->
@@ -128,7 +117,7 @@ sort($csv_source_list, SORT_NATURAL | SORT_FLAG_CASE);
                     <input type="radio" name="filter-match-mode" value="includes"> Includes
                 </label>
             </div>
-            <div class="filter-grid">
+            <div class="filter-grid filter-grid-three">
                 <div class="filter-field">
                     <label for="filter-student-id">Student ID</label>
                     <input type="text" id="filter-student-id" class="filter-input" placeholder="Search Student ID">
@@ -141,24 +130,6 @@ sort($csv_source_list, SORT_NATURAL | SORT_FLAG_CASE);
                     <label for="filter-company">Company</label>
                     <input type="text" id="filter-company" class="filter-input" placeholder="Search Company">
                 </div>
-                <div class="filter-field">
-                    <label for="filter-import-from">Import From</label>
-                    <select id="filter-import-from" class="filter-input">
-                        <option value="all">All</option>
-                        <option value="manual">manual</option>
-                        <option value="csv">csv</option>
-                    </select>
-                </div>
-                <div class="filter-field" id="csv-file-select-field" hidden>
-                    <label for="filter-csv-file">CSV File</label>
-                    <select id="filter-csv-file" class="filter-input">
-                        <option value="all">All CSV Files</option>
-                        <?php foreach ($csv_source_list as $csv_file): ?>
-                            <option value="<?php echo htmlspecialchars($csv_file); ?>">
-                                <?php echo htmlspecialchars($csv_file); ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
             </div>
             <div class="filter-actions">
                 <button type="button" id="filter-reset-btn" class="filter-btn reset-btn">Reset</button>
@@ -168,13 +139,7 @@ sort($csv_source_list, SORT_NATURAL | SORT_FLAG_CASE);
     </div>
 
     <!-- Assigned Students Table -->
-    <div class="table-wrapper">
-        <div class="d-flex justify-content-end mb-2">
-            <button type="button" id="filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false"
-                aria-controls="filter-panel">
-                Filter
-            </button>
-        </div>
+    <div class="table-wrapper assigned-table-wrapper">
         <div class="table-responsive">
             <table class="table table-bordered assigned-table assigned-students-table" id="assigned-table">
                 <thead class="table-dark">
@@ -196,8 +161,7 @@ sort($csv_source_list, SORT_NATURAL | SORT_FLAG_CASE);
                         </tr>
                     <?php else: ?>
                         <?php foreach ($assigned_rows as $row): ?>
-                            <tr data-import-type="<?php echo htmlspecialchars($row['import_type']); ?>"
-                                data-import-source="<?php echo htmlspecialchars($row['import_source']); ?>">
+                            <tr>
                                 <td class="id-col"><?php echo htmlspecialchars($row['student_id']); ?></td>
                                 <td class="name-col"><?php echo htmlspecialchars($row['student_name']); ?></td>
                                 <td><?php echo htmlspecialchars($row['programme_id']); ?></td>
@@ -231,11 +195,8 @@ sort($csv_source_list, SORT_NATURAL | SORT_FLAG_CASE);
             const filterStudentId = document.getElementById('filter-student-id');
             const filterStudentName = document.getElementById('filter-student-name');
             const filterCompany = document.getElementById('filter-company');
-            const filterImportFrom = document.getElementById('filter-import-from');
-            const filterCsvFile = document.getElementById('filter-csv-file');
             const filterApplyBtn = document.getElementById('filter-apply-btn');
             const filterResetBtn = document.getElementById('filter-reset-btn');
-            const csvFileSelectField = document.getElementById('csv-file-select-field');
             const tableBody = document.getElementById('assigned-table-body');
 
             if (!filterToggleBtn || !filterPanel) {
@@ -255,13 +216,6 @@ sort($csv_source_list, SORT_NATURAL | SORT_FLAG_CASE);
                     filterToggleBtn.setAttribute('aria-expanded', 'false');
                 }
             });
-
-            // Toggle CSV file field visibility
-            function toggleCsvFileField() {
-                if (filterImportFrom && csvFileSelectField) {
-                    csvFileSelectField.hidden = filterImportFrom.value !== 'csv';
-                }
-            }
 
             // Get match mode (startsWith or includes)
             function getMatchMode() {
@@ -293,8 +247,6 @@ sort($csv_source_list, SORT_NATURAL | SORT_FLAG_CASE);
                 const idQuery = filterStudentId ? filterStudentId.value.trim() : '';
                 const nameQuery = filterStudentName ? filterStudentName.value.trim() : '';
                 const companyQuery = filterCompany ? filterCompany.value.trim() : '';
-                const importFromValue = filterImportFrom ? filterImportFrom.value : 'all';
-                const csvFileValue = filterCsvFile ? filterCsvFile.value : 'all';
 
                 const rows = tableBody.querySelectorAll('tr');
                 let visibleCount = 0;
@@ -308,24 +260,12 @@ sort($csv_source_list, SORT_NATURAL | SORT_FLAG_CASE);
                     const idText = row.querySelector('.id-col')?.textContent || '';
                     const nameText = row.querySelector('.name-col')?.textContent || '';
                     const companyText = row.querySelector('.company-col')?.textContent || '';
-                    const importType = row.getAttribute('data-import-type') || '';
-                    const importSource = row.getAttribute('data-import-source') || '';
 
                     const idMatch = textMatches(idText, idQuery, matchMode);
                     const nameMatch = textMatches(nameText, nameQuery, matchMode);
                     const companyMatch = textMatches(companyText, companyQuery, matchMode);
 
-                    let importMatch = true;
-                    if (importFromValue === 'manual') {
-                        importMatch = importType === 'manual';
-                    } else if (importFromValue === 'csv') {
-                        importMatch = importType === 'csv';
-                        if (importMatch && csvFileValue !== 'all') {
-                            importMatch = importSource === csvFileValue;
-                        }
-                    }
-
-                    const shouldShow = (idMatch && nameMatch && companyMatch && importMatch);
+                    const shouldShow = (idMatch && nameMatch && companyMatch);
                     row.style.display = shouldShow ? '' : 'none';
                     if (shouldShow) visibleCount++;
                 });
@@ -341,13 +281,10 @@ sort($csv_source_list, SORT_NATURAL | SORT_FLAG_CASE);
                 if (filterStudentId) filterStudentId.value = '';
                 if (filterStudentName) filterStudentName.value = '';
                 if (filterCompany) filterCompany.value = '';
-                if (filterImportFrom) filterImportFrom.value = 'all';
-                if (filterCsvFile) filterCsvFile.value = 'all';
 
                 const startsWithMode = document.querySelector('input[name="filter-match-mode"][value="startsWith"]');
                 if (startsWithMode) startsWithMode.checked = true;
 
-                toggleCsvFileField();
                 applyFilters();
             }
 
@@ -364,18 +301,6 @@ sort($csv_source_list, SORT_NATURAL | SORT_FLAG_CASE);
                     e.preventDefault();
                     resetFilters();
                 });
-            }
-
-            // Event listeners for dropdown changes
-            if (filterImportFrom) {
-                filterImportFrom.addEventListener('change', function () {
-                    toggleCsvFileField();
-                    applyFilters();
-                });
-            }
-
-            if (filterCsvFile) {
-                filterCsvFile.addEventListener('change', applyFilters);
             }
 
             // Event listeners for radio buttons
@@ -396,7 +321,6 @@ sort($csv_source_list, SORT_NATURAL | SORT_FLAG_CASE);
                 }
             });
 
-            toggleCsvFileField();
             applyFilters();
 
             console.log('Filter initialization complete');

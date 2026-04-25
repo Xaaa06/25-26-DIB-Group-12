@@ -2,6 +2,7 @@
 session_start();
 include 'config.php';
 include_once 'includes/activity_log.php';
+include_once 'includes/assessor_availability.php';
 
 $message = "";
 
@@ -19,8 +20,10 @@ if (strtolower($_SESSION['role'] ?? '') !== 'assessor') {
 $assessor_id = $_SESSION['assessor_id'];
 $assessor_name = $_SESSION['full_name'] ?? 'Assessor';
 
+syncAssessorAvailability($conn);
+
 // Get assessor's role and profile info
-$profile_query = "SELECT assessor_type, department, academic_title, max_students, current_students, available 
+$profile_query = "SELECT assessor_type, department, academic_title, max_students, available
                   FROM assessor_profiles WHERE assessor_id = ?";
 $profile_stmt = $conn->prepare($profile_query);
 $profile_stmt->bind_param("s", $assessor_id);
@@ -31,8 +34,7 @@ $profile = $profile_result->fetch_assoc();
 $assessor_role = $profile ? $profile['assessor_type'] : 'Lecturer';
 $department = $profile ? $profile['department'] : 'Not specified';
 $academic_title = $profile ? $profile['academic_title'] : '';
-$max_students = $profile ? $profile['max_students'] : 10;
-$current_students = $profile ? $profile['current_students'] : 0;
+$max_students = $profile ? (int) $profile['max_students'] : 10;
 $available = $profile ? $profile['available'] : 1;
 
 // Get assigned students count based on role
@@ -84,6 +86,41 @@ $profile_stmt->close();
 $assigned_stmt->close();
 $graded_stmt->close();
 $avg_stmt->close();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_max_students'])) {
+    $minimum_max_students = (int) $assigned_count;
+    $new_max_students = filter_var($_POST['max_students'] ?? null, FILTER_VALIDATE_INT);
+
+    if ($new_max_students === false) {
+        $message = '<div class="alert alert-danger">Max student must be a whole number.</div>';
+    } elseif ($new_max_students < $minimum_max_students) {
+        $message = '<div class="alert alert-danger">Max student cannot be below your current assigned student count (' . htmlspecialchars($assigned_count) . ').</div>';
+    } elseif ($new_max_students > 999) {
+        $message = '<div class="alert alert-danger">Max student cannot be more than 999.</div>';
+    } else {
+        $update_max_stmt = $conn->prepare("UPDATE assessor_profiles SET max_students = ? WHERE assessor_id = ?");
+
+        if (!$update_max_stmt) {
+            $message = '<div class="alert alert-danger">Unable to update max student. Please try again later.</div>';
+        } else {
+            $update_max_stmt->bind_param("is", $new_max_students, $assessor_id);
+        }
+
+        if ($update_max_stmt && $update_max_stmt->execute()) {
+            $max_students = $new_max_students;
+            syncAssessorAvailability($conn);
+            $available = $assigned_count < $max_students ? 1 : 0;
+            logActivity($conn, $_SESSION['user_id'] ?? null, 'Updated own max student', 'assessor', (string) $assessor_id, "Updated own max student to {$max_students}");
+            $message = '<div class="alert alert-success">Max student has been updated successfully.</div>';
+        } elseif ($update_max_stmt) {
+            $message = '<div class="alert alert-danger">Unable to update max student. Please try again later.</div>';
+        }
+
+        if ($update_max_stmt) {
+            $update_max_stmt->close();
+        }
+    }
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
     $current_password = trim($_POST['current_password']);
@@ -281,6 +318,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
                             <?php echo $available ? 'Available' : 'Unavailable'; ?>
                         </span>
                     </div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <span class="profile-label">Max student:</span>
+                        <?php echo htmlspecialchars($max_students); ?>
+                        <button type="button" class="btn btn-outline-primary btn-sm ms-2 py-0"
+                            data-bs-toggle="modal" data-bs-target="#editMaxStudentsModal">
+                            Edit
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Edit Max Student Modal -->
+        <div class="modal fade" id="editMaxStudentsModal" tabindex="-1" aria-labelledby="editMaxStudentsModalLabel"
+            aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="editMaxStudentsModalLabel">Edit Max Student</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <form method="POST" action="">
+                        <div class="modal-body">
+                            <div class="mb-3">
+                                <label for="max_students" class="form-label">Max student</label>
+                                <input type="number" class="form-control" id="max_students" name="max_students"
+                                    value="<?php echo htmlspecialchars($max_students); ?>"
+                                    min="<?php echo htmlspecialchars((int) $assigned_count); ?>" max="999" required>
+                            </div>
+                            <div class="text-muted small">
+                                Current assigned students: <?php echo htmlspecialchars($assigned_count); ?>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" name="update_max_students" class="btn btn-primary">Save</button>
+                        </div>
+                    </form>
                 </div>
             </div>
         </div>

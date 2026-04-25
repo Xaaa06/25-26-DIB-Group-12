@@ -97,9 +97,16 @@ $ungraded_stmt->execute();
 $ungraded_result = $ungraded_stmt->get_result();
 
 $selected_student = null;
+$selected_assessment = null;
+$is_edit_mode = isset($_GET['edit']) && $_GET['edit'] === '1';
+$requested_edit_not_found = false;
 
 $requested_internship_id = isset($_GET['internship_id']) ? (int) $_GET['internship_id'] : 0;
 if ($requested_internship_id > 0) {
+    $assessment_status_condition = $is_edit_mode
+        ? "a.assessment_id IS NOT NULL AND a.final_score IS NOT NULL"
+        : "(a.assessment_id IS NULL OR a.final_score IS NULL)";
+
     if ($assessor_role === 'Lecturer') {
         $requested_stmt = $conn->prepare("
             SELECT
@@ -113,7 +120,7 @@ if ($requested_internship_id > 0) {
             JOIN students s ON i.student_id = s.student_id
             JOIN programmes p ON s.programme_id = p.programme_id
             LEFT JOIN assessments a ON i.internship_id = a.internship_id AND a.assessor_role = 'Lecturer'
-            WHERE i.lecturer_id = ? AND i.internship_id = ? AND (a.assessment_id IS NULL OR a.final_score IS NULL)
+            WHERE i.lecturer_id = ? AND i.internship_id = ? AND {$assessment_status_condition}
             LIMIT 1
         ");
     } else {
@@ -129,16 +136,20 @@ if ($requested_internship_id > 0) {
             JOIN students s ON i.student_id = s.student_id
             JOIN programmes p ON s.programme_id = p.programme_id
             LEFT JOIN assessments a ON i.internship_id = a.internship_id AND a.assessor_role = 'Supervisor'
-            WHERE i.supervisor_id = ? AND i.internship_id = ? AND (a.assessment_id IS NULL OR a.final_score IS NULL)
+            WHERE i.supervisor_id = ? AND i.internship_id = ? AND {$assessment_status_condition}
             LIMIT 1
         ");
     }
     $requested_stmt->bind_param("si", $assessor_id, $requested_internship_id);
     $requested_stmt->execute();
     $selected_student = $requested_stmt->get_result()->fetch_assoc();
+
+    if (!$selected_student && $is_edit_mode) {
+        $requested_edit_not_found = true;
+    }
 }
 
-if (!$selected_student) {
+if (!$selected_student && !$requested_edit_not_found) {
     if ($assessor_role === 'Lecturer') {
         $student_stmt = $conn->prepare("
             SELECT
@@ -179,6 +190,20 @@ if (!$selected_student) {
     $selected_student = $student_stmt->get_result()->fetch_assoc();
 }
 $selected_internship_id = $selected_student ? (int) $selected_student['internship_id'] : 0;
+
+if ($selected_internship_id > 0) {
+    $assessment_select_columns = implode(', ', array_keys($components));
+    $assessment_stmt = $conn->prepare("
+        SELECT assessment_id, {$assessment_select_columns}, final_score, comments
+        FROM assessments
+        WHERE internship_id = ? AND assessor_role = ?
+        LIMIT 1
+    ");
+    $assessment_stmt->bind_param("is", $selected_internship_id, $assessor_role);
+    $assessment_stmt->execute();
+    $selected_assessment = $assessment_stmt->get_result()->fetch_assoc();
+    $assessment_stmt->close();
+}
 
 $errors = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -292,6 +317,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $check_stmt->close();
 
+        $saved_student_name = $selected_student ? (string) $selected_student['student_name'] : 'Student';
+        if ($is_edit_mode) {
+            header('Location: marks.php?internship_id=' . urlencode((string) $internship_id) . '&edit=1&saved=1&updated=1&saved_name=' . urlencode($saved_student_name));
+            exit;
+        }
+
         // Find next ungraded student
         if ($assessor_role === 'Lecturer') {
             $next_stmt = $conn->prepare("
@@ -347,7 +378,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $next_stmt->close();
 
-        $saved_student_name = $selected_student ? (string) $selected_student['student_name'] : 'Student';
         header('Location: marks.php?internship_id=' . urlencode((string) $next_internship_id) . '&saved=1&saved_name=' . urlencode($saved_student_name));
         exit;
     }
@@ -358,7 +388,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html>
 
 <head>
-    <title>Enter Assessment Marks - <?php echo htmlspecialchars($assessor_role); ?></title>
+    <title><?php echo $is_edit_mode ? 'Edit' : 'Enter'; ?> Assessment Marks - <?php echo htmlspecialchars($assessor_role); ?></title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
@@ -380,9 +410,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <div class="marks-page-wrapper">
         <div class="results-header-row marks-header-row">
-            <a href="assessor_dashboard.php" class="header-action-btn back-link-btn">Back</a>
+            <a href="<?php echo $is_edit_mode ? 'results.php' : 'assessor_dashboard.php'; ?>" class="header-action-btn back-link-btn">Back</a>
             <h2 class="page-title">
-                Enter Assessment Marks
+                <?php echo $is_edit_mode ? 'Edit Assessment Marks' : 'Enter Assessment Marks'; ?>
                 <span class="assessor-role-badge"><?php echo htmlspecialchars($assessor_role); ?></span>
             </h2>
         <button type="button" id="marks-filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false" aria-controls="marks-filter-panel" onclick="toggleMarksFilterPanel()">
@@ -457,7 +487,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <?php if (isset($_GET['saved']) && $_GET['saved'] === '1'): ?>
             <div class="alert alert-success"><?php echo htmlspecialchars((string) ($_GET['saved_name'] ?? 'Student')); ?>
-                has been successfully graded.</div>
+                has been successfully <?php echo isset($_GET['updated']) && $_GET['updated'] === '1' ? 'updated' : 'graded'; ?>.</div>
         <?php endif; ?>
 
         <?php if (!empty($errors)): ?>
@@ -502,7 +532,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <?php foreach ($components as $key => $label):
                     $max = $max_marks[$key];
                     $pct = intval($weights[$key] * 100);
-                    $prev = isset($_POST[$key]) ? htmlspecialchars($_POST[$key]) : '';
+                    $prev = isset($_POST[$key])
+                        ? (string) $_POST[$key]
+                        : (($is_edit_mode && $selected_assessment && isset($selected_assessment[$key])) ? (string) $selected_assessment[$key] : '');
                     ?>
                     <div class="mb-3">
                         <label class="form-label">
@@ -511,7 +543,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <span style="color:red">*</span>
                         </label>
                         <input type="number" step="any" name="<?php echo $key; ?>" id="<?php echo $key; ?>"
-                            class="form-control" value="<?php echo $prev; ?>" required>
+                            class="form-control" value="<?php echo htmlspecialchars($prev); ?>" required>
                         <div class="invalid-feedback" id="<?php echo $key; ?>-feedback">
                             Please enter a value between 0 and <?php echo $max; ?>.
                         </div>
@@ -521,15 +553,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="mb-3">
                     <label class="form-label">Comments:</label>
                     <textarea name="comments" class="form-control" rows="4"
-                        placeholder="Optional comments"><?php echo isset($_POST['comments']) ? htmlspecialchars($_POST['comments']) : ''; ?></textarea>
+                        placeholder="Optional comments"><?php
+                        echo htmlspecialchars(isset($_POST['comments'])
+                            ? (string) $_POST['comments']
+                            : (($is_edit_mode && $selected_assessment) ? (string) ($selected_assessment['comments'] ?? '') : ''));
+                        ?></textarea>
                 </div>
 
-                <button type="submit" class="btn btn-primary save-btn" onclick="return validateForm()">Save Marks</button>
+                <button type="submit" class="btn btn-primary save-btn" onclick="return validateForm()"><?php echo $is_edit_mode ? 'Update Marks' : 'Save Marks'; ?></button>
             </form>
 
         <?php else: ?>
-            <div class="alert alert-warning mt-4">No ungraded students found for you as
-                <?php echo htmlspecialchars($assessor_role); ?>.</div>
+            <div class="alert alert-warning mt-4">
+                <?php if ($is_edit_mode): ?>
+                    No editable assessment found for you as <?php echo htmlspecialchars($assessor_role); ?>.
+                <?php else: ?>
+                    No ungraded students found for you as <?php echo htmlspecialchars($assessor_role); ?>.
+                <?php endif; ?>
+            </div>
         <?php endif; ?>
     </div>
 
@@ -569,11 +610,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (feedbackDiv) feedbackDiv.style.display = 'none';
 
                 if (value === '') {
-                    input.classList.add('is-invalid');
-                    if (feedbackDiv) {
-                        feedbackDiv.textContent = 'This field is required.';
-                        feedbackDiv.style.display = 'block';
-                    }
+                    input.classList.remove('is-invalid', 'is-valid');
+                    if (feedbackDiv) feedbackDiv.style.display = 'none';
                     isValid = false;
                 } else {
                     const numValue = parseFloat(value);
@@ -592,7 +630,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if (!isValid) {
-                alert('Please fill in all required fields with valid values (0 to max marks).');
+                const hasOutOfBounds = fields.some(function (fieldName) {
+                    const input = document.getElementById(fieldName);
+                    if (!input || input.value.trim() === '') return false;
+
+                    const numValue = parseFloat(input.value.trim());
+                    return isNaN(numValue) || numValue < 0 || numValue > maxMarks[fieldName];
+                });
+
+                if (hasOutOfBounds) {
+                    alert('Please enter values within the allowed mark range.');
+                }
                 return false;
             }
 
@@ -630,12 +678,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         const fbDiv = document.getElementById(fieldName + '-feedback');
 
                         if (value === '') {
-                            this.classList.add('is-invalid');
-                            this.classList.remove('is-valid');
-                            if (fbDiv) {
-                                fbDiv.textContent = 'This field is required.';
-                                fbDiv.style.display = 'block';
-                            }
+                            this.classList.remove('is-invalid', 'is-valid');
+                            if (fbDiv) fbDiv.style.display = 'none';
                         } else {
                             const numValue = parseFloat(value);
                             if (isNaN(numValue) || numValue < 0 || numValue > max) {

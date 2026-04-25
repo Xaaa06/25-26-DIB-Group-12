@@ -132,7 +132,6 @@ CREATE TABLE `assessor_profiles` (
   `academic_title` varchar(50) DEFAULT NULL,
   `specialisation` varchar(255) DEFAULT NULL,
   `max_students` int(11) NOT NULL DEFAULT '10',
-  `current_students` int(11) NOT NULL DEFAULT '0',
   `available` tinyint(1) NOT NULL DEFAULT '1',
   `import_from_csv` tinyint(1) NOT NULL DEFAULT '0',
   `import_file_name` varchar(255) DEFAULT NULL,
@@ -143,19 +142,19 @@ CREATE TABLE `assessor_profiles` (
 -- Dumping data for table `assessor_profiles`
 --
 
-INSERT INTO `assessor_profiles` (`assessor_id`, `department`, `academic_title`, `specialisation`, `max_students`, `current_students`, `available`, `import_from_csv`, `import_file_name`, `assessor_type`) VALUES
-('A001', 'School of Computer Science', 'Dr', 'Data Science, Machine Learning', 10, 0, 1, 0, NULL, 'Lecturer'),
-('A002', 'School of Computer Science', 'Ms', 'Software Engineering, Web Development', 10, 0, 1, 0, NULL, 'Lecturer'),
-('A003', 'School of Mathematical Sciences', 'Ms', 'Applied Mathematics, Statistics', 10, 0, 1, 0, NULL, 'Lecturer'),
-('A004', 'iOS Engineering Unit', 'Ms', 'Swift & Mobile Ecosystems', 10, 0, 1, 0, NULL, 'Industry Supervisor'),
-('A005', 'Cloud Solutions Architecture', 'Mr', 'Azure Cloud & Data Security', 10, 0, 1, 0, NULL, 'Industry Supervisor'),
-('A006', 'Search Quality & Operations', 'Mr', 'Machine Learning & Local Search', 10, 0, 1, 0, NULL, 'Industry Supervisor'),
-('B001', 'School of Computer Science', 'Dr', 'Data Science, Machine Learning', 10, 0, 1, 1, 'try1_assessor', 'Lecturer'),
-('B002', 'School of Computer Science', 'Ms', 'Software Engineering, Web Development', 10, 0, 1, 1, 'try1_assessor', 'Lecturer'),
-('B003', 'School of Mathematical Sciences', 'Prof', 'Applied Mathematics, Statistics', 8, 0, 0, 1, 'try1_assessor', 'Lecturer'),
-('C001', 'School of Computer Science', 'Dr', 'Artificial Intelligence, Data Mining', 10, 0, 1, 1, 'Assessor', 'Lecturer'),
-('C002', 'School of Computer Science', 'Dr', 'Software Engineering, Human Computer Interaction', 10, 0, 1, 1, 'Assessor', 'Lecturer'),
-('C003', 'School of Computer Science', 'Mr', 'Database Systems, Web Development', 10, 0, 1, 1, 'Assessor', 'Lecturer');
+INSERT INTO `assessor_profiles` (`assessor_id`, `department`, `academic_title`, `specialisation`, `max_students`, `available`, `import_from_csv`, `import_file_name`, `assessor_type`) VALUES
+('A001', 'School of Computer Science', 'Dr', 'Data Science, Machine Learning', 10, 1, 0, NULL, 'Lecturer'),
+('A002', 'School of Computer Science', 'Ms', 'Software Engineering, Web Development', 10, 1, 0, NULL, 'Lecturer'),
+('A003', 'School of Mathematical Sciences', 'Ms', 'Applied Mathematics, Statistics', 10, 1, 0, NULL, 'Lecturer'),
+('A004', 'iOS Engineering Unit', 'Ms', 'Swift & Mobile Ecosystems', 10, 1, 0, NULL, 'Industry Supervisor'),
+('A005', 'Cloud Solutions Architecture', 'Mr', 'Azure Cloud & Data Security', 10, 1, 0, NULL, 'Industry Supervisor'),
+('A006', 'Search Quality & Operations', 'Mr', 'Machine Learning & Local Search', 10, 1, 0, NULL, 'Industry Supervisor'),
+('B001', 'School of Computer Science', 'Dr', 'Data Science, Machine Learning', 10, 1, 1, 'try1_assessor', 'Lecturer'),
+('B002', 'School of Computer Science', 'Ms', 'Software Engineering, Web Development', 10, 1, 1, 'try1_assessor', 'Lecturer'),
+('B003', 'School of Mathematical Sciences', 'Prof', 'Applied Mathematics, Statistics', 8, 0, 1, 'try1_assessor', 'Lecturer'),
+('C001', 'School of Computer Science', 'Dr', 'Artificial Intelligence, Data Mining', 10, 1, 1, 'Assessor', 'Lecturer'),
+('C002', 'School of Computer Science', 'Dr', 'Software Engineering, Human Computer Interaction', 10, 1, 1, 'Assessor', 'Lecturer'),
+('C003', 'School of Computer Science', 'Mr', 'Database Systems, Web Development', 10, 1, 1, 'Assessor', 'Lecturer');
 
 -- --------------------------------------------------------
 

@@ -77,7 +77,7 @@ $conn->close();
     <link rel="stylesheet" href="style.css">
 </head>
 
-<body>
+<body class="login-page">
     <div class="container">
         <h2>University Internship Result Portal</h2>
         <?php if ($message): ?>
