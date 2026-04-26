@@ -195,16 +195,102 @@ $components = [
     'time_management',
 ];
 
+function result_row_key(array $row): string
+{
+    return (string) ($row['student_id'] ?? '') . '|' . (string) ($row['internship_id'] ?? '');
+}
+
+function csv_normalize_value($value)
+{
+    if (!is_string($value)) {
+        return $value;
+    }
+
+    $replacements = [
+        hex2bin('efbbbf') => '',
+        hex2bin('e2808b') => '',
+        hex2bin('c2a0') => ' ',
+        hex2bin('e2809c') => '"',
+        hex2bin('e2809d') => '"',
+        hex2bin('e28098') => "'",
+        hex2bin('e28099') => "'",
+        hex2bin('e28093') => '-',
+        hex2bin('e28094') => '-',
+        hex2bin('e280a6') => '...',
+        hex2bin('c3a2e282acc593') => '"',
+        hex2bin('c3a2e282acc29d') => '"',
+        hex2bin('c3a2e282accb9c') => "'",
+        hex2bin('c3a2e282ace284a2') => "'",
+        hex2bin('c3a2e282ace2809c') => '-',
+        hex2bin('c3a2e282ace2809d') => '-',
+        hex2bin('c3a2e282acc2a6') => '...',
+        hex2bin('c3a2e282ace280b9') => '',
+        hex2bin('c382') => '',
+    ];
+
+    return strtr($value, $replacements);
+}
+
+function csv_write_row($output, array $row): void
+{
+    fputcsv($output, array_map('csv_normalize_value', $row));
+}
+
+function sorted_export_rows(mysqli_result $export_result, array $selected_row_order, array $selected_student_order, bool $has_row_key_selection): array
+{
+    $rows = [];
+    while ($row = $export_result->fetch_assoc()) {
+        $row_key = result_row_key($row);
+        $student_id = (string) ($row['student_id'] ?? '');
+
+        if ($has_row_key_selection && !isset($selected_row_order[$row_key])) {
+            continue;
+        }
+
+        if (!$has_row_key_selection && !isset($selected_student_order[$student_id])) {
+            continue;
+        }
+
+        $rows[] = $row;
+    }
+
+    usort($rows, function ($a, $b) use ($selected_row_order, $selected_student_order, $has_row_key_selection) {
+        if ($has_row_key_selection) {
+            return ($selected_row_order[result_row_key($a)] ?? PHP_INT_MAX) <=> ($selected_row_order[result_row_key($b)] ?? PHP_INT_MAX);
+        }
+
+        return ($selected_student_order[(string) ($a['student_id'] ?? '')] ?? PHP_INT_MAX) <=> ($selected_student_order[(string) ($b['student_id'] ?? '')] ?? PHP_INT_MAX);
+    });
+
+    return $rows;
+}
+
 if (isset($_POST['export_selected_results'])) {
     $selected_results = $_POST['selected_results'] ?? [];
     if (!is_array($selected_results) || empty($selected_results)) {
         $page_message = "<div class='alert alert-warning'>Please select at least one row to export.</div>";
     } else {
         $clean_student_ids = [];
-        foreach ($selected_results as $student_id) {
-            $student_id = trim((string) $student_id);
+        $selected_row_order = [];
+        $selected_student_order = [];
+        $has_row_key_selection = false;
+
+        foreach ($selected_results as $index => $selected_value) {
+            $selected_value = trim((string) $selected_value);
+            $parts = explode('|', $selected_value, 2);
+            $student_id = trim($parts[0] ?? '');
+            $internship_id = trim($parts[1] ?? '');
+
             if ($student_id !== '') {
+                if (count($parts) === 2) {
+                    $has_row_key_selection = true;
+                    $selected_row_order[$student_id . '|' . $internship_id] = count($selected_row_order);
+                }
+
                 $clean_student_ids[$student_id] = true;
+                if (!isset($selected_student_order[$student_id])) {
+                    $selected_student_order[$student_id] = count($selected_student_order);
+                }
             }
         }
 
@@ -270,10 +356,11 @@ if (isset($_POST['export_selected_results'])) {
                     );
 
                     header('Content-Type: text/csv; charset=utf-8');
-                    header('Content-Disposition: attachment; filename=' . $filename);
+                    header('Content-Disposition: attachment; filename="' . $filename . '"');
 
                     $output = fopen('php://output', 'w');
-                    fputcsv($output, [
+                    echo "\xEF\xBB\xBF";
+                    csv_write_row($output, [
                         'student_id',
                         'student_name',
                         'company_name',
@@ -291,7 +378,9 @@ if (isset($_POST['export_selected_results'])) {
                         'supervisor_comments'
                     ]);
 
-                    while ($row = $export_result->fetch_assoc()) {
+                    $export_rows = sorted_export_rows($export_result, $selected_row_order, $selected_student_order, $has_row_key_selection);
+
+                    foreach ($export_rows as $row) {
                         $lecturer_graded = !is_null($row['lecturer_final_score']);
                         $supervisor_graded = !is_null($row['supervisor_final_score']);
                         $lecturer_assigned = trim((string) ($row['lecturer_id'] ?? '')) !== '';
@@ -331,7 +420,7 @@ if (isset($_POST['export_selected_results'])) {
                             $status = 'Not Graded';
                         }
 
-                        fputcsv($output, [
+                        csv_write_row($output, [
                             $row['student_id'],
                             $row['student_name'],
                             $row['company_name'] ?? 'Not assigned',
@@ -371,6 +460,7 @@ if (isset($_POST['export_selected_results'])) {
                     $export_sql = "SELECT
                                     students.student_id,
                                     students.student_name,
+                                    internships.internship_id,
                                     internships.company_name,
                                     a.undertaking_tasks,
                                     a.health_safety,
@@ -391,6 +481,7 @@ if (isset($_POST['export_selected_results'])) {
                     $export_sql = "SELECT
                                     students.student_id,
                                     students.student_name,
+                                    internships.internship_id,
                                     internships.company_name,
                                     a.undertaking_tasks,
                                     a.health_safety,
@@ -420,10 +511,11 @@ if (isset($_POST['export_selected_results'])) {
                     $filename = 'selected_assessment_results_' . date('Ymd_His') . '.csv';
 
                     header('Content-Type: text/csv; charset=utf-8');
-                    header('Content-Disposition: attachment; filename=' . $filename);
+                    header('Content-Disposition: attachment; filename="' . $filename . '"');
 
                     $output = fopen('php://output', 'w');
-                    fputcsv($output, [
+                    echo "\xEF\xBB\xBF";
+                    csv_write_row($output, [
                         'student_id',
                         'student_name',
                         'company_name',
@@ -440,9 +532,11 @@ if (isset($_POST['export_selected_results'])) {
                         'comments'
                     ]);
 
-                    while ($row = $export_result->fetch_assoc()) {
+                    $export_rows = sorted_export_rows($export_result, $selected_row_order, $selected_student_order, $has_row_key_selection);
+
+                    foreach ($export_rows as $row) {
                         $is_graded = !is_null($row['final_score']);
-                        fputcsv($output, [
+                        csv_write_row($output, [
                             $row['student_id'],
                             $row['student_name'],
                             $row['company_name'] ?? 'Not assigned',
@@ -503,7 +597,8 @@ if (isset($_POST['export_selected_results'])) {
         <h2 class="page-title">Assessment Results</h2>
         <div class="results-header-actions">
             <button type="submit" form="results-export-form" name="export_selected_results"
-                id="selected-results-export-btn" class="header-action-btn" style="display:none;">
+                id="selected-results-export-btn" class="header-action-btn" style="display:none;"
+                onclick="return confirm('Do you want to export the selected data as CSV?');">
                 Export as CSV
             </button>
             <button type="button" id="filter-toggle-btn" class="filter-toggle-btn" aria-expanded="false"
@@ -707,7 +802,7 @@ if (isset($_POST['export_selected_results'])) {
                             data-supervisor-graded="<?php echo $role === 'admin' ? ($supervisor_graded ? '1' : '0') : ''; ?>">
                             <td class="results-select-cell">
                                 <input type="checkbox" class="results-select-checkbox" name="selected_results[]"
-                                    value="<?php echo htmlspecialchars($row['student_id'], ENT_QUOTES); ?>"
+                                    value="<?php echo htmlspecialchars((string) $row['student_id'] . '|' . (string) ($row['internship_id'] ?? ''), ENT_QUOTES); ?>"
                                     aria-label="Select <?php echo htmlspecialchars($row['student_id']); ?>">
                             </td>
                             <td class="results-no-col results-row-number"><strong><?php echo $row_no; ?></strong></td>

@@ -1,5 +1,15 @@
 <?php
 session_start();
+if (!isset($_SESSION['user_id'])) {
+    header('Location: index.php');
+    exit();
+}
+
+if (strtolower($_SESSION['role'] ?? '') !== 'admin') {
+    header('Location: main.php');
+    exit();
+}
+
 include 'config.php';
 include_once 'includes/activity_log.php';
 include_once 'includes/assessor_availability.php';
@@ -462,9 +472,26 @@ if (isset($_POST['export_selected_assessors'])) {
             $in_clause = implode(',', $escaped_ids);
             $export_query = "SELECT u.assessor_id, u.full_name, u.email,
                        ap.department, ap.academic_title, ap.specialisation, ap.max_students, ap.available,
-                       ap.assessor_type
+                       ap.assessor_type,
+                       CASE
+                           WHEN ap.assessor_type = 'Lecturer' THEN COALESCE(lecturer_assignments.assigned_students, 0)
+                           WHEN ap.assessor_type = 'Industry Supervisor' THEN COALESCE(supervisor_assignments.assigned_students, 0)
+                           ELSE 0
+                       END AS assigned_students
                 FROM users u
                 LEFT JOIN assessor_profiles ap ON ap.assessor_id = u.assessor_id
+                LEFT JOIN (
+                    SELECT lecturer_id AS assessor_id, COUNT(DISTINCT student_id) AS assigned_students
+                    FROM internships
+                    WHERE lecturer_id IS NOT NULL AND lecturer_id <> ''
+                    GROUP BY lecturer_id
+                ) lecturer_assignments ON lecturer_assignments.assessor_id = u.assessor_id
+                LEFT JOIN (
+                    SELECT supervisor_id AS assessor_id, COUNT(DISTINCT student_id) AS assigned_students
+                    FROM internships
+                    WHERE supervisor_id IS NOT NULL AND supervisor_id <> ''
+                    GROUP BY supervisor_id
+                ) supervisor_assignments ON supervisor_assignments.assessor_id = u.assessor_id
                 WHERE u.role = 'assessor' AND u.assessor_id IN ({$in_clause})
                 ORDER BY u.assessor_id ASC";
 
@@ -488,7 +515,7 @@ if (isset($_POST['export_selected_assessors'])) {
                 header('Content-Disposition: attachment; filename="' . $filename . '"');
 
                 $output = fopen('php://output', 'w');
-                fputcsv($output, ['assessor_id', 'full_name', 'email', 'department', 'academic_title', 'specialisation', 'max_students', 'assessor_type', 'available']);
+                fputcsv($output, ['assessor_id', 'full_name', 'email', 'department', 'academic_title', 'specialisation', 'assigned', 'max_students', 'assessor_type', 'available']);
 
                 while ($row = mysqli_fetch_assoc($export_result)) {
                     fputcsv($output, [
@@ -498,6 +525,7 @@ if (isset($_POST['export_selected_assessors'])) {
                         $row['department'],
                         $row['academic_title'],
                         $row['specialisation'],
+                        $row['assigned_students'],
                         $row['max_students'],
                         $row['assessor_type'],
                         $row['available']
@@ -915,7 +943,7 @@ if ($assessor_csv_result) {
                 <div class="assessor-table-actions">
                     <button type="submit" form="current-assessors-form" name="export_selected_assessors"
                         id="selected-assessor-export-btn" class="manage-bulk-export-btn"
-                        onclick="return confirm('Do you want to export the selected data as CSV? The file will contain the original values stored in the database.');">
+                        onclick="return confirm('Do you want to export the selected data as CSV?');">
                         Export as CSV
                     </button>
                     <button type="submit" form="current-assessors-form" name="reset_password_selected_assessors"

@@ -1,8 +1,13 @@
 <?php
 session_start();
 include_once 'includes/activity_log.php';
-if (!isset($_SESSION['user_id']) || strtolower($_SESSION['role']) !== 'assessor') {
+if (!isset($_SESSION['user_id'])) {
     header('Location: index.php');
+    exit();
+}
+
+if (strtolower($_SESSION['role'] ?? '') !== 'assessor') {
+    header('Location: main.php');
     exit();
 }
 

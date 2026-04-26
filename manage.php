@@ -1,5 +1,15 @@
 <?php
 session_start();
+if (!isset($_SESSION['user_id'])) {
+    header('Location: index.php');
+    exit();
+}
+
+if (strtolower($_SESSION['role'] ?? '') !== 'admin') {
+    header('Location: main.php');
+    exit();
+}
+
 include 'config.php';
 include_once 'includes/activity_log.php';
 
@@ -386,10 +396,36 @@ if (isset($_POST['export_selected_students'])) {
             }
 
             $in_clause = implode(',', $escaped_ids);
-            $export_query = "SELECT student_id, email, student_name, programme_id, current_year, import_from_csv, import_file_name
-                FROM students
-                WHERE student_id IN ({$in_clause})
-                ORDER BY student_id ASC";
+            $export_query = "SELECT s.student_id, s.email, s.student_name, s.programme_id, s.current_year, s.import_from_csv, s.import_file_name,
+                    CASE
+                        WHEN i.internship_id IS NULL THEN 'Not Assigned'
+                        WHEN COALESCE(ag.graded_role_count, 0) >= 2 THEN 'Graded'
+                        WHEN COALESCE(ag.graded_role_count, 0) = 1 THEN 'Partially Graded'
+                        ELSE 'Assigned'
+                    END AS student_status,
+                    CASE
+                        WHEN i.internship_id IS NULL THEN 'not_assigned'
+                        WHEN COALESCE(ag.graded_role_count, 0) >= 2 THEN 'graded'
+                        WHEN COALESCE(ag.graded_role_count, 0) = 1 THEN 'partially_graded'
+                        ELSE 'assigned'
+                    END AS status_sort
+                FROM students s
+                LEFT JOIN internships i ON s.student_id = i.student_id
+                LEFT JOIN (
+                    SELECT internship_id, COUNT(DISTINCT assessor_role) AS graded_role_count
+                    FROM assessments
+                    WHERE final_score IS NOT NULL
+                    GROUP BY internship_id
+                ) ag ON i.internship_id = ag.internship_id
+                WHERE s.student_id IN ({$in_clause})
+                ORDER BY
+                    CASE status_sort
+                        WHEN 'graded' THEN 0
+                        WHEN 'partially_graded' THEN 1
+                        WHEN 'assigned' THEN 2
+                        ELSE 3
+                    END,
+                    s.student_id ASC";
 
             $export_result = mysqli_query($conn, $export_query);
 
@@ -412,7 +448,7 @@ if (isset($_POST['export_selected_students'])) {
 
                 $output = fopen('php://output', 'w');
 
-                fputcsv($output, ['student_id', 'email', 'student_name', 'programme_id', 'current_year', 'import_from_csv', 'import_file_name']);
+                fputcsv($output, ['student_id', 'email', 'student_name', 'programme_id', 'current_year', 'import_from_csv', 'import_file_name', 'status']);
 
                 while ($row = mysqli_fetch_assoc($export_result)) {
                     fputcsv($output, [
@@ -422,7 +458,8 @@ if (isset($_POST['export_selected_students'])) {
                         $row['programme_id'],
                         $row['current_year'],
                         $row['import_from_csv'],
-                        $row['import_file_name']
+                        $row['import_file_name'],
+                        $row['student_status']
                     ]);
                 }
 
@@ -697,7 +734,7 @@ if (isset($_GET['delete_student'])) {
                 <div class="student-table-actions">
                     <button type="submit" form="registered-students-form" name="export_selected_students"
                         id="selected-export-btn" class="manage-bulk-export-btn"
-                        onclick="return confirm('Do you want to export the selected data as CSV? The file will contain the original values stored in the database.');">
+                        onclick="return confirm('Do you want to export the selected data as CSV?');">
                         Export as CSV
                     </button>
                     <button type="submit" form="registered-students-form" name="delete_selected_students"

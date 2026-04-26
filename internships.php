@@ -1,5 +1,15 @@
 <?php
 session_start();
+if (!isset($_SESSION['user_id'])) {
+    header('Location: index.php');
+    exit();
+}
+
+if (strtolower($_SESSION['role'] ?? '') !== 'admin') {
+    header('Location: main.php');
+    exit();
+}
+
 include 'config.php';
 include_once 'includes/activity_log.php';
 include_once 'includes/assessor_availability.php';

@@ -15,7 +15,7 @@ if ($conn->connect_error) {
     die("Connection failed: " . $conn->connect_error);
 }
 
-// Updated query to calculate statistics based on AVERAGE of both assessors (Lecturer + Supervisor)
+// Calculate statistics from completed assessments only: both Lecturer and Supervisor must submit marks.
 $stats_query = "
     SELECT 
         COUNT(DISTINCT i.internship_id) as total_internships,
@@ -27,8 +27,6 @@ $stats_query = "
             CASE 
                 WHEN a_l.final_score IS NOT NULL AND a_s.final_score IS NOT NULL 
                 THEN (a_l.final_score + a_s.final_score) / 2
-                WHEN a_l.final_score IS NOT NULL THEN a_l.final_score
-                WHEN a_s.final_score IS NOT NULL THEN a_s.final_score
                 ELSE NULL
             END
         ) as avg_score,
@@ -58,21 +56,13 @@ $passed = $stats['passed_count'] ?? 0;
 $failed = $stats['failed_count'] ?? 0;
 $pass_rate = $total_assessed > 0 ? round(($passed / $total_assessed) * 100, 1) : 0;
 
-// Updated query for top students based on AVERAGE score from both assessors
+// Top students are ranked from completed assessments only.
 $top_students_query = "
     SELECT 
         s.student_name,
         s.student_id,
         i.company_name,
-        ROUND(
-            CASE 
-                WHEN a_l.final_score IS NOT NULL AND a_s.final_score IS NOT NULL 
-                THEN (a_l.final_score + a_s.final_score) / 2
-                WHEN a_l.final_score IS NOT NULL THEN a_l.final_score
-                WHEN a_s.final_score IS NOT NULL THEN a_s.final_score
-                ELSE NULL
-            END, 2
-        ) as final_score,
+        ROUND(((a_l.final_score + a_s.final_score) / 2), 2) as final_score,
         a_l.comments as lecturer_comments,
         a_s.comments as supervisor_comments,
         a_l.final_score as lecturer_score,
@@ -81,26 +71,20 @@ $top_students_query = "
     JOIN students s ON i.student_id = s.student_id
     LEFT JOIN assessments a_l ON i.internship_id = a_l.internship_id AND a_l.assessor_role = 'Lecturer'
     LEFT JOIN assessments a_s ON i.internship_id = a_s.internship_id AND a_s.assessor_role = 'Supervisor'
-    WHERE a_l.final_score IS NOT NULL OR a_s.final_score IS NOT NULL
+    WHERE a_l.final_score IS NOT NULL AND a_s.final_score IS NOT NULL
     ORDER BY final_score DESC
     LIMIT 5
 ";
 $top_students = $conn->query($top_students_query);
 
-// Updated distribution query based on AVERAGE score
+// Distribution uses completed assessments only.
 $distribution_query = "
     SELECT 
-        CASE 
-            WHEN a_l.final_score IS NOT NULL AND a_s.final_score IS NOT NULL 
-            THEN (a_l.final_score + a_s.final_score) / 2
-            WHEN a_l.final_score IS NOT NULL THEN a_l.final_score
-            WHEN a_s.final_score IS NOT NULL THEN a_s.final_score
-            ELSE NULL
-        END as avg_score
+        ((a_l.final_score + a_s.final_score) / 2) as avg_score
     FROM internships i
     LEFT JOIN assessments a_l ON i.internship_id = a_l.internship_id AND a_l.assessor_role = 'Lecturer'
     LEFT JOIN assessments a_s ON i.internship_id = a_s.internship_id AND a_s.assessor_role = 'Supervisor'
-    HAVING avg_score IS NOT NULL
+    WHERE a_l.final_score IS NOT NULL AND a_s.final_score IS NOT NULL
 ";
 $distribution_result = $conn->query($distribution_query);
 
@@ -267,9 +251,9 @@ $conn->close();
             <div class="col-12">
                 <div class="info-card p-3">
                     <small class="text-muted">
-                        * Scores shown are the <strong>average of Lecturer and Supervisor assessments</strong> when both
-                        are available.
-                        If only one assessor has submitted, that score is used.
+                        * Scores shown below are the <strong>average of Lecturer and Supervisor assessments</strong> when both
+                        marks are completed.
+                        Partially marked assessments are excluded from the analytics.
                     </small>
                 </div>
             </div>
@@ -308,13 +292,7 @@ $conn->close();
                                     $status = $student['final_score'] >= 50 ? 'Pass' : 'Fail';
                                     $badge_class = $student['final_score'] >= 50 ? 'badge-pass' : 'badge-fail';
                                     $tooltip = '';
-                                    if ($student['lecturer_score'] && $student['supervisor_score']) {
-                                        $tooltip = "Lecturer: {$student['lecturer_score']}% | Supervisor: {$student['supervisor_score']}%";
-                                    } elseif ($student['lecturer_score']) {
-                                        $tooltip = "Lecturer: {$student['lecturer_score']}% (Supervisor not yet graded)";
-                                    } elseif ($student['supervisor_score']) {
-                                        $tooltip = "Supervisor: {$student['supervisor_score']}% (Lecturer not yet graded)";
-                                    }
+                                    $tooltip = "Lecturer: {$student['lecturer_score']}% | Supervisor: {$student['supervisor_score']}%";
                                     ?>
                                     <tr title="<?php echo htmlspecialchars($tooltip); ?>">
                                         <td>

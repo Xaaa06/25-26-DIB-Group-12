@@ -178,8 +178,8 @@ while ($row = $result->fetch_assoc()) {
                         <?php foreach ($assigned_rows as $row): ?>
                             <?php
                             $is_graded = !is_null($row['final_score']);
-                            $status = $is_graded ? 'Graded' : 'Not Graded';
-                            $status_badge_class = $is_graded ? 'bg-success' : 'bg-secondary';
+                            $status = $is_graded ? 'Graded' : 'Ungraded';
+                            $status_badge_class = $is_graded ? 'badge-graded' : 'badge-not-assigned';
                             ?>
                             <tr>
                                 <td class="id-col"><?php echo htmlspecialchars($row['student_id']); ?></td>
@@ -197,7 +197,7 @@ while ($row = $result->fetch_assoc()) {
                                     ?>
                                 </td>
                                 <td class="status-col">
-                                    <span class="badge <?php echo $status_badge_class; ?>">
+                                    <span class="badge-status <?php echo $status_badge_class; ?>">
                                         <?php echo htmlspecialchars($status); ?>
                                     </span>
                                 </td>
